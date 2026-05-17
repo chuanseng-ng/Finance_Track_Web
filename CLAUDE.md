@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A Flask web app for personal finance tracking: daily expenses, monthly recurring
+expenses, salary-based remaining spending power, and Plotly expense graphs.
+Data is stored in per-year SQLite database files.
+
+## Repository layout
+
+Application source lives under `src/`. Modules import each other as top-level
+packages (`from routes...`, `from setup...`, `from db_import...`), so the app
+must run with `src/` as the working directory / on `sys.path`. The active
+development branch is `code/pre_release` (not `main`); the repo is mid-migration
+of source from the repo root into `src/`.
+
+## Commands
+
+Run the app (from `src/`):
+- `flask run` — serves the app (Flask app object is `app` in `src/main.py`)
+- `python main.py` — runs directly; `FLASK_DEBUG=True` enables debug mode
+
+Tests (from repo root):
+- `pytest tests -v --cov` — full suite with coverage
+- `pytest tests/routes/test_expense_routes.py::test_add_expense_success` — single test
+
+Lint:
+- `ruff check` and `ruff format` — primary linters used in CI
+- pylint is also configured (`.pylintrc` disables `line-too-long`)
+
+Docker:
+- `docker build -t finance-track-web .`
+- `docker run -p 5000:5000 finance-track-web`
+
+Dependencies: `environment.yml` (conda) is the complete list. `requirements.txt`
+omits `pandas` and `pyyaml` — install those separately if using pip.
+
+## Architecture
+
+- **App factory**: `src/main.py:create_app()` builds the Flask app, sets a random
+  session secret, and registers blueprints.
+- **Blueprints**: `routes/__init__.py:register_blueprints()` registers the
+  `expense`, `recurring`, `salary`, `plot`, and `index` blueprints. The `admin`
+  blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
+- **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
+  created in the working directory. `setup/setup_db.py:get_db(year)` opens the
+  connection and creates the `expenses`, `recurring_expenses`, and `salary`
+  tables if absent. Routes derive the year from a record's date and pick the DB
+  accordingly; multi-year queries (e.g. custom plots) loop over yearly DBs.
+- **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
+  `cfg/user_config.yaml`. `convert_to_sgd()` calls exchangerate-api.com. If no
+  API key is set and `error_bypass` is true, `API_URL` is `None` and prices are
+  stored as-is (treated as SGD); routes branch on `if API_URL`.
+- **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
+  an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
+  inserts rows, deduplicating by `category` + `item` + `location`.
+- **Admin panel**: session-based auth (`session["admin_logged_in"]`). Credentials
+  come from `cfg/user_config.yaml`; the password is hashed at import time with
+  werkzeug. `edit_table` whitelists updatable columns to prevent SQL injection.
+- **Templates**: Jinja2 templates in `src/templates/`, Bootstrap-based UI.
+
+## Configuration
+
+`src/cfg/user_config.yaml` holds the exchange-rate API key and admin
+username/password — treat it as sensitive. `user_config_copy.yaml` is the
+template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`.
+
+## CI
+
+GitHub Actions: `pylint.yml` (ruff, on `main`), `python-code-cov.yml` (ruff +
+pytest + coverage, on `code/pre_release`; auto-commits coverage badge to README),
+`python-package-conda.yml` (ruff + pytest, on `main`).
