@@ -1,0 +1,72 @@
+"""This module contains the routes for add_recurring."""
+
+import sqlite3
+import logging
+from contextlib import closing
+from datetime import datetime
+from flask import Blueprint, request, jsonify
+
+from setup.setup_db import get_db
+from setup import setup_stg
+
+API_URL = setup_stg.get_api_url()
+
+recurring_bp = Blueprint("recurring", __name__)
+
+_REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
+
+
+@recurring_bp.route("/add_recurring", methods=["POST"])
+def add_recurring():
+    """Function to add a recurring expense to the database"""
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Request body must be JSON"}), 400
+    missing = [f for f in _REQUIRED_FIELDS if f not in data]
+    if missing:
+        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+
+    try:
+        start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
+        end_date = data.get("end_date")
+        if end_date:
+            end_year = datetime.strptime(end_date, "%Y-%m-%d").year
+        else:
+            end_year = None
+        with closing(get_db(start_year)) as conn:
+            cursor = conn.cursor()
+            if API_URL:
+                price_sgd = setup_stg.convert_to_sgd(
+                    API_URL, data["price"], data["currency"]
+                )
+            else:
+                price_sgd = data["price"]
+            if end_year:
+                months_count = (end_year - start_year) * 12 + (
+                    datetime.strptime(end_date, "%Y-%m-%d").month
+                    - datetime.strptime(data["start_date"], "%Y-%m-%d").month
+                    + 1
+                )
+                monthly_price = int(price_sgd) / int(months_count)
+            else:
+                monthly_price = price_sgd
+            cursor.execute(
+                """INSERT INTO recurring_expenses (start_date, end_date, category,
+                    item, location, ori_price, currency, price_sgd)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    data["start_date"],
+                    end_date,
+                    data["category"],
+                    data["item"],
+                    data["location"],
+                    data["price"],
+                    data["currency"],
+                    monthly_price,
+                ),
+            )
+            conn.commit()
+        return jsonify({"message": "Recurring expense added successfully"})
+    except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
+        logging.error("Exception occurred", exc_info=True)
+        return jsonify({"error": "An internal error has occurred!"}), 500
