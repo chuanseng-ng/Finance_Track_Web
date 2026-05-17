@@ -2,9 +2,7 @@
 
 from unittest.mock import patch
 import pytest
-from setup.setup_stg import cfg_setup
-
-# filepath: c:\Users\waele\Documents\Github\Finance_Track_Web\setup\test_setup_stg.py
+from setup.setup_stg import cfg_setup, get_api_url
 
 
 @patch("setup.setup_stg.yaml.safe_load")
@@ -41,32 +39,17 @@ def test_cfg_setup_with_missing_api_key_and_no_error_bypass(mock_safe_load):
         cfg_setup()
 
 
-# Skip convert_to_sgd tests due to API key requirement
-# @patch("setup.setup_stg.requests.get")
-# def test_convert_to_sgd_with_sgd_currency():
-#    """Test convert_to_sgd when the currency is SGD."""
-#    result = convert_to_sgd("http://api.example.com/", 100, "SGD")
-#    assert result == 100
-#
-#
-# @patch("setup.setup_stg.requests.get")
-# def test_convert_to_sgd_with_valid_response(mock_get):
-#    """Test convert_to_sgd with a valid API response."""
-#    mock_response = MagicMock()
-#    mock_response.status_code = 200
-#    mock_response.json.return_value = {"conversion_rates": {"SGD": 1.35}}
-#    mock_get.return_value = mock_response
-#
-#    result = convert_to_sgd("http://api.example.com/", 100, "USD")
-#    assert result == 135.0
-#
-#
-# @patch("setup.setup_stg.requests.get")
-# def test_convert_to_sgd_with_invalid_response(mock_get):
-#    """Test convert_to_sgd with an invalid API response."""
-#    mock_response = MagicMock()
-#    mock_response.status_code = 500
-#    mock_get.return_value = mock_response
-#
-#    result = convert_to_sgd("http://api.example.com/", 100, "USD")
-#    assert result is None
+@patch("setup.setup_stg.yaml.safe_load")
+def test_get_api_url_with_key(mock_safe_load):
+    """Test get_api_url returns a URL when an API key is configured."""
+    mock_safe_load.return_value = {"error_bypass": False, "api_key": "testkey"}
+    url = get_api_url()
+    assert url == "https://v6.exchangerate-api.com/v6/testkey/latest/"
+
+
+@patch("setup.setup_stg.yaml.safe_load")
+def test_get_api_url_without_key(mock_safe_load):
+    """Test get_api_url returns None when no API key is configured."""
+    mock_safe_load.return_value = {"error_bypass": True, "api_key": ""}
+    url = get_api_url()
+    assert url is None
