@@ -1,3 +1,29 @@
+[project]
+name = "finance-track-web"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=2.2.5",
+    "requests>=2.32.2",
+    "pyyaml",
+    "pandas",
+    "matplotlib>=3.7.5",
+    "openpyxl>=3.1.5",
+    "plotly>=6.0.1",
+    "werkzeug",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+    "pylint",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
 [tool.coverage.report]
 exclude_also = [
     'def __repr__',
