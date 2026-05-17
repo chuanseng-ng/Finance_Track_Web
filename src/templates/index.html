@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-success">
+        <div class="container">
+            <a class="navbar-brand" href="#">Expense Tracker</a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <main class="container mt-5">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h2 class="card-title">Current Month's Spending</h2>
+                        <p class="display-6 text-danger">SGD {{ monthly_spending }}</p>
+                        <h2 class="card-title">Current Month's Balance</h2>
+                        <p class="display-6 text-success">SGD {{ monthly_balance }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="card-title">Add an Expense</h4>
+                        <form id="expense-form">
+                            <div class="mb-2">
+                                <label class="form-label">Date:</label>
+                                 <input type="date" id="date" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Category:</label>
+<input type="text" id="category" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Item:</label>
+                                <input type="text" id="item" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Location:</label>
+                                <input type="text" id="location" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Cost:</label>
+                                <input type="number" id="price" class="form-control shadow-sm" step="0.01" min="0" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Currency:</label>
+                                <input type="text" id="currency" class="form-control shadow-sm" value="SGD" required>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Expense</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="card-title">Add a Recurring Expense</h4>
+                        <form id="recurring-form">
+                            <div class="mb-2">
+                                <label class="form-label">Start Date:</label>
+                                <input type="date" id="start_date" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">End Date:</label>
+                                <input type="date" id="end_date" class="form-control shadow-sm">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Category:</label>
+                                <input type="text" id="recurring_category" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Item:</label>
+                                <input type="text" id="recurring_item" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Location:</label>
+                                <input type="text" id="recurring_location" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Cost:</label>
+                                <input type="number" id="recurring_price" class="form-control shadow-sm" step="0.01" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Currency:</label>
+                                <input type="text" id="recurring_currency" class="form-control shadow-sm" value="SGD" required>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Recurring Expense</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="card-title">Add Salary</h4>
+                        <form id="salary-form">
+                            <div class="mb-2">
+                                <label class="form-label">New Salary Start Date:</label>
+                                <input type="date" id="salary_start_date" class="form-control shadow-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Amount:</label>
+                                <input type="number" id="salary_amount" class="form-control shadow-sm" step="0.01" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Currency:</label>
+                                <input type="text" id="salary_currency" class="form-control shadow-sm" value="SGD" required>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Salary</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row mt-5">
+            <div class="col-md-6">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h4 class="card-title">View Expenditure Plots</h4>
+                        <a href="/plot_expenditure" class="btn btn-outline-secondary w-100 mb-2">Current Month's and Year's Expenditure Plots</a>
+                        <h5 class="mt-4">View Expenditure for Custom Date Range</h5>
+                        <form id="custom-range-form" class="mb-2">
+                            <div class="mb-2">
+                                <label class="form-label">Start Date:</label>
+                                <input type="date" id="custom_start_date" class="form-control" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">End Date:</label>
+                                <input type="date" id="custom_end_date" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary w-100 shadow-sm">View Custom Range Expenditure</button>
+                        </form>
+                        <button onclick="window.location.href='/upload_excel'" class="btn btn-outline-success w-100 shadow-sm">Upload Excel File</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('expense-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            fetch('/add_expense', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    date: document.getElementById('date').value,
+                    category: document.getElementById('category').value,
+                    item: document.getElementById('item').value,
+                    location: document.getElementById('location').value,
+                    price: document.getElementById('price').value,
+                    currency: document.getElementById('currency').value
+                })
+            }).then(response => response.json())
+              .then(data => alert(data.message));
+        });
+
+        document.getElementById('recurring-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            fetch('/add_recurring', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    start_date: document.getElementById('start_date').value,
+                    end_date: document.getElementById('end_date').value,
+                    category: document.getElementById('recurring_category').value,
+                    item: document.getElementById('recurring_item').value,
+                    location: document.getElementById('recurring_location').value,
+                    price: document.getElementById('recurring_price').value,
+                    currency: document.getElementById('recurring_currency').value
+                })
+            }).then(response => response.json())
+              .then(data => alert(data.message));
+        });
+
+        document.getElementById('salary-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            fetch('/add_salary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    start_date: document.getElementById('salary_start_date').value,
+                    amount: document.getElementById('salary_amount').value,
+                    currency: document.getElementById('salary_currency').value
+                })
+            }).then(response => response.json())
+              .then(data => alert(data.message));
+        });
+
+        document.getElementById('custom-range-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const startDate = document.getElementById('custom_start_date').value;
+            const endDate = document.getElementById('custom_end_date').value;
+            window.location.href = `/plot_custom_expenditure?start_date=${startDate}&end_date=${endDate}`;
+        });
+    </script>
+</body>
+</html>
