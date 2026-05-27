@@ -2,7 +2,7 @@
 
 import sqlite3
 import logging
-
+from contextlib import closing
 from datetime import datetime
 from flask import Blueprint, request, render_template, jsonify
 import plotly.graph_objects as go
@@ -18,30 +18,24 @@ def plot_expenditure():
     try:
         current_year = datetime.now().strftime("%Y")
         current_month = datetime.now().strftime("%m")
-        conn = get_db(current_year)
-        cursor = conn.cursor()
+        with closing(get_db(current_year)) as conn:
+            cursor = conn.cursor()
 
-        # Get monthly expenditure
-        cursor.execute(
-            "SELECT strftime('%d', date) as day, SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
-            (current_month,),
-        )
-        month_data = cursor.fetchall()
+            cursor.execute(
+                "SELECT strftime('%d', date) as day, SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
+                (current_month,),
+            )
+            month_data = cursor.fetchall()
 
-        # Get yearly expenditure
-        cursor.execute(
-            "SELECT strftime('%m', date) as month, SUM(price_sgd) FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
-            (current_year,),
-        )
-        year_data = cursor.fetchall()
+            cursor.execute(
+                "SELECT strftime('%m', date) as month, SUM(price_sgd) FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
+                (current_year,),
+            )
+            year_data = cursor.fetchall()
 
-        conn.close()
-
-        # Prepare data for monthly expenditure
         days = [int(day) for day, _ in month_data]
         month_expenses = [expense for _, expense in month_data]
 
-        # Create a Plotly figure for monthly expenditure
         month_fig = go.Figure()
         month_fig.add_trace(
             go.Scatter(
@@ -62,7 +56,6 @@ def plot_expenditure():
         )
         month_plot_html = month_fig.to_html(full_html=False)
 
-        # Prepare data for yearly expenditure
         month_names = [
             "Jan",
             "Feb",
@@ -80,7 +73,6 @@ def plot_expenditure():
         months = [month_names[int(month) - 1] for month, _ in year_data]
         year_expenses = [expense for _, expense in year_data]
 
-        # Create a Plotly figure for yearly expenditure
         year_fig = go.Figure()
         year_fig.add_trace(
             go.Scatter(
@@ -100,7 +92,6 @@ def plot_expenditure():
         )
         year_plot_html = year_fig.to_html(full_html=False)
 
-        # Render the template with the Plotly plots
         return render_template(
             "graph_plot.html",
             month_plot_html=month_plot_html,
@@ -115,61 +106,51 @@ def plot_expenditure():
 def plot_custom_expenditure():
     """Function to plot expenditure for a custom date range"""
     try:
-        # Get start_date and end_date from query parameters
         start_date = request.args.get("start_date")
         end_date = request.args.get("end_date")
 
         if not start_date or not end_date:
             return jsonify({"error": "Start date and end date are required"}), 400
 
-        # Parse the start and end dates
         start_date = datetime.strptime(start_date, "%Y-%m-%d").strftime("%Y-%m-%d")
         end_date = datetime.strptime(end_date, "%Y-%m-%d").strftime("%Y-%m-%d")
         start_year = int(start_date.split("-")[0])
         end_year = int(end_date.split("-")[0])
 
-        # Initialize list to store all data
         custom_data = []
 
-        # Loop through each year in the range and query the respective database
         for year in range(start_year, end_year + 1):
-            conn = get_db(year)
-            cursor = conn.cursor()
+            with closing(get_db(year)) as conn:
+                cursor = conn.cursor()
 
-            # Adjust the date range for the current year
-            year_start_date = max(start_date, f"{year}-01-01")
-            year_end_date = min(end_date, f"{year}-12-31")
+                year_start_date = max(start_date, f"{year}-01-01")
+                year_end_date = min(end_date, f"{year}-12-31")
 
-            # Query expenditures within the custom date range for the current year
-            cursor.execute(
-                """
-                SELECT date, SUM(price_sgd)
-                FROM expenses
-                WHERE date BETWEEN ? AND ?
-                GROUP BY date
-                """,
-                (year_start_date, year_end_date),
-            )
-            # Format the date to ensure consistency
-            custom_data.extend(
-                [
-                    (
-                        datetime.strptime(row[0].split(" ")[0], "%Y-%m-%d").strftime(
-                            "%Y-%m-%d"
-                        ),
-                        row[1],
-                    )
-                    for row in cursor.fetchall()
-                ]
-            )
-            conn.close()
+                cursor.execute(
+                    """
+                    SELECT date, SUM(price_sgd)
+                    FROM expenses
+                    WHERE date BETWEEN ? AND ?
+                    GROUP BY date
+                    """,
+                    (year_start_date, year_end_date),
+                )
+                custom_data.extend(
+                    [
+                        (
+                            datetime.strptime(
+                                row[0].split(" ")[0], "%Y-%m-%d"
+                            ).strftime("%Y-%m-%d"),
+                            row[1],
+                        )
+                        for row in cursor.fetchall()
+                    ]
+                )
 
-        # Prepare data for plotting
-        custom_data.sort(key=lambda x: x[0])  # Sort by date
+        custom_data.sort(key=lambda x: x[0])
         dates = [date for date, _ in custom_data]
         expenses = [expense for _, expense in custom_data]
 
-        # Create an interactive plot using Plotly
         fig = go.Figure()
         fig.add_trace(
             go.Scatter(
@@ -189,7 +170,6 @@ def plot_custom_expenditure():
             template="plotly_white",
         )
 
-        # Convert the plot to HTML
         plot_html = fig.to_html(full_html=False)
 
         return render_template(

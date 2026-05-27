@@ -1,0 +1,9 @@
+# Do not upload personal API key
+api_key: "65b448505e2f91df80668808"
+
+# Define error_bypass enable/disable
+error_bypass: True
+
+# Admin username and password for the application
+admin_username: "adm1n"
+admin_password: "str0ngpassw0rd"

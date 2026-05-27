@@ -8,10 +8,7 @@ from main import create_app
 @patch("main.register_blueprints")
 def test_register_blueprints_called(mock_register_blueprints):
     """Test if the register_blueprints function is called."""
-    # Call create_app to trigger register_blueprints
     app = create_app()
-
-    # Assert that register_blueprints was called once with the app
     mock_register_blueprints.assert_called_once_with(app)
 
 
@@ -39,13 +36,19 @@ def test_app_secret_key():
     """Test that the Flask app's secret key is set correctly."""
     app = create_app()
 
-    # Ensure the secret key is set and is not empty
     if app.secret_key is None:
         error_msg = "Secret key is not set. Please set a secret key for the app."  # pragma: no cover
         raise AssertionError(error_msg)
-    if not isinstance(app.secret_key, bytes):  # os.urandom generates a bytes object
+    if not isinstance(app.secret_key, bytes):
         error_msg = "Secret key should be a bytes object."  # pragma: no cover
         raise AssertionError(error_msg)
     if len(app.secret_key) <= 0:
         error_msg = "Secret key should not be empty."  # pragma: no cover
         raise AssertionError(error_msg)
+
+
+def test_app_secret_key_from_env(monkeypatch):
+    """Test that FLASK_SECRET_KEY env var is used when set."""
+    monkeypatch.setenv("FLASK_SECRET_KEY", "testsecret")
+    app = create_app()
+    assert app.secret_key == b"testsecret"

@@ -7,7 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-success">
         <div class="container">
             <a class="navbar-brand" href="#">Expense Tracker</a>
             <div class="collapse navbar-collapse">
@@ -40,29 +40,30 @@
                         <form id="expense-form">
                             <div class="mb-2">
                                 <label class="form-label">Date:</label>
-                                <input type="date" id="date" class="form-control" required>
+                                 <input type="date" id="date" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Category:</label>
-                                <input type="text" id="category" class="form-control" required>
+<input type="text" id="category" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Item:</label>
-                                <input type="text" id="item" class="form-control" required>
+                                <input type="text" id="item" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Location:</label>
-                                <input type="text" id="location" class="form-control" required>
+                                <input type="text" id="location" class="form-control shadow-sm" pattern="[A-Za-z ]+" title="Only letters and spaces are allowed" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Cost:</label>
-                                <input type="number" id="price" class="form-control" step="0.01" required>
+                                <input type="number" id="price" class="form-control shadow-sm" step="0.01" min="0" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Currency:</label>
-                                <input type="text" id="currency" class="form-control" value="SGD" required>
+                                <input type="text" id="currency" class="form-control shadow-sm" value="SGD" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Add Expense</button>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Expense</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
                         </form>
                     </div>
                 </div>
@@ -74,33 +75,34 @@
                         <form id="recurring-form">
                             <div class="mb-2">
                                 <label class="form-label">Start Date:</label>
-                                <input type="date" id="start_date" class="form-control" required>
+                                <input type="date" id="start_date" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">End Date:</label>
-                                <input type="date" id="end_date" class="form-control">
+                                <input type="date" id="end_date" class="form-control shadow-sm">
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Category:</label>
-                                <input type="text" id="recurring_category" class="form-control" required>
+                                <input type="text" id="recurring_category" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Item:</label>
-                                <input type="text" id="recurring_item" class="form-control" required>
+                                <input type="text" id="recurring_item" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Location:</label>
-                                <input type="text" id="recurring_location" class="form-control" required>
+                                <input type="text" id="recurring_location" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Cost:</label>
-                                <input type="number" id="recurring_price" class="form-control" step="0.01" required>
+                                <input type="number" id="recurring_price" class="form-control shadow-sm" step="0.01" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Currency:</label>
-                                <input type="text" id="recurring_currency" class="form-control" value="SGD" required>
+                                <input type="text" id="recurring_currency" class="form-control shadow-sm" value="SGD" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Add Recurring Expense</button>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Recurring Expense</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
                         </form>
                     </div>
                 </div>
@@ -112,17 +114,18 @@
                         <form id="salary-form">
                             <div class="mb-2">
                                 <label class="form-label">New Salary Start Date:</label>
-                                <input type="date" id="salary_start_date" class="form-control" required>
+                                <input type="date" id="salary_start_date" class="form-control shadow-sm" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Amount:</label>
-                                <input type="number" id="salary_amount" class="form-control" step="0.01" required>
+                                <input type="number" id="salary_amount" class="form-control shadow-sm" step="0.01" required>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label">Currency:</label>
-                                <input type="text" id="salary_currency" class="form-control" value="SGD" required>
+                                <input type="text" id="salary_currency" class="form-control shadow-sm" value="SGD" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Add Salary</button>
+                            <button type="submit" class="btn btn-success w-100 shadow-sm">Add Salary</button>
+                            <button type="reset" class="btn btn-secondary w-100 mt-2 shadow-sm">Clear</button>
                         </form>
                     </div>
                 </div>
@@ -144,9 +147,9 @@
                                 <label class="form-label">End Date:</label>
                                 <input type="date" id="custom_end_date" class="form-control" required>
                             </div>
-                            <button type="submit" class="btn btn-outline-primary w-100">View Custom Range Expenditure</button>
+                            <button type="submit" class="btn btn-outline-primary w-100 shadow-sm">View Custom Range Expenditure</button>
                         </form>
-                        <button onclick="window.location.href='/upload_excel'" class="btn btn-outline-success w-100">Upload Excel File</button>
+                        <button onclick="window.location.href='/upload_excel'" class="btn btn-outline-success w-100 shadow-sm">Upload Excel File</button>
                     </div>
                 </div>
             </div>

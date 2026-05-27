@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+from contextlib import closing
 import yaml
 from flask import (
     Blueprint,
@@ -16,23 +17,21 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from setup.setup_db import get_db
+
 admin_bp = Blueprint("admin", __name__)
 
-# Load admin credentials from user_config.yaml
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
 try:
     with open(CONFIG_PATH, "r", encoding="utf-8") as config_file:
         config = yaml.safe_load(config_file)
-        ADMIN_USERNAME = config.get("admin_username", "adm1n")  # Default to "admin"
-        ADMIN_PASSWORD = config.get(
-            "admin_password", "securepassw0rd"
-        )  # Default to "securepassword"
+        ADMIN_USERNAME = config.get("admin_username", "adm1n")
+        ADMIN_PASSWORD = config.get("admin_password", "securepassw0rd")
 except FileNotFoundError:  # pragma: no cover
     ADMIN_USERNAME = "adm2n"
     ADMIN_PASSWORD = "securepassw1rd"
 
-# Hash the admin password
 ADMIN_PASSWORD_HASH = generate_password_hash(ADMIN_PASSWORD)
 
 
@@ -63,67 +62,70 @@ def edit_table():  # pylint: disable=too-many-return-statements
         flash("Please log in to access the admin dashboard.", "warning")
         return redirect(url_for("admin.login"))
 
-    db_year = request.args.get("year")  # Get the year from query parameters
-    start_date = request.args.get(
-        "start_date"
-    )  # Get the start date from query parameters
-    end_date = request.args.get("end_date")  # Get the end date from query parameters
+    db_year = request.args.get("year")
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
 
     if not db_year or not start_date or not end_date:
-        # If year or date range is not provided, render a form to input them
         return render_template("select_date_range.html")
 
     try:
-        conn = sqlite3.connect(
-            f"expenses_{db_year}.db"
-        )  # Connect to the selected database
-        cursor = conn.cursor()
+        db_year_int = int(db_year)
+        if db_year_int < 1000 or db_year_int > 9999:
+            raise ValueError
+    except (TypeError, ValueError):
+        flash("Invalid year parameter.", "danger")
+        return redirect(url_for("admin.edit_table"))
+    db_year = str(db_year_int)
 
-        if request.method == "POST":
-            # Handle updates to the database
-            record_id = request.form.get("id")
-            column = request.form.get("column")
-            value = request.form.get("value")
+    try:
+        with closing(get_db(db_year)) as conn:
+            cursor = conn.cursor()
 
-            # Validate the column name against a predefined list of allowed columns
-            allowed_expenses_columns = {
-                "id": "id",
-                "date": "date",
-                "category": "category",
-                "item": "item",
-                "location": "location",
-            }
-            if column not in allowed_expenses_columns:
-                return jsonify({"success": False, "error": "Invalid column name."}), 400
+            if request.method == "POST":
+                record_id = request.form.get("id")
+                column = request.form.get("column")
+                value = request.form.get("value")
 
-            try:
-                sql_query = f"UPDATE expenses SET {allowed_expenses_columns[column]} = ? WHERE id = ?"
-                cursor.execute(sql_query, (value, record_id))
-                conn.commit()
-                return jsonify({"success": True})
-            except sqlite3.Error as e:
-                current_app.logger.error(f"Database error: {str(e)}")
-                return jsonify(
-                    {"success": False, "error": "An internal error occurred."}
-                )
+                allowed_expenses_columns = {
+                    "id": "id",
+                    "date": "date",
+                    "category": "category",
+                    "item": "item",
+                    "location": "location",
+                }
+                if column not in allowed_expenses_columns:
+                    return (
+                        jsonify({"success": False, "error": "Invalid column name."}),
+                        400,
+                    )
 
-        # Fetch data for the table based on the date range
-        cursor.execute(
-            "SELECT * FROM expenses WHERE date BETWEEN ? AND ?",
-            (start_date, end_date),
-        )
-        rows = cursor.fetchall()
-        columns = [description[0] for description in cursor.description]
-        conn.close()
+                try:
+                    sql_query = f"UPDATE expenses SET {allowed_expenses_columns[column]} = ? WHERE id = ?"
+                    cursor.execute(sql_query, (value, record_id))
+                    conn.commit()
+                    return jsonify({"success": True})
+                except sqlite3.Error as e:
+                    current_app.logger.error(f"Database error: {str(e)}")
+                    return jsonify(
+                        {"success": False, "error": "An internal error occurred."}
+                    )
 
-        return render_template(
-            "edit_table.html",
-            rows=rows,
-            columns=columns,
-            year=db_year,
-            start_date=start_date,
-            end_date=end_date,
-        )
+            cursor.execute(
+                "SELECT * FROM expenses WHERE date BETWEEN ? AND ?",
+                (start_date, end_date),
+            )
+            rows = cursor.fetchall()
+            columns = [description[0] for description in cursor.description]
+
+            return render_template(
+                "edit_table.html",
+                rows=rows,
+                columns=columns,
+                year=db_year,
+                start_date=start_date,
+                end_date=end_date,
+            )
 
     except sqlite3.Error as e:
         flash(

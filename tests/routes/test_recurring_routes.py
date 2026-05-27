@@ -22,16 +22,13 @@ def client():
 # pylint: disable=redefined-outer-name
 def test_add_recurring_success(mock_convert_to_sgd, mock_get_db, client):
     """Test successful addition of a recurring expense."""
-    # Mock database connection and cursor
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
 
-    # Mock currency conversion
     mock_convert_to_sgd.return_value = 100.0
 
-    # Test data
     recurring_data = {
         "start_date": "2025-01-01",
         "end_date": "2025-12-31",
@@ -42,10 +39,8 @@ def test_add_recurring_success(mock_convert_to_sgd, mock_get_db, client):
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_recurring", json=recurring_data)
 
-    # Assertions
     if response.status_code != 200:
         error_msg = (
             f"Expected status code 200, got {response.status_code}"  # pragma: no cover
@@ -57,10 +52,6 @@ def test_add_recurring_success(mock_convert_to_sgd, mock_get_db, client):
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    # Skip convert_to_sgd call due to API key
-    # mock_convert_to_sgd.assert_called_once_with(
-    #     "https://v6.exchangerate-api.com/v6/<api_key>/latest/", 1200.0, "USD"
-    # )
     mock_cursor.execute.assert_called_once()
     mock_conn.commit.assert_called_once()
     mock_conn.close.assert_called_once()
@@ -70,10 +61,8 @@ def test_add_recurring_success(mock_convert_to_sgd, mock_get_db, client):
 # pylint: disable=redefined-outer-name
 def test_add_recurring_error(mock_get_db, client):
     """Test error handling when a database error occurs."""
-    # Mock database connection to raise an exception
     mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
 
-    # Test data
     recurring_data = {
         "start_date": "2025-01-01",
         "end_date": "2025-12-31",
@@ -84,10 +73,8 @@ def test_add_recurring_error(mock_get_db, client):
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_recurring", json=recurring_data)
 
-    # Assertions
     if response.status_code != 500:
         error_msg = (
             f"Expected status code 500, got {response.status_code}"  # pragma: no cover
@@ -104,16 +91,13 @@ def test_add_recurring_error(mock_get_db, client):
 # pylint: disable=redefined-outer-name
 def test_add_recurring_missing_end_date(mock_convert_to_sgd, mock_get_db, client):
     """Test adding a recurring expense without an end date."""
-    # Mock database connection and cursor
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
 
-    # Mock currency conversion
     mock_convert_to_sgd.return_value = 100.0
 
-    # Test data
     recurring_data = {
         "start_date": "2025-01-01",
         "category": "Subscription",
@@ -123,10 +107,8 @@ def test_add_recurring_missing_end_date(mock_convert_to_sgd, mock_get_db, client
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_recurring", json=recurring_data)
 
-    # Assertions
     if response.status_code != 200:
         error_msg = (
             f"Expected status code 200, got {response.status_code}"  # pragma: no cover
@@ -138,10 +120,14 @@ def test_add_recurring_missing_end_date(mock_convert_to_sgd, mock_get_db, client
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    # Skip convert_to_sgd call due to API key
-    # mock_convert_to_sgd.assert_called_once_with(
-    #    "https://v6.exchangerate-api.com/v6/<api_key>/latest/", 100.0, "USD"
-    # )
     mock_cursor.execute.assert_called_once()
     mock_conn.commit.assert_called_once()
     mock_conn.close.assert_called_once()
+
+
+# pylint: disable=redefined-outer-name
+def test_add_recurring_missing_fields(client):
+    """Test that missing required fields return 400."""
+    response = client.post("/add_recurring", json={"start_date": "2025-01-01"})
+    assert response.status_code == 400
+    assert "Missing fields" in response.json.get("error", "")

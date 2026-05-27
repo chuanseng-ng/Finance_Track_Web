@@ -22,31 +22,25 @@ def client():
 # pylint: disable=redefined-outer-name
 def test_add_salary_success(mock_convert_to_sgd, mock_get_db, client):
     """Test successful addition of a salary."""
-    # Mock database connection and cursor
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
 
-    # Mock currency conversion
     mock_convert_to_sgd.return_value = 5000.0
 
-    # Mock salary count query
     mock_cursor.fetchone.side_effect = [
-        (0,),  # No previous salary entries
+        (0,),
     ]
 
-    # Test data
     salary_data = {
         "start_date": "2025-01-01",
         "amount": 5000.0,
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_salary", json=salary_data)
 
-    # Assertions
     if response.status_code != 200:
         error_msg = (
             f"Expected status code 200, got {response.status_code}"  # pragma: no cover
@@ -58,10 +52,6 @@ def test_add_salary_success(mock_convert_to_sgd, mock_get_db, client):
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    # Skip convert_to_sgd call due to API key
-    # mock_convert_to_sgd.assert_called_once_with(
-    #     "https://v6.exchangerate-api.com/v6/<api_key>/latest/", 5000.0, "USD"
-    # )
     mock_cursor.execute.assert_called()
     mock_conn.commit.assert_called_once()
     mock_conn.close.assert_called_once()
@@ -72,31 +62,25 @@ def test_add_salary_success(mock_convert_to_sgd, mock_get_db, client):
 # pylint: disable=redefined-outer-name
 def test_add_salary_with_previous_entry(mock_convert_to_sgd, mock_get_db, client):
     """Test adding a salary when a previous entry exists."""
-    # Mock database connection and cursor
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
 
-    # Mock currency conversion
     mock_convert_to_sgd.return_value = 5000.0
 
-    # Mock salary count query
     mock_cursor.fetchone.side_effect = [
-        (1,),  # One previous salary entry exists
+        (1,),
     ]
 
-    # Test data
     salary_data = {
         "start_date": "2025-01-01",
         "amount": 5000.0,
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_salary", json=salary_data)
 
-    # Assertions
     if response.status_code != 200:
         error_msg = (
             f"Expected status code 200, got {response.status_code}"  # pragma: no cover
@@ -108,11 +92,7 @@ def test_add_salary_with_previous_entry(mock_convert_to_sgd, mock_get_db, client
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    # Skip convert_to_sgd call due to API key
-    # mock_convert_to_sgd.assert_called_once_with(
-    #     "https://v6.exchangerate-api.com/v6/<api_key>/latest/", 5000.0, "USD"
-    # )
-    if mock_cursor.execute.call_count != 3:  # Update previous entry and insert new one
+    if mock_cursor.execute.call_count != 3:
         error_msg = f"Expected 3 calls to execute, got {mock_cursor.execute.call_count}"  # pragma: no cover
         raise AssertionError(error_msg)
     mock_conn.commit.assert_called_once()
@@ -123,20 +103,16 @@ def test_add_salary_with_previous_entry(mock_convert_to_sgd, mock_get_db, client
 # pylint: disable=redefined-outer-name
 def test_add_salary_error(mock_get_db, client):
     """Test error handling when a database error occurs."""
-    # Mock database connection to raise an exception
     mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
 
-    # Test data
     salary_data = {
         "start_date": "2025-01-01",
         "amount": 5000.0,
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_salary", json=salary_data)
 
-    # Assertions
     if response.status_code != 500:
         error_msg = (
             f"Expected status code 500, got {response.status_code}"  # pragma: no cover
@@ -146,3 +122,11 @@ def test_add_salary_error(mock_get_db, client):
         error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once()
+
+
+# pylint: disable=redefined-outer-name
+def test_add_salary_missing_fields(client):
+    """Test that missing required fields return 400."""
+    response = client.post("/add_salary", json={"start_date": "2025-01-01"})
+    assert response.status_code == 400
+    assert "Missing fields" in response.json.get("error", "")

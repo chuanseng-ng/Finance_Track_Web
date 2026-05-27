@@ -1,29 +1,42 @@
 """This module contains tests for the setup_db module."""
 
 from unittest.mock import patch, MagicMock, call
-from setup.setup_db import get_db
+from setup.setup_db import get_db, _db_dir
 
 
-@patch("setup.setup_db.sqlite3.connect")
-def test_get_db_creates_tables(mock_connect):
+def test_db_dir_uses_env(monkeypatch, tmp_path):
+    """Test that FINANCE_DB_DIR env var controls the DB directory."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    result = _db_dir()
+    assert result == tmp_path
+
+
+def test_db_dir_default_is_data_folder(monkeypatch):
+    """Test that the default DB dir resolves to <repo-root>/data."""
+    monkeypatch.delenv("FINANCE_DB_DIR", raising=False)
+    result = _db_dir()
+    assert result.name == "data"
+    assert result.exists()
+
+
+def test_get_db_creates_tables(monkeypatch, tmp_path):
     """Test if get_db creates the required tables."""
-    # Mock the connection and cursor
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_connect.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with patch("setup.setup_db.sqlite3.connect") as mock_connect:
+        mock_conn = MagicMock()
+        mock_cursor = MagicMock()
+        mock_connect.return_value = mock_conn
+        mock_conn.cursor.return_value = mock_cursor
 
-    # Call the function
-    year = 2023
-    conn = get_db(year)
+        year = 2023
+        conn = get_db(year)
 
-    # Verify the database name
-    mock_connect.assert_called_once_with(f"expenses_{year}.db")
+        expected_db_path = str(tmp_path / f"expenses_{year}.db")
+        mock_connect.assert_called_once_with(expected_db_path)
 
-    # Verify the SQL commands to create tables
-    expected_calls = [
-        call(
-            """CREATE TABLE IF NOT EXISTS expenses (
+        expected_calls = [
+            call(
+                """CREATE TABLE IF NOT EXISTS expenses (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         date TEXT,
                         category TEXT,
@@ -32,9 +45,9 @@ def test_get_db_creates_tables(mock_connect):
                         price REAL,
                         currency TEXT,
                         price_sgd REAL)"""
-        ),
-        call(
-            """CREATE TABLE IF NOT EXISTS recurring_expenses (
+            ),
+            call(
+                """CREATE TABLE IF NOT EXISTS recurring_expenses (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         start_date TEXT,
                         end_date TEXT,
@@ -44,21 +57,21 @@ def test_get_db_creates_tables(mock_connect):
                         ori_price REAL,
                         currency TEXT,
                         price_sgd REAL)"""
-        ),
-        call(
-            """CREATE TABLE IF NOT EXISTS salary (
+            ),
+            call(
+                """CREATE TABLE IF NOT EXISTS salary (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         start_date TEXT,
                         end_date TEXT,
                         amount REAL)"""
-        ),
-    ]
-    mock_cursor.execute.assert_has_calls(expected_calls, any_order=True)
+            ),
+        ]
+        mock_cursor.execute.assert_has_calls(expected_calls, any_order=True)
 
-    # Verify commit is called
-    mock_conn.commit.assert_called_once()
+        mock_conn.commit.assert_called_once()
 
-    # Verify the function returns the connection object
-    if conn != mock_conn:
-        error_msg = "get_db should return the connection object."  # pragma: no cover
-        raise AssertionError(error_msg)
+        if conn != mock_conn:
+            error_msg = (
+                "get_db should return the connection object."  # pragma: no cover
+            )
+            raise AssertionError(error_msg)

@@ -21,16 +21,13 @@ def client():
 # pylint: disable=redefined-outer-name
 def test_add_expense_success(mock_convert_to_sgd, mock_get_db, client):
     """Test successful addition of an expense."""
-    # Mock database connection and cursor
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
 
-    # Mock currency conversion
     mock_convert_to_sgd.return_value = 75.0
 
-    # Test data
     expense_data = {
         "date": "2025-03-26",
         "category": "Food",
@@ -40,10 +37,8 @@ def test_add_expense_success(mock_convert_to_sgd, mock_get_db, client):
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_expense", json=expense_data)
 
-    # Assertions
     if response.status_code != 200:
         error_msg = (
             f"Expected status code 200, got {response.status_code}"  # pragma: no cover
@@ -55,10 +50,6 @@ def test_add_expense_success(mock_convert_to_sgd, mock_get_db, client):
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    # Skip convert_to_sgd call due to API key
-    # mock_convert_to_sgd.assert_called_once_with(
-    #    "https://v6.exchangerate-api.com/v6/<api_key>/latest/", 50.0, "USD"
-    # )
     mock_cursor.execute.assert_called_once()
 
 
@@ -66,10 +57,8 @@ def test_add_expense_success(mock_convert_to_sgd, mock_get_db, client):
 # pylint: disable=redefined-outer-name
 def test_add_expense_error(mock_get_db, client):
     """Test error handling when a KeyError occurs."""
-    # Mock database connection
     mock_get_db.side_effect = KeyError("Mocked KeyError")
 
-    # Test data
     expense_data = {
         "date": "2025-03-26",
         "category": "Food",
@@ -79,10 +68,8 @@ def test_add_expense_error(mock_get_db, client):
         "currency": "USD",
     }
 
-    # Send POST request
     response = client.post("/add_expense", json=expense_data)
 
-    # Assertions
     if response.status_code != 500:
         error_msg = (
             f"Expected status code 500, got {response.status_code}"  # pragma: no cover
@@ -91,3 +78,18 @@ def test_add_expense_error(mock_get_db, client):
     if response.json != {"error": "An internal error has occurred!"}:
         error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
         raise AssertionError(error_msg)
+
+
+# pylint: disable=redefined-outer-name
+def test_add_expense_missing_fields(client):
+    """Test that missing required fields return 400."""
+    response = client.post("/add_expense", json={"date": "2025-01-01"})
+    assert response.status_code == 400
+    assert "Missing fields" in response.json.get("error", "")
+
+
+# pylint: disable=redefined-outer-name
+def test_add_expense_no_body(client):
+    """Test that a non-JSON request returns 400."""
+    response = client.post("/add_expense", data="not json")
+    assert response.status_code == 400
