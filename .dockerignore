@@ -4,6 +4,7 @@ __pycache__/
 *.pyd
 .env
 venv/
+.venv/
 .git
 .gitignore
 tests/
@@ -12,3 +13,7 @@ tests/
 .ruff_cache/
 htmlcov/
 .github/
+data/
+*.db
+.claude/
+*.tar.gz
