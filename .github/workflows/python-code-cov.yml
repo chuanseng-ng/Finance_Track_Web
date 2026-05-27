@@ -17,6 +17,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         persist-credentials: false
+        ref: ${{ github.head_ref || github.ref_name }}
 
     - name: Set up Python 3.10
       uses: actions/setup-python@v3
@@ -56,7 +57,6 @@ jobs:
           --cov-report=xml | tee pytest-coverage.txt
 
     - name: Pytest coverage comment
-      if: ${{ github.ref == 'refs/heads/main' }}
       id: coverageComment
       uses: MishaKav/pytest-coverage-comment@main
       with:
@@ -71,14 +71,13 @@ jobs:
         bash <(curl -s https://coverage.codacy.com/get.sh) report -r coverage.xml
 
     - name: Update README with Coverage HTML
-      if: ${{ github.ref == 'refs/heads/main' }}
       run: |
         sed -i '/<!-- Pytest Coverage Comment:Begin -->/,/<!-- Pytest Coverage Comment:End -->/c\<!-- Pytest Coverage Comment:Begin -->\n\${{ steps.coverageComment.outputs.coverageHtml }}\n<!-- Pytest Coverage Comment:End -->' ./README.md
 
     - name: Commit & Push changes to README
-      if: ${{ github.ref == 'refs/heads/main' }}
+      if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
       uses: actions-js/push@master
       with:
-        branch: main
+        branch: ${{ github.head_ref || github.ref_name }}
         message: Update coverage in README
         github_token: ${{ secrets.GITHUB_TOKEN }}
