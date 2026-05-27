@@ -13,8 +13,7 @@ Data is stored in per-year SQLite database files.
 Application source lives under `src/`. Modules import each other as top-level
 packages (`from routes...`, `from setup...`, `from db_import...`), so the app
 must run with `src/` as the working directory / on `sys.path`. The active
-development branch is `code/pre_release` (not `main`); the repo is mid-migration
-of source from the repo root into `src/`.
+development branch is `main`; the `src/` migration is complete.
 
 ## Commands
 
@@ -70,5 +69,5 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`.
 ## CI
 
 GitHub Actions: `pylint.yml` (ruff, on `main`), `python-code-cov.yml` (ruff +
-pytest + coverage, on `code/pre_release`; auto-commits coverage badge to README),
-`python-package-conda.yml` (ruff + pytest, on `main`).
+pytest + coverage, on `main` and PRs; auto-commits coverage badge to README on
+the triggering branch), `python-package-conda.yml` (ruff + pytest, on `main`).
