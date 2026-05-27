@@ -83,9 +83,9 @@ def update_database_from_excel(file_path, db_year):
                                 row["Category"],
                                 row["Item"],
                                 row["Location"],
-                                abs(int(row["Price"])),
+                                abs(float(row["Price"])),
                                 "SGD",
-                                abs(int(row["Price"])),
+                                abs(float(row["Price"])),
                             ),
                         )
 
@@ -117,7 +117,7 @@ def update_database_from_excel(file_path, db_year):
                             and row["Remarks"].split(" ")[0].isdigit()
                         ):
                             split_remarks = row["Remarks"].split(" ")
-                            ori_price = abs(int(split_remarks[0]))
+                            ori_price = abs(float(split_remarks[0]))
                             ori_currency = split_remarks[1]
                         else:
                             ori_price = row["Price"]
@@ -125,7 +125,7 @@ def update_database_from_excel(file_path, db_year):
                         if pd.isna(row["Price"]):
                             fin_price = 0
                         else:
-                            fin_price = abs(int(row["Price"]))
+                            fin_price = abs(float(row["Price"]))
                         cursor.execute(
                             """INSERT INTO expenses (
                                     date, category, item, location, price, currency, price_sgd

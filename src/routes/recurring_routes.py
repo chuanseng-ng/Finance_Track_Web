@@ -47,7 +47,7 @@ def add_recurring():
                     - datetime.strptime(data["start_date"], "%Y-%m-%d").month
                     + 1
                 )
-                monthly_price = int(price_sgd) / int(months_count)
+                monthly_price = float(price_sgd) / months_count
             else:
                 monthly_price = price_sgd
             cursor.execute(
