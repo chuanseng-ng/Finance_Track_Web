@@ -10,8 +10,12 @@ _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yam
 
 def cfg_setup():
     """Function to map yaml file's user-config to parameters"""
-    with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-        config = yaml.safe_load(f)
+    try:
+        with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+    except FileNotFoundError:
+        print("user_config.yaml not found: defaulting to SGD (no currency conversion)")
+        return None, True
 
     error_bypass = config["error_bypass"]
     api_key = config["api_key"]
