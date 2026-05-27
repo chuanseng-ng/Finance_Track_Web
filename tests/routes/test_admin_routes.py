@@ -45,7 +45,7 @@ def test_login_success(client, monkeypatch):
     monkeypatch.setattr("routes.admin_routes.ADMIN_USERNAME", "adm1n")
     monkeypatch.setattr("routes.admin_routes.ADMIN_PASSWORD", "")
 
-    with patch("werkzeug.security.check_password_hash", return_value=True):
+    with patch("routes.admin_routes.check_password_hash", return_value=True):
         response = client.post(
             "/admin/login", data={"username": "adm1n", "password": ""}
         )
