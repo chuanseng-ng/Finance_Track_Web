@@ -1,9 +1,9 @@
 name: Python Unit Test + Code Coverage
 
-on: 
+on:
   push:
     branches:
-      - code/pre_release
+      - main
   pull_request: {}
 
 jobs:
@@ -56,29 +56,29 @@ jobs:
           --cov-report=xml | tee pytest-coverage.txt
 
     - name: Pytest coverage comment
-      if: ${{ github.ref == 'refs/heads/code/pre_release' }}
+      if: ${{ github.ref == 'refs/heads/main' }}
       id: coverageComment
       uses: MishaKav/pytest-coverage-comment@main
       with:
-        default-branch: code/pre_release
+        default-branch: main
         pytest-coverage-path: ./pytest-coverage.txt
         junitxml-path: ./pytest.xml
 
     - name: Upload coverage report to Codacy
-      if: ${{ github.ref == 'refs/heads/code/pre_release' }}
+      if: ${{ github.ref == 'refs/heads/main' }}
       run: |
         export CODACY_PROJECT_TOKEN=${{ secrets.CODACY_PROJECT_TOKEN }}
         bash <(curl -s https://coverage.codacy.com/get.sh) report -r coverage.xml
 
     - name: Update README with Coverage HTML
-      if: ${{ github.ref == 'refs/heads/code/pre_release' }}
+      if: ${{ github.ref == 'refs/heads/main' }}
       run: |
         sed -i '/<!-- Pytest Coverage Comment:Begin -->/,/<!-- Pytest Coverage Comment:End -->/c\<!-- Pytest Coverage Comment:Begin -->\n\${{ steps.coverageComment.outputs.coverageHtml }}\n<!-- Pytest Coverage Comment:End -->' ./README.md
 
     - name: Commit & Push changes to README
-      if: ${{ github.ref == 'refs/heads/code/pre_release' }}
+      if: ${{ github.ref == 'refs/heads/main' }}
       uses: actions-js/push@master
       with:
-        branch: code/pre_release
+        branch: main
         message: Update coverage in README
         github_token: ${{ secrets.GITHUB_TOKEN }}

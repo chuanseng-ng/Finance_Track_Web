@@ -10,74 +10,171 @@
 ## Code Coverage
 <!-- markdownlint-disable MD033 -->
 <!-- Pytest Coverage Comment:Begin -->
-<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/README.md"><img alt="Coverage" src="https://img.shields.io/badge/Coverage-99%25-brightgreen.svg" /></a><details><summary>Coverage Report </summary><table><tr><th>File</th><th>Stmts</th><th>Miss</th><th>Cover</th><th>Missing</th></tr><tbody><tr><td colspan="5"><b>src/routes</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py">admin_routes.py</a></td><td>80</td><td>4</td><td>95%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py#L28-L30">28&ndash;30</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py#L75">75</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/recurring_routes.py">recurring_routes.py</a></td><td>37</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/recurring_routes.py#L24">24</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/salary_routes.py">salary_routes.py</a></td><td>34</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/salary_routes.py#L24">24</a></td></tr><tr><td colspan="5"><b>src/setup</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/setup/setup_db.py">setup_db.py</a></td><td>24</td><td>4</td><td>83%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/setup/setup_db.py#L59-L63">59&ndash;63</a></td></tr><tr><td><b>TOTAL</b></td><td><b>1012</b></td><td><b>10</b></td><td><b>99%</b></td><td>&nbsp;</td></tr></tbody></table></details>
+<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/README.md"><img alt="Coverage" src="https://img.shields.io/badge/Coverage-99%25-brightgreen.svg" /></a><details><summary>Coverage Report </summary><table><tr><th>File</th><th>Stmts</th><th>Miss</th><th>Cover</th><th>Missing</th></tr><tbody><tr><td colspan="5"><b>src/routes</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py">admin_routes.py</a></td><td>80</td><td>4</td><td>95%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py#L28-L30">28&ndash;30</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/admin_routes.py#L75">75</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/recurring_routes.py">recurring_routes.py</a></td><td>37</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/recurring_routes.py#L24">24</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/salary_routes.py">salary_routes.py</a></td><td>37</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/routes/salary_routes.py#L24">24</a></td></tr><tr><td colspan="5"><b>src/setup</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/setup/setup_db.py">setup_db.py</a></td><td>24</td><td>4</td><td>83%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/code/pre_release/src/setup/setup_db.py#L59-L63">59&ndash;63</a></td></tr><tr><td><b>TOTAL</b></td><td><b>1012</b></td><td><b>10</b></td><td><b>99%</b></td><td>&nbsp;</td></tr></tbody></table></details>
 <!-- Pytest Coverage Comment:End -->
 
 ## Introduction
 
-- Simple WebUI-based finance tracker
-  - Tracks daily expenses
-  - Tracks monthly recurring expenses
-  - Utilizes salary to calculate remaining spending power
-  - Plot monthly/yearly expense graph
-  - Plot expense graph for custom time period
+A simple web-based personal finance tracker built with Flask.
+
+- Tracks daily expenses with optional automatic currency conversion to SGD
+- Tracks monthly recurring expenses (subscriptions, bills, etc.)
+- Uses salary records to calculate remaining monthly spending power
+- Plots monthly and yearly expense graphs (Plotly)
+- Plots expenses over a custom date range
+- Admin panel for direct database viewing and editing
 
 ## Features
 
-- Implemented
-  - Tracks daily expenses
-  - Auto currency conversion (XXX to SGD)
-  - Tracks monthly recurring expenses (Included in current month's total expense if valid)
-  - Utilizes salary to calculate remaining spending power
-  - Plot monthly/yearly expense graph (Using plotly)
-  - Plot expense graph for custom time period (Using plotly)
-  - Web app UI overhaul
-  - Docker containerization support
-- To-Do
-  - NA
-- Quality of Life (QoL) items
-  - (Done) Add support to skip currency conversion if API key does not exists in user_config.yaml
-  - (Done) Legacy database import (Specific format in Excel)
-  - (Done) Admin page for direct database modification
-    - With pre-filters based on database year + date range
+### Implemented
 
-## Version Control
+- Daily expense entry with auto currency conversion (via exchangerate-api.com)
+- Monthly recurring expense tracking (included in current month totals when active)
+- Salary management to calculate remaining spending power
+- Monthly and yearly Plotly expense graphs
+- Custom date-range expense graph (spans multiple years)
+- Bootstrap-based web UI
+- Docker containerization
+- Legacy database import from Excel (specific format)
+- Admin panel with session-based auth and date-range pre-filtering
 
-Note:  Only keep latest 5 version histories
+See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 
-| Version | Description | Changes |
-| :-----: | :---------: | :-----: |
-| V4.0 | Improved web-app UI | Overhaul web-app UI using bootstrap CSS |
-| V3.2 | Admin table modification | Allow admin to modify database as needed |
-| V3.1 | Admin page addition | Add admin login page for database modification |
-| V3.0 | Legacy excel database import support | Add support for legacy database import merge with current |
-| V2.1 | Custom time period expenses graph plot | Add support for custom time period expense plot |
+## Project Layout
 
-## Docker Setup/Execution
-
-1. Build Docker image
-
-    - Pull latest Github repository
-    - Build Docker image
-      - From local Dockerfile
-      - From remote repository
-
-```sh
-docker build -t finance-track-web 
+```
+Finance_Track_Web/
+├── src/                  # Application root (run from here)
+│   ├── main.py           # App factory (create_app) + entry point
+│   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin
+│   ├── setup/            # DB initialization (setup_db.py) and config/currency (setup_stg.py)
+│   ├── db_import/        # Legacy Excel import (db_import.py)
+│   ├── templates/        # Jinja2 / Bootstrap HTML templates
+│   └── cfg/              # user_config.yaml (gitignored, sensitive)
+├── tests/                # pytest suite mirroring src/ structure
+├── data/                 # Per-year SQLite files: expenses_{year}.db (gitignored)
+├── Dockerfile
+└── pyproject.toml
 ```
 
+Modules import each other as top-level packages (`from routes...`, `from setup...`), so
+the app must run with `src/` as the working directory or on `sys.path`.
+
+Per-year DB files (`expenses_{year}.db`) are stored in `data/` by default. Override with
+the `FINANCE_DB_DIR` environment variable.
+
+## Configuration
+
+1. Copy the template:
+
 ```sh
+cp src/cfg/user_config_copy.yaml src/cfg/user_config.yaml
+```
+
+2. Edit `src/cfg/user_config.yaml`:
+
+```yaml
+# Personal API key from exchangerate-api.com (leave empty to skip conversion)
+api_key: ""
+
+# If true and api_key is empty, prices are stored as-is (treated as SGD)
+error_bypass: True
+
+# Admin panel credentials
+admin_username: ""
+admin_password: ""
+```
+
+`user_config.yaml` is gitignored — do not commit it.
+
+For stable sessions across restarts, set `FLASK_SECRET_KEY` in the environment; otherwise
+a random key is generated each startup (logging out all active sessions).
+
+## Local Setup & Run
+
+**Install dependencies (pick one):**
+
+```sh
+# uv (recommended — includes dev dependencies)
+uv sync --extra dev
+
+# pip (note: requirements.txt omits pandas and pyyaml — install them separately)
+pip install -r requirements.txt && pip install pandas pyyaml
+
+# conda
+conda env update --file environment.yml --name <env_name>
+```
+
+**Run the app from `src/`:**
+
+```sh
+cd src
+flask run
+```
+
+Or directly:
+
+```sh
+cd src
+python main.py          # Set FLASK_DEBUG=True for debug mode
+```
+
+App is available at [http://localhost:5000](http://localhost:5000).
+
+## Tests & Lint
+
+Run from the repo root:
+
+```sh
+pytest tests -v --cov                                          # full suite with coverage
+pytest tests/routes/test_expense_routes.py::test_add_expense_success  # single test
+
+ruff check        # lint
+ruff format       # format
+```
+
+## Docker Setup
+
+**Build:**
+
+```sh
+# From local checkout
+docker build -t finance-track-web .
+
+# From remote repository
 docker build -t finance-track-web https://github.com/chuanseng-ng/Finance_Track_Web.git
 ```
 
-2. Run Docker container <!-- markdownlint-disable MD029 -->
+**Run:**
 
 ```sh
-docker run -p 5000:5000 finance-track-web
+docker run -p 7070:7070 -v finance_data:/app/data finance-track-web
 ```
 
-App will be available at [http://localhost:5000](http://localhost:5000)
+App is available at [http://localhost:7070](http://localhost:7070).
+
+The `/app/data` volume persists the SQLite database files across container restarts.
+Set `FLASK_SECRET_KEY` and `FINANCE_DB_DIR` as needed via `-e`.
+
+## Version Control
+
+Note: Only the latest 5 version histories are kept.
+
+| Version | Description | Changes |
+| :-----: | :---------: | :-----: |
+| V4.1 | src/ migration & infra hardening | Moved source to `src/`, deterministic `data/` DB directory, Dockerfile fix (port 7070, non-root user), connection cleanup, input validation, env-var secret key |
+| V4.0 | Improved web-app UI | Overhaul web-app UI using Bootstrap CSS |
+| V3.2 | Admin table modification | Allow admin to modify database as needed |
+| V3.1 | Admin page addition | Add admin login page for database modification |
+| V3.0 | Legacy Excel database import | Add support for legacy database import merge with current |
 
 ## References
 
-- NIL
+- [exchangerate-api.com](https://www.exchangerate-api.com/) — currency conversion API
+- [Flask](https://flask.palletsprojects.com/) — web framework
+- [Plotly](https://plotly.com/python/) — interactive charts
+- [Bootstrap 5](https://getbootstrap.com/) — UI framework
+
+## License
+
+[MIT License](LICENSE)
