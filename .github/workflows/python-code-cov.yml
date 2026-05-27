@@ -50,7 +50,10 @@ jobs:
       run: |
         conda install pytest
         conda install pytest-cov
-        pytest tests -v --cov --junitxml=pytest.xml --cov-report=term-missing:skip-covered | tee pytest-coverage.txt
+        set -o pipefail
+        pytest tests -v --cov --junitxml=pytest.xml \
+          --cov-report=term-missing:skip-covered \
+          --cov-report=xml | tee pytest-coverage.txt
 
     - name: Pytest coverage comment
       if: ${{ github.ref == 'refs/heads/code/pre_release' }}
@@ -60,13 +63,6 @@ jobs:
         default-branch: code/pre_release
         pytest-coverage-path: ./pytest-coverage.txt
         junitxml-path: ./pytest.xml
-
-    - name: Rerun coverage generation for Codacy
-      if: ${{ github.ref == 'refs/heads/code/pre_release' }}
-      run: |
-        conda install coverage
-        coverage report -m --skip-covered
-        coverage xml
 
     - name: Upload coverage report to Codacy
       if: ${{ github.ref == 'refs/heads/code/pre_release' }}
