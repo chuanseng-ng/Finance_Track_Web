@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+
 from flask import Flask
 from flask_wtf import CSRFProtect
+
 from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp

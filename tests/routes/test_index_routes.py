@@ -1,14 +1,16 @@
 """This module contains the tests for the index_routes module."""
 
 import sqlite3
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask
 from flask_wtf import CSRFProtect
-from routes.index_routes import index_bp
+
 from routes.admin_routes import admin_bp
 from routes.budget_routes import budget_bp
 from routes.export_routes import export_bp
+from routes.index_routes import index_bp
 
 
 @pytest.fixture
@@ -61,7 +63,9 @@ def test_index_success(
         )
         raise AssertionError(error_msg)
     if b"Expense Tracker" not in response.data:
-        error_msg = f"Template not found in response data, got {response.data}"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            f"Template not found in response data, got {response.data}"
+        )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once()
     mock_get_multi_year_db.assert_called_once()

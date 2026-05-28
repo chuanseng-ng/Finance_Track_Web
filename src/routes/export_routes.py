@@ -9,7 +9,7 @@ import sqlite3
 from datetime import datetime
 
 import pandas as pd
-from flask import Blueprint, request, Response
+from flask import Blueprint, Response, request
 from flask.typing import ResponseReturnValue
 
 from routes.expense_routes import _query_filtered_expenses

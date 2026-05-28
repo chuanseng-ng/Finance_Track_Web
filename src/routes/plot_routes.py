@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
 from typing import Any
-from flask import Blueprint, request, render_template, jsonify
-from flask.typing import ResponseReturnValue
+
 import plotly.graph_objects as go  # type: ignore[import-untyped]
+from flask import Blueprint, jsonify, render_template, request
+from flask.typing import ResponseReturnValue
 
 from setup.setup_db import get_db, get_multi_year_db
 
@@ -26,13 +27,15 @@ def plot_expenditure() -> ResponseReturnValue:
             cursor = conn.cursor()
 
             cursor.execute(
-                "SELECT strftime('%d', date) as day, SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
+                "SELECT strftime('%d', date) as day, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
                 (current_month,),
             )
             month_data: list[Any] = cursor.fetchall()
 
             cursor.execute(
-                "SELECT strftime('%m', date) as month, SUM(price_sgd) FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
+                "SELECT strftime('%m', date) as month, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
                 (str(current_year),),
             )
             year_data: list[Any] = cursor.fetchall()
@@ -48,7 +51,9 @@ def plot_expenditure() -> ResponseReturnValue:
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="blue"),
-                hovertemplate="<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         month_fig.update_layout(
@@ -85,7 +90,9 @@ def plot_expenditure() -> ResponseReturnValue:
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="green"),
-                hovertemplate="<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         year_fig.update_layout(
@@ -152,7 +159,9 @@ def plot_custom_expenditure() -> ResponseReturnValue:
                 mode="lines+markers",
                 marker={"size": 8},
                 line={"color": "blue"},
-                hovertemplate="<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         fig.update_layout(

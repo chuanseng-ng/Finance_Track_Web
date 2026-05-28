@@ -36,6 +36,13 @@ files = ["src"]
 module = ["plotly.*"]
 ignore_missing_imports = true
 
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 

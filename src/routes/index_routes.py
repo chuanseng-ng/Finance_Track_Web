@@ -9,13 +9,14 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 from typing import Any
-from flask import Blueprint, render_template, jsonify, request, redirect, url_for, flash
-from flask.typing import ResponseReturnValue
-import plotly.graph_objects as go  # type: ignore[import-untyped]
 
-from setup.setup_db import get_db, get_multi_year_db, list_known_years
+import plotly.graph_objects as go  # type: ignore[import-untyped]
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask.typing import ResponseReturnValue
+
 from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
+from setup.setup_db import get_db, get_multi_year_db, list_known_years
 
 index_bp = Blueprint("index", __name__)
 

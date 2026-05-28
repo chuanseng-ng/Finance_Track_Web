@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
 from typing import Any
-from flask import Blueprint, request, jsonify
+
+from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
-from setup.setup_db import get_db
 from setup import setup_stg
+from setup.setup_db import get_db
 
 recurring_bp = Blueprint("recurring", __name__)
 
@@ -47,8 +48,10 @@ def add_recurring() -> ResponseReturnValue:
             if price_sgd is None:
                 return jsonify(
                     {
-                        "error": f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
+                        "error": (
+                            f"Currency conversion failed for '{data['currency']}'. "
+                            "Check the currency code or try again later."
+                        )
                     }
                 ), 502
         else:

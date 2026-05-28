@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 from urllib.parse import urlparse
+
 from flask import (
     Blueprint,
+    flash,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
     session,
-    flash,
+    url_for,
 )
 from flask.typing import ResponseReturnValue
+
 from setup.auth import verify_credentials
 
 auth_bp = Blueprint("auth", __name__)

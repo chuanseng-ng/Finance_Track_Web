@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from typing import Any
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from setup.setup_db import get_db
@@ -64,7 +65,8 @@ def upsert_budget() -> ResponseReturnValue:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO budgets (category, monthly_amount) VALUES (?, ?) "
-                "ON CONFLICT(category) DO UPDATE SET monthly_amount = excluded.monthly_amount",
+                "ON CONFLICT(category) DO UPDATE "
+                "SET monthly_amount = excluded.monthly_amount",
                 (category, amount_float),
             )
             conn.commit()

@@ -1,10 +1,12 @@
 """This module contains tests for the plot_routes module."""
 
 import sqlite3
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask
 from flask_wtf import CSRFProtect
+
 from routes.plot_routes import plot_bp
 
 
@@ -71,17 +73,24 @@ def test_plot_expenditure_success(mock_figure, mock_get_db, client):
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once()
     if mock_cursor.execute.call_count != 2:
-        error_msg = f"Expected 2 queries, got {mock_cursor.execute.call_count}"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            f"Expected 2 queries, got {mock_cursor.execute.call_count}"
+        )
         raise AssertionError(error_msg)
     mock_figure.assert_called()
     if mock_fig_instance.add_trace.call_count != 2:
-        error_msg = f"Expected 2 traces, got {mock_fig_instance.add_trace.call_count}"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            f"Expected 2 traces, got {mock_fig_instance.add_trace.call_count}"
+        )
         raise AssertionError(error_msg)
     if mock_fig_instance.update_layout.call_count != 2:
-        error_msg = f"Expected 2 layout updates, got {mock_fig_instance.update_layout.call_count}"  # pragma: no cover
+        n = mock_fig_instance.update_layout.call_count  # pragma: no cover
+        error_msg = f"Expected 2 layout updates, got {n}"  # pragma: no cover
         raise AssertionError(error_msg)
     if mock_fig_instance.to_html.call_count != 2:
-        error_msg = f"Expected 2 HTML generations, got {mock_fig_instance.to_html.call_count}"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            f"Expected 2 HTML generations, got {mock_fig_instance.to_html.call_count}"
+        )
         raise AssertionError(error_msg)
 
 

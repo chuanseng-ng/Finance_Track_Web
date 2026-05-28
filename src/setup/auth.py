@@ -6,7 +6,7 @@ import os
 from collections.abc import Callable
 
 import yaml
-from flask import request, session, redirect, url_for, abort
+from flask import abort, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash
 
@@ -42,7 +42,8 @@ def verify_credentials(username: str, password: str) -> bool:
 def make_localhost_guard(
     allow_remote: bool,
 ) -> Callable[[], ResponseReturnValue | None]:
-    """Return a before_request callable that 403s non-localhost when allow_remote is False."""
+    """Return a before_request callable that 403s non-localhost
+    when allow_remote is False."""
 
     def _guard() -> ResponseReturnValue | None:
         if not allow_remote and request.remote_addr not in {"127.0.0.1", "::1"}:
@@ -53,7 +54,8 @@ def make_localhost_guard(
 
 
 def require_login() -> ResponseReturnValue | None:
-    """before_request: redirect to login unless authenticated or on an exempt endpoint."""
+    """before_request: redirect to /login unless authenticated
+    or on an exempt endpoint."""
     if request.endpoint in _EXEMPT_ENDPOINTS:
         return None
     if not session.get("logged_in"):
