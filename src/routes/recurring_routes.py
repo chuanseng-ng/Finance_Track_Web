@@ -26,6 +26,9 @@ def add_recurring():
     if missing:
         return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
 
+    if not setup_stg.is_supported_currency(data["currency"]):
+        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+
     try:
         start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
         end_date = data.get("end_date")
@@ -33,14 +36,21 @@ def add_recurring():
             end_year = datetime.strptime(end_date, "%Y-%m-%d").year
         else:
             end_year = None
+        if API_URL:
+            price_sgd = setup_stg.convert_to_sgd(
+                API_URL, data["price"], data["currency"]
+            )
+            if price_sgd is None:
+                return jsonify(
+                    {
+                        "error": f"Currency conversion failed for '{data['currency']}'. "
+                        "Check the currency code or try again later."
+                    }
+                ), 502
+        else:
+            price_sgd = data["price"]
         with closing(get_db(start_year)) as conn:
             cursor = conn.cursor()
-            if API_URL:
-                price_sgd = setup_stg.convert_to_sgd(
-                    API_URL, data["price"], data["currency"]
-                )
-            else:
-                price_sgd = data["price"]
             if end_year:
                 months_count = (end_year - start_year) * 12 + (
                     datetime.strptime(end_date, "%Y-%m-%d").month

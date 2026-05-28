@@ -93,3 +93,39 @@ def test_add_expense_no_body(client):
     """Test that a non-JSON request returns 400."""
     response = client.post("/add_expense", data="not json")
     assert response.status_code == 400
+
+
+# pylint: disable=redefined-outer-name
+def test_add_expense_invalid_currency(client):
+    """Test that an unrecognised currency code returns 400."""
+    expense_data = {
+        "date": "2025-03-26",
+        "category": "Food",
+        "item": "Lunch",
+        "location": "Restaurant",
+        "price": 50.0,
+        "currency": "XYZ",
+    }
+    response = client.post("/add_expense", json=expense_data)
+    assert response.status_code == 400
+    assert "Unsupported currency code" in response.json.get("error", "")
+
+
+@patch("routes.expense_routes.get_db")
+@patch("routes.expense_routes.setup_stg.convert_to_sgd", return_value=None)
+@patch("routes.expense_routes.API_URL", "https://test.exchange-api.url/")
+# pylint: disable=redefined-outer-name
+def test_add_expense_conversion_failure(mock_convert, mock_get_db, client):
+    """Test that a failed currency conversion returns 502 without inserting."""
+    expense_data = {
+        "date": "2025-03-26",
+        "category": "Food",
+        "item": "Lunch",
+        "location": "Restaurant",
+        "price": 50.0,
+        "currency": "EUR",
+    }
+    response = client.post("/add_expense", json=expense_data)
+    assert response.status_code == 502
+    assert "Currency conversion failed" in response.json.get("error", "")
+    mock_get_db.assert_not_called()

@@ -23,31 +23,26 @@ def client():
             yield client
 
 
-@patch("builtins.open", side_effect=FileNotFoundError)
-def test_file_not_found(mock_open):
-    """Test handling of FileNotFoundError when loading user_config.yaml."""
+def test_file_not_found():
+    """Test that ADMIN_USERNAME and ADMIN_PASSWORD_HASH are None when config is missing."""
     with (
-        patch("routes.admin_routes.ADMIN_USERNAME", "adm1n"),
-        patch("routes.admin_routes.ADMIN_PASSWORD", "securepassw0rd"),
+        patch("routes.admin_routes.ADMIN_USERNAME", None),
+        patch("routes.admin_routes.ADMIN_PASSWORD_HASH", None),
     ):
         from routes.admin_routes import ADMIN_USERNAME, ADMIN_PASSWORD_HASH
 
-        if ADMIN_USERNAME != "adm1n":
-            error_msg = "ADMIN_USERNAME should be 'adm1n'"  # pragma: no cover
-            raise AssertionError(error_msg)
-        if ADMIN_PASSWORD_HASH is None:
-            error_msg = "ADMIN_PASSWORD_HASH should not be None"  # pragma: no cover
-            raise AssertionError(error_msg)
+        assert ADMIN_USERNAME is None
+        assert ADMIN_PASSWORD_HASH is None
 
 
 def test_login_success(client, monkeypatch):
-    """Test successful admin login with default ADMIN_USERNAME and ADMIN_PASSWORD."""
+    """Test successful admin login."""
     monkeypatch.setattr("routes.admin_routes.ADMIN_USERNAME", "adm1n")
-    monkeypatch.setattr("routes.admin_routes.ADMIN_PASSWORD", "")
+    monkeypatch.setattr("routes.admin_routes.ADMIN_PASSWORD_HASH", "hashed_password")
 
     with patch("routes.admin_routes.check_password_hash", return_value=True):
         response = client.post(
-            "/admin/login", data={"username": "adm1n", "password": ""}
+            "/admin/login", data={"username": "adm1n", "password": "testpass"}
         )
 
         if response.status_code != 302:
@@ -87,6 +82,19 @@ def test_login_failure(client, monkeypatch):
                 "Session should not indicate admin is logged in"  # pragma: no cover
             )
             raise AssertionError(error_msg)
+
+
+def test_login_unconfigured_creds(client):
+    """Test that login returns 503 when admin credentials are not configured."""
+    with (
+        patch("routes.admin_routes.ADMIN_USERNAME", None),
+        patch("routes.admin_routes.ADMIN_PASSWORD_HASH", None),
+    ):
+        response = client.post(
+            "/admin/login", data={"username": "any", "password": "any"}
+        )
+    assert response.status_code == 503
+    assert b"Admin credentials are not configured" in response.data
 
 
 def test_logout(client):

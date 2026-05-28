@@ -131,3 +131,39 @@ def test_add_recurring_missing_fields(client):
     response = client.post("/add_recurring", json={"start_date": "2025-01-01"})
     assert response.status_code == 400
     assert "Missing fields" in response.json.get("error", "")
+
+
+# pylint: disable=redefined-outer-name
+def test_add_recurring_invalid_currency(client):
+    """Test that an unrecognised currency code returns 400."""
+    recurring_data = {
+        "start_date": "2025-01-01",
+        "category": "Subscription",
+        "item": "Streaming Service",
+        "location": "Online",
+        "price": 100.0,
+        "currency": "XYZ",
+    }
+    response = client.post("/add_recurring", json=recurring_data)
+    assert response.status_code == 400
+    assert "Unsupported currency code" in response.json.get("error", "")
+
+
+@patch("routes.recurring_routes.get_db")
+@patch("routes.recurring_routes.setup_stg.convert_to_sgd", return_value=None)
+@patch("routes.recurring_routes.API_URL", "https://test.exchange-api.url/")
+# pylint: disable=redefined-outer-name
+def test_add_recurring_conversion_failure(mock_convert, mock_get_db, client):
+    """Test that a failed currency conversion returns 502 without inserting."""
+    recurring_data = {
+        "start_date": "2025-01-01",
+        "category": "Subscription",
+        "item": "Streaming Service",
+        "location": "Online",
+        "price": 100.0,
+        "currency": "EUR",
+    }
+    response = client.post("/add_recurring", json=recurring_data)
+    assert response.status_code == 502
+    assert "Currency conversion failed" in response.json.get("error", "")
+    mock_get_db.assert_not_called()

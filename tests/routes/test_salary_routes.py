@@ -130,3 +130,33 @@ def test_add_salary_missing_fields(client):
     response = client.post("/add_salary", json={"start_date": "2025-01-01"})
     assert response.status_code == 400
     assert "Missing fields" in response.json.get("error", "")
+
+
+# pylint: disable=redefined-outer-name
+def test_add_salary_invalid_currency(client):
+    """Test that an unrecognised currency code returns 400."""
+    salary_data = {
+        "start_date": "2025-01-01",
+        "amount": 5000.0,
+        "currency": "XYZ",
+    }
+    response = client.post("/add_salary", json=salary_data)
+    assert response.status_code == 400
+    assert "Unsupported currency code" in response.json.get("error", "")
+
+
+@patch("routes.salary_routes.get_db")
+@patch("routes.salary_routes.setup_stg.convert_to_sgd", return_value=None)
+@patch("routes.salary_routes.API_URL", "https://test.exchange-api.url/")
+# pylint: disable=redefined-outer-name
+def test_add_salary_conversion_failure(mock_convert, mock_get_db, client):
+    """Test that a failed currency conversion returns 502 without inserting."""
+    salary_data = {
+        "start_date": "2025-01-01",
+        "amount": 5000.0,
+        "currency": "EUR",
+    }
+    response = client.post("/add_salary", json=salary_data)
+    assert response.status_code == 502
+    assert "Currency conversion failed" in response.json.get("error", "")
+    mock_get_db.assert_not_called()

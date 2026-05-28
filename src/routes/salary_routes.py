@@ -26,16 +26,26 @@ def add_salary():
     if missing:
         return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
 
+    if not setup_stg.is_supported_currency(data["currency"]):
+        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+
     try:
         start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
+        if API_URL:
+            amount_sgd = setup_stg.convert_to_sgd(
+                API_URL, data["amount"], data["currency"]
+            )
+            if amount_sgd is None:
+                return jsonify(
+                    {
+                        "error": f"Currency conversion failed for '{data['currency']}'. "
+                        "Check the currency code or try again later."
+                    }
+                ), 502
+        else:
+            amount_sgd = data["amount"]
         with closing(get_db(start_year)) as conn:
             cursor = conn.cursor()
-            if API_URL:
-                amount_sgd = setup_stg.convert_to_sgd(
-                    API_URL, data["amount"], data["currency"]
-                )
-            else:
-                amount_sgd = data["amount"]
 
             cursor.execute("SELECT COUNT(*) FROM salary")
             salary_count = cursor.fetchone()[0]

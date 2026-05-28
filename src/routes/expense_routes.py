@@ -28,16 +28,26 @@ def add_expense():
     if missing:
         return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
 
+    if not setup_stg.is_supported_currency(data["currency"]):
+        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+
     try:
         year = datetime.strptime(data["date"], "%Y-%m-%d").year
+        if API_URL:
+            price_sgd = setup_stg.convert_to_sgd(
+                API_URL, data["price"], data["currency"]
+            )
+            if price_sgd is None:
+                return jsonify(
+                    {
+                        "error": f"Currency conversion failed for '{data['currency']}'. "
+                        "Check the currency code or try again later."
+                    }
+                ), 502
+        else:
+            price_sgd = data["price"]
         with closing(get_db(year)) as conn:
             cursor = conn.cursor()
-            if API_URL:
-                price_sgd = setup_stg.convert_to_sgd(
-                    API_URL, data["price"], data["currency"]
-                )
-            else:
-                price_sgd = data["price"]
             cursor.execute(
                 """INSERT INTO expenses (date, category, item, location, price,
                         currency, price_sgd) VALUES (?, ?, ?, ?, ?, ?, ?)""",
