@@ -113,9 +113,14 @@ def test_add_expense_invalid_currency(client):
 
 @patch("routes.expense_routes.get_db")
 @patch("routes.expense_routes.setup_stg.convert_to_sgd", return_value=None)
-@patch("routes.expense_routes.setup_stg.get_api_url", return_value="https://test.exchange-api.url/")
+@patch(
+    "routes.expense_routes.setup_stg.get_api_url",
+    return_value="https://test.exchange-api.url/",
+)
 # pylint: disable=redefined-outer-name
-def test_add_expense_conversion_failure(mock_get_api_url, mock_convert, mock_get_db, client):
+def test_add_expense_conversion_failure(
+    mock_get_api_url, mock_convert, mock_get_db, client
+):
     """Test that a failed currency conversion returns 502 without inserting."""
     expense_data = {
         "date": "2025-03-26",
