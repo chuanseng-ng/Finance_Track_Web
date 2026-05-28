@@ -10,28 +10,63 @@
 <body class="bg-light">
     <nav class="navbar navbar-expand-lg navbar-dark bg-success">
         <div class="container">
-            <a class="navbar-brand" href="#">Expense Tracker</a>
-            <div class="collapse navbar-collapse">
+            <a class="navbar-brand" href="{{ url_for('index.index') }}">Expense Tracker</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
                 </ul>
             </div>
         </div>
     </nav>
     <main class="container mt-5">
         <div class="row mb-4">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="card shadow-sm mb-3">
                     <div class="card-body">
-                        <h2 class="card-title">Current Month's Spending</h2>
+                        <h5 class="card-title">Current Month's Spending</h5>
                         <p class="display-6 text-danger">SGD {{ monthly_spending }}</p>
-                        <h2 class="card-title">Current Month's Balance</h2>
+                        <h5 class="card-title">Current Month's Balance</h5>
                         <p class="display-6 text-success">SGD {{ monthly_balance }}</p>
                     </div>
                 </div>
             </div>
+            {% if category_chart_html %}
+            <div class="col-md-4">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body p-2">
+                        {{ category_chart_html | safe }}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% if budget_progress %}
+            <div class="col-md-4">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title">Budget Progress</h5>
+                        {% for b in budget_progress %}
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small">
+                                <span>{{ b.category }}</span>
+                                <span>{{ b.spent | round(2) }} / {{ b.budget | round(2) }} SGD ({{ b.pct }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar {{ b.color }}" role="progressbar"
+                                     style="width: {{ b.pct }}%"
+                                     aria-valuenow="{{ b.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        <a href="{{ url_for('budget.budgets_list') }}" class="btn btn-outline-secondary btn-sm mt-2">Manage Budgets</a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
         </div>
         <div class="row g-4">
             <div class="col-md-4">

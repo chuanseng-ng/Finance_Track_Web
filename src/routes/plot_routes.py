@@ -181,3 +181,46 @@ def plot_custom_expenditure():
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logging.error("Exception occurred", exc_info=True)
         return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@plot_bp.route("/plot_category_breakdown")
+def plot_category_breakdown():
+    """Donut chart of spending by category for a given year/month."""
+    try:
+        year = request.args.get("year", datetime.now().strftime("%Y"))
+        month = request.args.get("month", datetime.now().strftime("%m"))
+        with closing(get_db(year)) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT category, SUM(price_sgd) FROM expenses "
+                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
+                "GROUP BY category ORDER BY SUM(price_sgd) DESC",
+                (str(month).zfill(2), str(year)),
+            )
+            rows = cursor.fetchall()
+
+        if rows:
+            labels = [r[0] for r in rows]
+            values = [r[1] for r in rows]
+            fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
+            fig.update_layout(
+                title=f"Spending by Category — {year}/{str(month).zfill(2)}",
+                template="plotly_white",
+            )
+        else:
+            fig = go.Figure()
+            fig.update_layout(
+                title=f"No data for {year}/{str(month).zfill(2)}",
+                template="plotly_white",
+            )
+
+        plot_html = fig.to_html(full_html=False)
+        return render_template(
+            "category_breakdown.html",
+            plot_html=plot_html,
+            year=year,
+            month=month,
+        )
+    except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
+        logging.error("Exception occurred", exc_info=True)
+        return jsonify({"error": "An internal error has occurred!"}), 500

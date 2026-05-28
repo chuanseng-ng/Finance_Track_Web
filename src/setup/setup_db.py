@@ -49,6 +49,12 @@ def get_db(year):
                         end_date TEXT,
                         amount REAL)"""
     )
+    cursor.execute(
+        """CREATE TABLE IF NOT EXISTS budgets (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        category TEXT UNIQUE NOT NULL,
+                        monthly_amount REAL NOT NULL)"""
+    )
     conn.commit()
     return conn
 
