@@ -1,9 +1,11 @@
 """This module contains tests for the salary_routes module."""
 
 import sqlite3
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask
+
 from routes.salary_routes import salary_bp
 
 
@@ -92,7 +94,9 @@ def test_add_salary_closes_previous_in_prior_year(
         )
         raise AssertionError(error_msg)
     if mock_conn.commit.call_count != 2:
-        error_msg = f"Expected 2 commit calls, got {mock_conn.commit.call_count}"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            f"Expected 2 commit calls, got {mock_conn.commit.call_count}"
+        )
         raise AssertionError(error_msg)
 
 

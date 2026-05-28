@@ -1,11 +1,13 @@
 """Tests for budget_routes."""
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask
 from flask_wtf import CSRFProtect
-from routes.budget_routes import budget_bp
+
 from routes.admin_routes import admin_bp
+from routes.budget_routes import budget_bp
 
 
 @pytest.fixture

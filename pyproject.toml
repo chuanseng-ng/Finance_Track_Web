@@ -20,7 +20,29 @@ dev = [
     "pytest-cov",
     "ruff",
     "pre-commit",
+    "mypy",
+    "types-PyYAML",
+    "types-requests",
+    "pandas-stubs",
+    "openpyxl-stubs",
 ]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+mypy_path = "src"
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["plotly.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

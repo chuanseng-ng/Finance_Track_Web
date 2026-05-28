@@ -1,21 +1,26 @@
 """This module contains the routes for the admin panel of the application."""
 
+from __future__ import annotations
+
 import os
 import sqlite3
 from contextlib import closing
+from typing import Any
+
 import yaml
 from flask import (
     Blueprint,
-    render_template,
-    request,
-    redirect,
-    url_for,
-    session,
+    current_app,
     flash,
     jsonify,
-    current_app,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
-from werkzeug.security import generate_password_hash, check_password_hash
+from flask.typing import ResponseReturnValue
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from setup.setup_db import get_db
 
@@ -24,7 +29,7 @@ admin_bp = Blueprint("admin", __name__)
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
 
-def get_admin_credentials() -> tuple:
+def get_admin_credentials() -> tuple[str | None, str | None]:
     """Return (username, password_hash) read fresh from user_config.yaml.
 
     Returns (None, None) when the config file is absent or credentials are unset.
@@ -32,9 +37,9 @@ def get_admin_credentials() -> tuple:
     """
     try:
         with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
-            config = yaml.safe_load(fh)
-        username = config.get("admin_username") or None
-        password = config.get("admin_password") or None
+            config: dict[str, Any] = yaml.safe_load(fh)
+        username: str | None = config.get("admin_username") or None
+        password: str | None = config.get("admin_password") or None
     except FileNotFoundError:
         username = None
         password = None
@@ -45,7 +50,7 @@ def get_admin_credentials() -> tuple:
 
 
 @admin_bp.route("/login", methods=["GET", "POST"])
-def login():
+def login() -> ResponseReturnValue:
     """Admin login page."""
     if request.method == "POST":
         admin_username, admin_password_hash = get_admin_credentials()
@@ -53,8 +58,8 @@ def login():
             flash("Admin credentials are not configured in user_config.yaml.", "danger")
             return render_template("admin_login.html"), 503
 
-        username = request.form.get("username")
-        password = request.form.get("password")
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
 
         # pylint: disable=no-else-return
         if username == admin_username and check_password_hash(
@@ -71,7 +76,7 @@ def login():
 
 
 @admin_bp.route("/edit_table", methods=["GET", "POST"])
-def edit_table():  # pylint: disable=too-many-return-statements
+def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-statements
     """Display and edit the SQL database as a table based on a date range."""
     if not session.get("admin_logged_in"):
         flash("Please log in to access the admin dashboard.", "warning")
@@ -91,10 +96,10 @@ def edit_table():  # pylint: disable=too-many-return-statements
     except (TypeError, ValueError):
         flash("Invalid year parameter.", "danger")
         return redirect(url_for("admin.edit_table"))
-    db_year = str(db_year_int)
+    db_year_str = str(db_year_int)
 
     try:
-        with closing(get_db(db_year)) as conn:
+        with closing(get_db(db_year_int)) as conn:
             cursor = conn.cursor()
 
             if request.method == "POST":
@@ -102,7 +107,7 @@ def edit_table():  # pylint: disable=too-many-return-statements
                 column = request.form.get("column")
                 value = request.form.get("value")
 
-                allowed_expenses_columns = {
+                allowed_expenses_columns: dict[str, str] = {
                     "id": "id",
                     "date": "date",
                     "category": "category",
@@ -116,7 +121,8 @@ def edit_table():  # pylint: disable=too-many-return-statements
                     )
 
                 try:
-                    sql_query = f"UPDATE expenses SET {allowed_expenses_columns[column]} = ? WHERE id = ?"
+                    col_name = allowed_expenses_columns[column]
+                    sql_query = f"UPDATE expenses SET {col_name} = ? WHERE id = ?"
                     cursor.execute(sql_query, (value, record_id))
                     conn.commit()
                     return jsonify({"success": True})
@@ -131,26 +137,28 @@ def edit_table():  # pylint: disable=too-many-return-statements
                 (start_date, end_date),
             )
             rows = cursor.fetchall()
+            assert cursor.description is not None
             columns = [description[0] for description in cursor.description]
 
             return render_template(
                 "edit_table.html",
                 rows=rows,
                 columns=columns,
-                year=db_year,
+                year=db_year_str,
                 start_date=start_date,
                 end_date=end_date,
             )
 
     except sqlite3.Error as e:
         flash(
-            f"Error connecting to the database for year {db_year}: {str(e)}", "danger"
+            f"Error connecting to the database for year {db_year_str}: {str(e)}",
+            "danger",
         )
         return redirect(url_for("admin.edit_table"))
 
 
 @admin_bp.route("/logout")
-def logout():
+def logout() -> ResponseReturnValue:
     """Admin logout."""
     session.pop("admin_logged_in", None)
     flash("Logged out successfully.", "success")
@@ -158,7 +166,7 @@ def logout():
 
 
 @admin_bp.route("/dashboard")
-def dashboard():
+def dashboard() -> ResponseReturnValue:
     """Admin dashboard."""
     if not session.get("admin_logged_in"):
         flash("Please log in to access the admin dashboard.", "warning")

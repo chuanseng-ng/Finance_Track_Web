@@ -1,13 +1,18 @@
 """This module contains the routes for add_expense."""
 
-import sqlite3
+from __future__ import annotations
+
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
-from flask import Blueprint, request, jsonify
+from typing import Any
 
-from setup.setup_db import get_db
+from flask import Blueprint, jsonify, request
+from flask.typing import ResponseReturnValue
+
 from setup import setup_stg
+from setup.setup_db import get_db
 
 expense_bp = Blueprint("expense", __name__)
 
@@ -15,7 +20,7 @@ logging.basicConfig(level=logging.ERROR)
 
 _REQUIRED_FIELDS = ["date", "category", "item", "location", "price", "currency"]
 
-_ALLOWED_EDIT_COLUMNS = {
+_ALLOWED_EDIT_COLUMNS: dict[str, str] = {
     "date": "date",
     "category": "category",
     "item": "item",
@@ -26,12 +31,17 @@ _ALLOWED_EDIT_COLUMNS = {
 }
 
 
-def _query_filtered_expenses(year, month=None, category=None, q=None):
+def _query_filtered_expenses(
+    year: int,
+    month: str | None = None,
+    category: str | None = None,
+    q: str | None = None,
+) -> tuple[list[Any], list[str]]:
     """Return (rows, columns) for expenses in year with optional filters."""
     with closing(get_db(year)) as conn:
         cursor = conn.cursor()
         conditions = ["strftime('%Y', date) = ?"]
-        params = [str(year)]
+        params: list[str] = [str(year)]
         if month:
             conditions.append("strftime('%m', date) = ?")
             params.append(str(month).zfill(2))
@@ -45,19 +55,21 @@ def _query_filtered_expenses(year, month=None, category=None, q=None):
                 "(item LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\')"
             )
             params.extend([like_val, like_val])
+        where = " AND ".join(conditions)
         cursor.execute(
-            f"SELECT * FROM expenses WHERE {' AND '.join(conditions)} ORDER BY date DESC",
+            f"SELECT * FROM expenses WHERE {where} ORDER BY date DESC",
             params,
         )
+        assert cursor.description is not None
         columns = [desc[0] for desc in cursor.description]
         rows = cursor.fetchall()
     return rows, columns
 
 
 @expense_bp.route("/add_expense", methods=["POST"])
-def add_expense():
+def add_expense() -> ResponseReturnValue:
     """Function to add an expense to the database"""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]
@@ -77,8 +89,10 @@ def add_expense():
             if price_sgd is None:
                 return jsonify(
                     {
-                        "error": f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
+                        "error": (
+                            f"Currency conversion failed for '{data['currency']}'. "
+                            "Check the currency code or try again later."
+                        )
                     }
                 ), 502
         else:
@@ -106,9 +120,9 @@ def add_expense():
 
 
 @expense_bp.route("/expense/<int:expense_id>/edit", methods=["POST"])
-def edit_expense(expense_id):
+def edit_expense(expense_id: int) -> ResponseReturnValue:
     """Edit a single field on an expense record."""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
     column = data.get("column")
@@ -136,9 +150,9 @@ def edit_expense(expense_id):
 
 
 @expense_bp.route("/expense/<int:expense_id>/delete", methods=["POST"])
-def delete_expense(expense_id):
+def delete_expense(expense_id: int) -> ResponseReturnValue:
     """Delete an expense record."""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
     year = data.get("year")
