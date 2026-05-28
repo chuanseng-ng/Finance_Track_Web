@@ -1,9 +1,13 @@
 """Routes for managing per-category monthly budgets."""
 
+from __future__ import annotations
+
 import sqlite3
 import logging
 from contextlib import closing
+from typing import Any
 from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash
+from flask.typing import ResponseReturnValue
 
 from setup.setup_db import get_db
 
@@ -11,7 +15,7 @@ budget_bp = Blueprint("budget", __name__)
 
 
 @budget_bp.route("/budgets", methods=["GET"])
-def budgets_list():
+def budgets_list() -> ResponseReturnValue:
     """Display all category budgets for the current year."""
     year = request.args.get("year")
     if not year:
@@ -39,9 +43,9 @@ def budgets_list():
 
 
 @budget_bp.route("/budgets", methods=["POST"])
-def upsert_budget():
+def upsert_budget() -> ResponseReturnValue:
     """Create or update a category budget (upsert by category)."""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
     category = data.get("category", "").strip()
@@ -71,9 +75,9 @@ def upsert_budget():
 
 
 @budget_bp.route("/budgets/<int:budget_id>/delete", methods=["POST"])
-def delete_budget(budget_id):
+def delete_budget(budget_id: int) -> ResponseReturnValue:
     """Delete a budget entry."""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
     year = data.get("year")

@@ -26,8 +26,8 @@ Tests (from repo root):
 - `pytest tests/routes/test_expense_routes.py::test_add_expense_success` — single test
 
 Lint:
-- `ruff check` and `ruff format` — primary linters used in CI
-- pylint is also configured (`.pylintrc` disables `line-too-long`)
+- `ruff check` and `ruff format --check` — primary linters used in CI
+- `mypy src` — strict type checking (configured in `pyproject.toml`)
 
 Docker:
 - `docker build -t finance-track-web .`

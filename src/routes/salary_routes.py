@@ -1,10 +1,14 @@
 """This module contains the routes for add_salary."""
 
+from __future__ import annotations
+
 import sqlite3
 import logging
 from contextlib import closing
 from datetime import datetime, timedelta
+from typing import Any
 from flask import Blueprint, request, jsonify
+from flask.typing import ResponseReturnValue
 
 from setup.setup_db import get_db, list_known_years
 from setup import setup_stg
@@ -15,9 +19,9 @@ _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
 
 
 @salary_bp.route("/add_salary", methods=["POST"])
-def add_salary():
+def add_salary() -> ResponseReturnValue:
     """Function to add a salary to the database"""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON"}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]

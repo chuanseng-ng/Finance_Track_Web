@@ -1,5 +1,9 @@
 """This module registers all the blueprints in the application."""
 
+from __future__ import annotations
+
+from flask import Flask
+
 from .expense_routes import expense_bp
 from .recurring_routes import recurring_bp
 from .salary_routes import salary_bp
@@ -10,7 +14,7 @@ from .export_routes import export_bp
 from .health_routes import health_bp
 
 
-def register_blueprints(app):
+def register_blueprints(app: Flask) -> None:
     """Function to register all the blueprints in the application"""
     app.register_blueprint(expense_bp)
     app.register_blueprint(recurring_bp)
