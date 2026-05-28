@@ -104,4 +104,3 @@ TOTAL                             1268     12    99%
 
 26 files skipped due to complete coverage.
 Coverage XML written to file coverage.xml
-============================== 81 passed in 2.71s ==============================
