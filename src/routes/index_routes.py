@@ -1,14 +1,18 @@
 """This module contains the routes for the index page."""
 
+from __future__ import annotations
+
 import calendar
 import logging
 import math
 import sqlite3
 from contextlib import closing
 from datetime import datetime
+from typing import Any
 
-import plotly.graph_objects as go
+import plotly.graph_objects as go  # type: ignore[import-untyped]
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask.typing import ResponseReturnValue
 
 from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
@@ -18,7 +22,7 @@ index_bp = Blueprint("index", __name__)
 
 
 @index_bp.route("/")
-def index():
+def index() -> ResponseReturnValue:
     """Function to render the index page"""
     try:
         current_year = datetime.now().year
@@ -33,7 +37,7 @@ def index():
                 "SELECT SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ?",
                 (current_month,),
             )
-            month_spend = cursor.fetchone()[0] or 0
+            month_spend: float = cursor.fetchone()[0] or 0
 
             # Category breakdown for the donut chart
             cursor.execute(
@@ -42,11 +46,11 @@ def index():
                 "GROUP BY category ORDER BY SUM(price_sgd) DESC",
                 (current_month, str(current_year)),
             )
-            cat_rows = cursor.fetchall()
+            cat_rows: list[Any] = cursor.fetchall()
 
             # Budget progress data
             cursor.execute("SELECT id, category, monthly_amount FROM budgets")
-            budget_rows = cursor.fetchall()
+            budget_rows: list[Any] = cursor.fetchall()
 
         # Recurring expenses and salary span year boundaries, so query across
         # all known year DBs using ATTACH to avoid missing cross-year entries.
@@ -55,7 +59,7 @@ def index():
             cursor = conn.cursor()
 
             recur_parts = []
-            recur_params = []
+            recur_params: list[str] = []
             for alias in alias_map.values():
                 tbl = (
                     "recurring_expenses"
@@ -71,10 +75,10 @@ def index():
                 f"SELECT SUM(price_sgd) FROM ({' UNION ALL '.join(recur_parts)})",
                 recur_params,
             )
-            month_recur_spend = cursor.fetchone()[0] or 0
+            month_recur_spend: float = cursor.fetchone()[0] or 0
 
             sal_parts = []
-            sal_params = []
+            sal_params: list[str] = []
             for alias in alias_map.values():
                 tbl = "salary" if alias == "main" else f"{alias}.salary"
                 sal_parts.append(
@@ -86,12 +90,13 @@ def index():
                 f"SELECT SUM(amount) FROM ({' UNION ALL '.join(sal_parts)})",
                 sal_params,
             )
-            month_salary = cursor.fetchone()[0] or 0
+            month_salary: float = cursor.fetchone()[0] or 0
 
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
 
         # Build category breakdown chart HTML
+        category_chart_html: str | None
         if cat_rows:
             labels = [r[0] for r in cat_rows]
             values = [r[1] for r in cat_rows]
@@ -107,8 +112,8 @@ def index():
             category_chart_html = None
 
         # Build budget progress entries
-        cat_spend_map = {r[0]: r[1] for r in cat_rows}
-        budget_progress = []
+        cat_spend_map: dict[str, float] = {r[0]: r[1] for r in cat_rows}
+        budget_progress: list[dict[str, Any]] = []
         for _, bcat, bamt in budget_rows:
             spent = cat_spend_map.get(bcat, 0) or 0
             pct = min(round(spent / bamt * 100, 1), 100) if bamt else 0
@@ -142,7 +147,7 @@ def index():
 
 
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
-def upload_excel():
+def upload_excel() -> ResponseReturnValue:
     """Render the page to input the Excel file path and handle the upload."""
     if request.method == "POST":
         excel_path = request.form.get("excel_path")
@@ -172,7 +177,7 @@ def upload_excel():
 
 
 @index_bp.route("/expenses")
-def expenses_list():
+def expenses_list() -> ResponseReturnValue:
     """Paginated, filtered expense list view."""
     year_str = request.args.get("year", str(datetime.now().year))
     month = request.args.get("month", "")

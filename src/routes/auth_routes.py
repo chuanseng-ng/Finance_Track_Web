@@ -1,5 +1,7 @@
 """App-wide authentication blueprint: login and logout."""
 
+from __future__ import annotations
+
 from urllib.parse import urlparse
 
 from flask import (
@@ -11,6 +13,7 @@ from flask import (
     session,
     url_for,
 )
+from flask.typing import ResponseReturnValue
 
 from setup.auth import verify_credentials
 
@@ -18,7 +21,7 @@ auth_bp = Blueprint("auth", __name__)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
-def login():
+def login() -> ResponseReturnValue:
     """App login page."""
     if request.method == "POST":
         username = request.form.get("username", "")
@@ -37,7 +40,7 @@ def login():
 
 
 @auth_bp.route("/logout")
-def logout():
+def logout() -> ResponseReturnValue:
     """App logout — clears both app and admin sessions."""
     session.pop("logged_in", None)
     session.pop("admin_logged_in", None)

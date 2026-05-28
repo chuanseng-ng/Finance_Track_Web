@@ -1,5 +1,7 @@
 """Routes for exporting filtered expenses to CSV or XLSX."""
 
+from __future__ import annotations
+
 import csv
 import io
 import logging
@@ -8,16 +10,17 @@ from datetime import datetime
 
 import pandas as pd
 from flask import Blueprint, Response, request
+from flask.typing import ResponseReturnValue
 
 from routes.expense_routes import _query_filtered_expenses
 
 export_bp = Blueprint("export", __name__)
 
-_SUPPORTED_FORMATS = {"csv", "xlsx"}
+_SUPPORTED_FORMATS: frozenset[str] = frozenset({"csv", "xlsx"})
 
 
 @export_bp.route("/export")
-def export_expenses():
+def export_expenses() -> ResponseReturnValue:
     """Download filtered expenses as CSV or XLSX."""
     year_str = request.args.get("year", str(datetime.now().year))
     month = request.args.get("month", "")

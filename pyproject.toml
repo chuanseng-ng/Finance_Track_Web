@@ -19,7 +19,22 @@ dev = [
     "pytest",
     "pytest-cov",
     "ruff",
+    "mypy",
+    "types-PyYAML",
+    "types-requests",
+    "pandas-stubs",
+    "openpyxl-stubs",
 ]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+mypy_path = "src"
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["plotly.*"]
+ignore_missing_imports = true
 
 [tool.ruff]
 target-version = "py310"

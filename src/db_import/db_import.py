@@ -1,14 +1,17 @@
 """This module contains the function to update the database from an Excel file."""
 
+from __future__ import annotations
+
 from contextlib import closing
 from datetime import datetime
+from typing import Any
 
 import pandas as pd
 
 from setup.setup_db import get_db
 
 
-def month_name_to_int(month_name):
+def month_name_to_int(month_name: str) -> int | None:
     """Convert a month name (e.g., 'Jan') to its corresponding integer (e.g., 1)."""
     try:
         return datetime.strptime(month_name, "%b").month
@@ -16,7 +19,7 @@ def month_name_to_int(month_name):
         return None
 
 
-def merge_start_date(row):
+def merge_start_date(row: Any) -> str | None:
     """Merge 'Start Month' and 'Start Year' into 'Start Date'."""
     try:
         if row["Start Month"] == "-":
@@ -27,7 +30,7 @@ def merge_start_date(row):
         return None
 
 
-def merge_end_date(row):
+def merge_end_date(row: Any) -> str | None:
     """Merge 'End Month' and 'End Year' into 'End Date'; return '' when no end date."""
     try:
         if row["End Month"] == "-":
@@ -39,7 +42,7 @@ def merge_end_date(row):
 
 
 # pylint: disable=too-many-branches, too-many-locals
-def update_database_from_excel(file_path, db_year):
+def update_database_from_excel(file_path: str, db_year: int) -> None:
     """
     Update the database with data from an Excel file.
 
@@ -54,9 +57,11 @@ def update_database_from_excel(file_path, db_year):
 
         for sheet_name in excel_data.sheet_names:
             if "Recurring" in sheet_name:
-                recurring_data = pd.read_excel(excel_data, sheet_name="Recurring")
+                recurring_data: pd.DataFrame = pd.read_excel(
+                    excel_data, sheet_name="Recurring"
+                )
 
-                recurring_data.columns = recurring_data.iloc[0]
+                recurring_data.columns = recurring_data.iloc[0]  # type: ignore[assignment]
                 recurring_data = recurring_data[1:]
 
                 recurring_data["start_date"] = recurring_data.apply(
@@ -91,7 +96,7 @@ def update_database_from_excel(file_path, db_year):
                         )
 
             elif "Summary" not in sheet_name:
-                month_data = pd.read_excel(
+                month_data: pd.DataFrame = pd.read_excel(
                     excel_data, sheet_name=sheet_name, header=None
                 )
 
@@ -99,11 +104,11 @@ def update_database_from_excel(file_path, db_year):
 
                 for row_idx, row in month_data.iterrows():
                     if pd.isna(row.iloc[1]):
-                        real_row_idx = row_idx + 1
+                        real_row_idx = int(row_idx) + 1  # type: ignore[arg-type]
                         break
 
                 new_month_data = month_data.iloc[real_row_idx:]
-                new_month_data.columns = month_data.iloc[real_row_idx]
+                new_month_data.columns = month_data.iloc[real_row_idx]  # type: ignore[assignment]
                 new_month_data = new_month_data.iloc[1:]
 
                 for _, row in new_month_data.iterrows():
@@ -124,7 +129,7 @@ def update_database_from_excel(file_path, db_year):
                             ori_price = row["Price"]
                             ori_currency = "SGD"
                         if pd.isna(row["Price"]):
-                            fin_price = 0
+                            fin_price = 0.0
                         else:
                             fin_price = abs(float(row["Price"]))
                         cursor.execute(
