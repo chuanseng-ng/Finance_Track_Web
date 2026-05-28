@@ -1,9 +1,11 @@
 """This module contains tests for the recurring_routes module."""
 
 import sqlite3
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask
+
 from routes.recurring_routes import recurring_bp
 
 

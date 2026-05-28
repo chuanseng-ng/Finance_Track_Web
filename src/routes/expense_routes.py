@@ -1,13 +1,14 @@
 """This module contains the routes for add_expense."""
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
-from flask import Blueprint, request, jsonify
 
-from setup.setup_db import get_db
+from flask import Blueprint, jsonify, request
+
 from setup import setup_stg
+from setup.setup_db import get_db
 
 expense_bp = Blueprint("expense", __name__)
 
@@ -45,8 +46,9 @@ def _query_filtered_expenses(year, month=None, category=None, q=None):
                 "(item LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\')"
             )
             params.extend([like_val, like_val])
+        where = " AND ".join(conditions)
         cursor.execute(
-            f"SELECT * FROM expenses WHERE {' AND '.join(conditions)} ORDER BY date DESC",
+            f"SELECT * FROM expenses WHERE {where} ORDER BY date DESC",
             params,
         )
         columns = [desc[0] for desc in cursor.description]
@@ -77,8 +79,10 @@ def add_expense():
             if price_sgd is None:
                 return jsonify(
                     {
-                        "error": f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
+                        "error": (
+                            f"Currency conversion failed for '{data['currency']}'. "
+                            "Check the currency code or try again later."
+                        )
                     }
                 ), 502
         else:

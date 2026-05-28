@@ -2,7 +2,7 @@
 
 import os
 import sqlite3
-from contextlib import contextmanager, closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterable
 
@@ -10,7 +10,7 @@ from setup.migrations import apply_migrations
 
 
 def _db_dir() -> Path:
-    """Return the directory where per-year DB files are stored, creating it if absent."""
+    """Return directory where per-year DB files are stored, creating it if absent."""
     base = os.environ.get("FINANCE_DB_DIR")
     path = Path(base) if base else Path(__file__).resolve().parents[2] / "data"
     path.mkdir(parents=True, exist_ok=True)

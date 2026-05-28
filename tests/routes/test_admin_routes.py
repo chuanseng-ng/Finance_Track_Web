@@ -1,12 +1,14 @@
 """This module contains tests for the admin routes of the Flask application."""
 
-from unittest.mock import patch, MagicMock
 import sqlite3
+from unittest.mock import MagicMock, patch
+
 import pytest
 from flask import Flask, session
 from flask_wtf import CSRFProtect
-from routes.index_routes import index_bp
+
 from routes.admin_routes import admin_bp
+from routes.index_routes import index_bp
 
 
 # pylint: disable=redefined-outer-name, unused-argument, import-outside-toplevel
@@ -49,7 +51,9 @@ def test_login_success(client, monkeypatch):
         )
 
         if response.status_code != 302:
-            error_msg = f"Expected status code 302, got {response.status_code}"  # pragma: no cover
+            error_msg = (  # pragma: no cover
+                f"Expected status code 302, got {response.status_code}"
+            )
             raise AssertionError(error_msg)
         if not response.location.endswith("/admin/dashboard"):
             error_msg = (
@@ -77,10 +81,14 @@ def test_login_failure(client, monkeypatch):
             "/admin/login", data={"username": "adm1n", "password": "wrong_password"}
         )
         if response.status_code != 200:
-            error_msg = f"Expected status code 200, got {response.status_code}"  # pragma: no cover
+            error_msg = (  # pragma: no cover
+                f"Expected status code 200, got {response.status_code}"
+            )
             raise AssertionError(error_msg)
         if b"Invalid username or password." not in response.data:
-            error_msg = "Response should contain 'Invalid username or password.'"  # pragma: no cover
+            error_msg = (  # pragma: no cover
+                "Response should contain 'Invalid username or password.'"
+            )
             raise AssertionError(error_msg)
         if session.get("admin_logged_in") is not None:
             error_msg = (
@@ -140,7 +148,9 @@ def test_dashboard_redirect(client):
         )
         raise AssertionError(error_msg)
     if b"Please log in to access the admin dashboard." not in response.data:
-        error_msg = "Response should contain 'Please log in to access the admin dashboard.'"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            "Response should contain 'Please log in to access the admin dashboard.'"
+        )
         raise AssertionError(error_msg)
 
 
@@ -155,7 +165,9 @@ def test_edit_table_without_login(mock_get_db, client):
         )
         raise AssertionError(error_msg)
     if b"Please log in to access the admin dashboard" not in response.data:
-        error_msg = "Response should contain 'Please log in to access the admin dashboard'"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            "Response should contain 'Please log in to access the admin dashboard'"
+        )
         raise AssertionError(error_msg)
 
     mock_get_db.assert_not_called()

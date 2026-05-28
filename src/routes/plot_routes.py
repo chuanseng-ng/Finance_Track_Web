@@ -1,11 +1,12 @@
 """This module contains the routes for plotting expenditure."""
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
-from flask import Blueprint, request, render_template, jsonify
+
 import plotly.graph_objects as go
+from flask import Blueprint, jsonify, render_template, request
 
 from setup.setup_db import get_db, get_multi_year_db
 
@@ -22,13 +23,15 @@ def plot_expenditure():
             cursor = conn.cursor()
 
             cursor.execute(
-                "SELECT strftime('%d', date) as day, SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
+                "SELECT strftime('%d', date) as day, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
                 (current_month,),
             )
             month_data = cursor.fetchall()
 
             cursor.execute(
-                "SELECT strftime('%m', date) as month, SUM(price_sgd) FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
+                "SELECT strftime('%m', date) as month, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
                 (current_year,),
             )
             year_data = cursor.fetchall()
@@ -44,7 +47,9 @@ def plot_expenditure():
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="blue"),
-                hovertemplate="<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         month_fig.update_layout(
@@ -81,7 +86,9 @@ def plot_expenditure():
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="green"),
-                hovertemplate="<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         year_fig.update_layout(
@@ -148,7 +155,9 @@ def plot_custom_expenditure():
                 mode="lines+markers",
                 marker={"size": 8},
                 line={"color": "blue"},
-                hovertemplate="<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         fig.update_layout(

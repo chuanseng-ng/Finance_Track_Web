@@ -1,7 +1,8 @@
 """This module contains tests for the setup_db module."""
 
-from unittest.mock import patch, MagicMock, call
-from setup.setup_db import get_db, _db_dir
+from unittest.mock import MagicMock, call, patch
+
+from setup.setup_db import _db_dir, get_db
 
 
 def test_db_dir_uses_env(monkeypatch, tmp_path):

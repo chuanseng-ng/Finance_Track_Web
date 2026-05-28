@@ -1,13 +1,14 @@
 """This module contains the routes for add_salary."""
 
-import sqlite3
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
-from flask import Blueprint, request, jsonify
 
-from setup.setup_db import get_db, list_known_years
+from flask import Blueprint, jsonify, request
+
 from setup import setup_stg
+from setup.setup_db import get_db, list_known_years
 
 salary_bp = Blueprint("salary", __name__)
 
@@ -37,8 +38,10 @@ def add_salary():
             if amount_sgd is None:
                 return jsonify(
                     {
-                        "error": f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
+                        "error": (
+                            f"Currency conversion failed for '{data['currency']}'. "
+                            "Check the currency code or try again later."
+                        )
                     }
                 ), 502
         else:

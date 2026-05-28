@@ -3,19 +3,20 @@
 import os
 import sqlite3
 from contextlib import closing
+
 import yaml
 from flask import (
     Blueprint,
-    render_template,
-    request,
-    redirect,
-    url_for,
-    session,
+    current_app,
     flash,
     jsonify,
-    current_app,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
-from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from setup.setup_db import get_db
 
@@ -116,7 +117,8 @@ def edit_table():  # pylint: disable=too-many-return-statements
                     )
 
                 try:
-                    sql_query = f"UPDATE expenses SET {allowed_expenses_columns[column]} = ? WHERE id = ?"
+                    col_name = allowed_expenses_columns[column]
+                    sql_query = f"UPDATE expenses SET {col_name} = ? WHERE id = ?"
                     cursor.execute(sql_query, (value, record_id))
                     conn.commit()
                     return jsonify({"success": True})

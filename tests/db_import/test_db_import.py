@@ -1,12 +1,14 @@
 """This module contains unit tests for the db_import module."""
 
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import MagicMock, call, patch
+
 import pandas as pd
 import pytest
+
 from db_import.db_import import (
-    month_name_to_int,
-    merge_start_date,
     merge_end_date,
+    merge_start_date,
+    month_name_to_int,
     update_database_from_excel,
 )
 
