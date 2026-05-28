@@ -1,9 +1,9 @@
 ============================= test session starts ==============================
-platform linux -- Python 3.13.13, pytest-9.0.3, pluggy-1.6.0 -- /usr/share/miniconda/bin/python
+platform linux -- Python 3.10.20, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.10.20/x64/bin/python
 cachedir: .pytest_cache
 rootdir: /home/runner/work/Finance_Track_Web/Finance_Track_Web
 configfile: pyproject.toml
-plugins: cov-7.1.0, anyio-4.12.1
+plugins: cov-7.1.0
 collecting ... collected 116 items
 
 tests/db_import/test_db_import.py::test_month_name_to_int PASSED         [  0%]
@@ -125,7 +125,7 @@ tests/test_main.py::test_app_secret_key_from_env PASSED                  [100%]
 
 - generated xml file: /home/runner/work/Finance_Track_Web/Finance_Track_Web/pytest.xml -
 ================================ tests coverage ================================
-_______________ coverage: platform linux, python 3.13.13-final-0 _______________
+_______________ coverage: platform linux, python 3.10.20-final-0 _______________
 
 Name                             Stmts   Miss  Cover   Missing
 --------------------------------------------------------------
@@ -145,4 +145,4 @@ TOTAL                             1985     83    96%
 
 28 files skipped due to complete coverage.
 Coverage XML written to file coverage.xml
-============================= 116 passed in 3.32s ==============================
+============================= 116 passed in 4.79s ==============================
