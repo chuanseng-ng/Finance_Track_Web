@@ -3,7 +3,7 @@ platform linux -- Python 3.13.13, pytest-9.0.3, pluggy-1.6.0 -- /usr/share/minic
 cachedir: .pytest_cache
 rootdir: /home/runner/work/Finance_Track_Web/Finance_Track_Web
 configfile: pyproject.toml
-plugins: anyio-4.12.1, cov-7.1.0
+plugins: cov-7.1.0, anyio-4.12.1
 collecting ... collected 114 items
 
 tests/db_import/test_db_import.py::test_month_name_to_int PASSED         [  0%]
@@ -143,4 +143,4 @@ TOTAL                             1934     83    96%
 
 26 files skipped due to complete coverage.
 Coverage XML written to file coverage.xml
-============================= 114 passed in 3.31s ==============================
+============================= 114 passed in 3.28s ==============================
