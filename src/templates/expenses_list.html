@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Expense List</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-success">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index.index') }}">Expense Tracker</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link active" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mt-4">
+        <h3>Expense List</h3>
+
+        <!-- Filter form -->
+        <form method="GET" action="{{ url_for('index.expenses_list') }}" class="row g-2 mb-3">
+            <div class="col-auto">
+                <input type="number" name="year" class="form-control" placeholder="Year" value="{{ year }}" min="1000" max="9999">
+            </div>
+            <div class="col-auto">
+                <select name="month" class="form-select">
+                    <option value="">All months</option>
+                    {% for m, label in [('01','Jan'),('02','Feb'),('03','Mar'),('04','Apr'),('05','May'),('06','Jun'),('07','Jul'),('08','Aug'),('09','Sep'),('10','Oct'),('11','Nov'),('12','Dec')] %}
+                    <option value="{{ m }}" {% if month == m %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <select name="category" class="form-select">
+                    <option value="">All categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <input type="text" name="q" class="form-control" placeholder="Search item / location" value="{{ q }}">
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-success">Filter</button>
+                <a href="{{ url_for('index.expenses_list', year=year) }}" class="btn btn-outline-secondary">Clear</a>
+            </div>
+            <div class="col-auto ms-auto">
+                <a href="{{ url_for('export.export_expenses', year=year, month=month, category=category, q=q, format='csv') }}" class="btn btn-outline-primary btn-sm">Export CSV</a>
+                <a href="{{ url_for('export.export_expenses', year=year, month=month, category=category, q=q, format='xlsx') }}" class="btn btn-outline-success btn-sm">Export XLSX</a>
+            </div>
+        </form>
+
+        <p class="text-muted small">{{ total }} expense{{ 's' if total != 1 }} found &mdash; page {{ page }} of {{ total_pages }}</p>
+
+        {% if rows %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover table-sm align-middle">
+                <thead class="table-success">
+                    <tr>
+                        <th>ID</th>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Item</th>
+                        <th>Location</th>
+                        <th>Price</th>
+                        <th>Currency</th>
+                        <th>SGD</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr id="row-{{ row[0] }}"
+                        data-id="{{ row[0] }}"
+                        data-date="{{ row[1] }}"
+                        data-category="{{ row[2] }}"
+                        data-item="{{ row[3] }}"
+                        data-location="{{ row[4] }}"
+                        data-price="{{ row[5] }}"
+                        data-currency="{{ row[6] }}"
+                        data-price_sgd="{{ row[7] }}"
+                        data-year="{{ year }}">
+                        <td>{{ row[0] }}</td>
+                        <td class="cell-date">{{ row[1] }}</td>
+                        <td class="cell-category">{{ row[2] }}</td>
+                        <td class="cell-item">{{ row[3] }}</td>
+                        <td class="cell-location">{{ row[4] }}</td>
+                        <td class="cell-price">{{ row[5] }}</td>
+                        <td class="cell-currency">{{ row[6] }}</td>
+                        <td class="cell-price_sgd">{{ row[7] }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(this.closest('tr'))">Edit</button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteExpense({{ row[0] }}, {{ year }}, this.closest('tr'))">Delete</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">No expenses match the current filters.</p>
+        {% endif %}
+
+        <!-- Pagination -->
+        <nav aria-label="Expense pagination">
+            <ul class="pagination">
+                <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('index.expenses_list', year=year, month=month, category=category, q=q, page=page-1) }}">Prev</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link">{{ page }} / {{ total_pages }}</span></li>
+                <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('index.expenses_list', year=year, month=month, category=category, q=q, page=page+1) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </main>
+
+    <!-- Edit Modal -->
+    <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editModalLabel">Edit Expense</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="edit-id">
+                    <input type="hidden" id="edit-year">
+                    <div class="mb-2">
+                        <label class="form-label">Date</label>
+                        <input type="date" id="edit-date" class="form-control">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Category</label>
+                        <input type="text" id="edit-category" class="form-control">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Item</label>
+                        <input type="text" id="edit-item" class="form-control">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Location</label>
+                        <input type="text" id="edit-location" class="form-control">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Price</label>
+                        <input type="number" id="edit-price" class="form-control" step="0.01" min="0">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Currency</label>
+                        <input type="text" id="edit-currency" class="form-control">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Price SGD</label>
+                        <input type="number" id="edit-price_sgd" class="form-control" step="0.01" min="0">
+                    </div>
+                    <div id="edit-error" class="text-danger small mt-1" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="saveEdit()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+        let editModal;
+        document.addEventListener('DOMContentLoaded', () => {
+            editModal = new bootstrap.Modal(document.getElementById('editModal'));
+        });
+
+        function openEditModal(row) {
+            document.getElementById('edit-id').value = row.dataset.id;
+            document.getElementById('edit-year').value = row.dataset.year;
+            document.getElementById('edit-date').value = row.dataset.date;
+            document.getElementById('edit-category').value = row.dataset.category;
+            document.getElementById('edit-item').value = row.dataset.item;
+            document.getElementById('edit-location').value = row.dataset.location;
+            document.getElementById('edit-price').value = row.dataset.price;
+            document.getElementById('edit-currency').value = row.dataset.currency;
+            document.getElementById('edit-price_sgd').value = row.dataset.price_sgd;
+            document.getElementById('edit-error').style.display = 'none';
+            editModal.show();
+        }
+
+        async function saveEdit() {
+            const id = document.getElementById('edit-id').value;
+            const year = document.getElementById('edit-year').value;
+            const fields = ['date', 'category', 'item', 'location', 'price', 'currency', 'price_sgd'];
+            const errEl = document.getElementById('edit-error');
+            errEl.style.display = 'none';
+
+            for (const col of fields) {
+                const value = document.getElementById(`edit-${col}`).value;
+                const resp = await fetch(`/expense/${id}/edit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                    body: JSON.stringify({column: col, value, year: parseInt(year)})
+                });
+                const data = await resp.json();
+                if (!data.success) {
+                    errEl.textContent = data.error || 'Save failed.';
+                    errEl.style.display = '';
+                    return;
+                }
+            }
+
+            // Update DOM row
+            const row = document.getElementById(`row-${id}`);
+            fields.forEach(col => {
+                const val = document.getElementById(`edit-${col}`).value;
+                row.dataset[col] = val;
+                const cell = row.querySelector(`.cell-${col}`);
+                if (cell) cell.textContent = val;
+            });
+            editModal.hide();
+        }
+
+        async function deleteExpense(id, year, row) {
+            if (!confirm('Delete this expense?')) return;
+            const resp = await fetch(`/expense/${id}/delete`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                body: JSON.stringify({year})
+            });
+            const data = await resp.json();
+            if (data.success) {
+                row.remove();
+            } else {
+                alert(data.error || 'Delete failed.');
+            }
+        }
+    </script>
+</body>
+</html>

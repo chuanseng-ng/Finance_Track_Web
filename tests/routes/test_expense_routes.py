@@ -129,3 +129,110 @@ def test_add_expense_conversion_failure(mock_convert, mock_get_db, client):
     assert response.status_code == 502
     assert "Currency conversion failed" in response.json.get("error", "")
     mock_get_db.assert_not_called()
+
+
+# --- edit_expense tests ---
+
+
+@patch("routes.expense_routes.get_db")
+# pylint: disable=redefined-outer-name
+def test_edit_expense_success(mock_get_db, client):
+    """Edit a valid column on an existing expense row."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 1
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    response = client.post(
+        "/expense/1/edit",
+        json={"column": "category", "value": "Transport", "year": 2025},
+    )
+    assert response.status_code == 200
+    assert response.json == {"success": True}
+
+
+# pylint: disable=redefined-outer-name
+def test_edit_expense_invalid_column(client):
+    """Edit with a disallowed column returns 400."""
+    response = client.post(
+        "/expense/1/edit",
+        json={"column": "id", "value": "99", "year": 2025},
+    )
+    assert response.status_code == 400
+    assert "Invalid column" in response.json.get("error", "")
+
+
+# pylint: disable=redefined-outer-name
+def test_edit_expense_missing_year(client):
+    """Edit without year returns 400."""
+    response = client.post(
+        "/expense/1/edit",
+        json={"column": "category", "value": "Food"},
+    )
+    assert response.status_code == 400
+    assert "Missing year" in response.json.get("error", "")
+
+
+@patch("routes.expense_routes.get_db")
+# pylint: disable=redefined-outer-name
+def test_edit_expense_not_found(mock_get_db, client):
+    """Edit on a non-existent row returns 404."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 0
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    response = client.post(
+        "/expense/999/edit",
+        json={"column": "category", "value": "Food", "year": 2025},
+    )
+    assert response.status_code == 404
+
+
+# pylint: disable=redefined-outer-name
+def test_edit_expense_no_body(client):
+    """Edit with no JSON body returns 400."""
+    response = client.post("/expense/1/edit", data="not json")
+    assert response.status_code == 400
+
+
+# --- delete_expense tests ---
+
+
+@patch("routes.expense_routes.get_db")
+# pylint: disable=redefined-outer-name
+def test_delete_expense_success(mock_get_db, client):
+    """Delete an existing expense row."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 1
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    response = client.post("/expense/1/delete", json={"year": 2025})
+    assert response.status_code == 200
+    assert response.json == {"success": True}
+
+
+@patch("routes.expense_routes.get_db")
+# pylint: disable=redefined-outer-name
+def test_delete_expense_not_found(mock_get_db, client):
+    """Delete on a non-existent row returns 404."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.rowcount = 0
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    response = client.post("/expense/999/delete", json={"year": 2025})
+    assert response.status_code == 404
+
+
+# pylint: disable=redefined-outer-name
+def test_delete_expense_missing_year(client):
+    """Delete without year returns 400."""
+    response = client.post("/expense/1/delete", json={})
+    assert response.status_code == 400
+    assert "Missing year" in response.json.get("error", "")

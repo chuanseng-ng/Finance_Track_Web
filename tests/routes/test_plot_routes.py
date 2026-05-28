@@ -4,6 +4,7 @@ import sqlite3
 from unittest.mock import patch, MagicMock
 import pytest
 from flask import Flask
+from flask_wtf import CSRFProtect
 from routes.plot_routes import plot_bp
 
 
@@ -12,13 +13,22 @@ from routes.plot_routes import plot_bp
 def client():
     """Fixture to create a Flask test client."""
     app = Flask(__name__, template_folder="../../src/templates")
+    app.secret_key = "test_secret_key"
+    app.config["WTF_CSRF_ENABLED"] = False
+    CSRFProtect(app)
     app.register_blueprint(plot_bp)
 
-    @app.route("/")
-    def index():
-        return "Home"  # pragma: no cover
+    def _stub():
+        return "stub"  # pragma: no cover
 
-    app.add_url_rule("/", endpoint="index.index", view_func=index)
+    for ep in (
+        "index.index",
+        "index.expenses_list",
+        "budget.budgets_list",
+        "admin.login",
+    ):
+        app.add_url_rule(f"/_stub/{ep}", endpoint=ep, view_func=_stub)
+
     with app.test_client() as client:
         yield client
 
@@ -169,3 +179,46 @@ def test_plot_custom_expenditure_error(mock_get_db, client):
         error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once()
+
+
+# --- plot_category_breakdown tests ---
+
+
+@patch("routes.plot_routes.get_db")
+@patch("routes.plot_routes.go.Figure")
+# pylint: disable=redefined-outer-name
+def test_plot_category_breakdown_with_data(mock_figure, mock_get_db, client):
+    """Category breakdown renders chart when data exists."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.fetchall.return_value = [("Food", 120.0), ("Transport", 50.0)]
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    mock_fig = MagicMock()
+    mock_figure.return_value = mock_fig
+    mock_fig.to_html.return_value = "<div>Category Chart</div>"
+
+    response = client.get("/plot_category_breakdown?year=2025&month=05")
+    assert response.status_code == 200
+    assert b"Category Chart" in response.data
+
+
+@patch("routes.plot_routes.get_db")
+@patch("routes.plot_routes.go.Figure")
+# pylint: disable=redefined-outer-name
+def test_plot_category_breakdown_empty(mock_figure, mock_get_db, client):
+    """Category breakdown renders with no-data chart when table is empty."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_cursor.fetchall.return_value = []
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
+    mock_fig = MagicMock()
+    mock_figure.return_value = mock_fig
+    mock_fig.to_html.return_value = "<div>No Data</div>"
+
+    response = client.get("/plot_category_breakdown")
+    assert response.status_code == 200
+    assert b"No Data" in response.data
