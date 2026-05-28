@@ -30,7 +30,9 @@ def client():
 @patch("routes.index_routes.get_multi_year_db")
 @patch("routes.index_routes.get_db")
 # pylint: disable=redefined-outer-name
-def test_index_success(mock_get_db, mock_get_multi_year_db, mock_list_known_years, client):
+def test_index_success(
+    mock_get_db, mock_get_multi_year_db, mock_list_known_years, client
+):
     """Test successful rendering of the index page."""
     # Single-year mock: expenses, categories, budgets
     mock_conn = MagicMock()

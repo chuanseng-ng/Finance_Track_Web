@@ -31,7 +31,10 @@ def test_apply_migrations_advances_user_version(fresh_conn):
         apply_migrations(fresh_conn)
     version = fresh_conn.execute("PRAGMA user_version").fetchone()[0]
     assert version == 1
-    tables = {r[0] for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = {
+        r[0]
+        for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
     assert "_test" in tables
 
 
@@ -55,7 +58,10 @@ def test_apply_migrations_applies_pending_only(fresh_conn):
     ]
     with patch("setup.migrations.MIGRATIONS", migrations):
         apply_migrations(fresh_conn)
-    tables = {r[0] for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = {
+        r[0]
+        for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
     assert "_should_run" in tables
     assert "_should_skip" not in tables
     assert "_also_skip" not in tables
@@ -70,6 +76,9 @@ def test_apply_migrations_multi_statement_sql(fresh_conn):
     )
     with patch("setup.migrations.MIGRATIONS", [(1, sql)]):
         apply_migrations(fresh_conn)
-    tables = {r[0] for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = {
+        r[0]
+        for r in fresh_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
     assert "_a" in tables
     assert "_b" in tables

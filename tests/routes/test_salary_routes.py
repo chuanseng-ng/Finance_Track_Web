@@ -21,7 +21,9 @@ def client():
 @patch("routes.salary_routes.get_db")
 @patch("routes.salary_routes.setup_stg.convert_to_sgd")
 # pylint: disable=redefined-outer-name
-def test_add_salary_success(mock_convert_to_sgd, mock_get_db, mock_list_known_years, client):
+def test_add_salary_success(
+    mock_convert_to_sgd, mock_get_db, mock_list_known_years, client
+):
     """Test successful addition of a salary with no prior year DBs."""
     mock_conn = MagicMock()
     mock_get_db.return_value = mock_conn
@@ -85,7 +87,9 @@ def test_add_salary_closes_previous_in_prior_year(
         raise AssertionError(error_msg)
     # get_db called twice: once for year 2024 (close-previous) + once for 2025 (insert)
     if mock_get_db.call_count != 2:
-        error_msg = f"Expected 2 get_db calls, got {mock_get_db.call_count}"  # pragma: no cover
+        error_msg = (
+            f"Expected 2 get_db calls, got {mock_get_db.call_count}"  # pragma: no cover
+        )
         raise AssertionError(error_msg)
     if mock_conn.commit.call_count != 2:
         error_msg = f"Expected 2 commit calls, got {mock_conn.commit.call_count}"  # pragma: no cover
