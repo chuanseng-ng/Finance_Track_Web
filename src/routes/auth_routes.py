@@ -1,0 +1,43 @@
+"""App-wide authentication blueprint: login and logout."""
+
+from urllib.parse import urlparse
+from flask import (
+    Blueprint,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+)
+from setup.auth import verify_credentials
+
+auth_bp = Blueprint("auth", __name__)
+
+
+@auth_bp.route("/login", methods=["GET", "POST"])
+def login():
+    """App login page."""
+    if request.method == "POST":
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+        if verify_credentials(username, password):
+            session["logged_in"] = True
+            next_url = request.form.get("next") or request.args.get("next") or "/"
+            parsed = urlparse(next_url)
+            if parsed.netloc:
+                next_url = "/"
+            return redirect(next_url)
+        flash("Invalid username or password.", "danger")
+
+    next_url = request.args.get("next", "")
+    return render_template("login.html", next=next_url)
+
+
+@auth_bp.route("/logout")
+def logout():
+    """App logout — clears both app and admin sessions."""
+    session.pop("logged_in", None)
+    session.pop("admin_logged_in", None)
+    flash("Logged out successfully.", "success")
+    return redirect(url_for("auth.login"))

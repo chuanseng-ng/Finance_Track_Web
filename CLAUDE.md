@@ -64,7 +64,21 @@ omits `pandas` and `pyyaml` — install those separately if using pip.
 
 `src/cfg/user_config.yaml` holds the exchange-rate API key and admin
 username/password — treat it as sensitive. `user_config_copy.yaml` is the
-template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`.
+template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
+`allow_remote` (bool, default `false`).
+
+**Security layers (Phase 0 hardening):**
+- The app binds to localhost-only by default (`allow_remote: false`). Set
+  `allow_remote: true` in `user_config.yaml` to allow LAN/network access.
+- All routes (except `/login` and `/admin/login`) require an authenticated
+  session (`session["logged_in"]`). The login gate at `/login` uses the same
+  `admin_username` / `admin_password` credentials — no separate app user.
+  Logging in via `/admin/login` also sets this flag (no double login required).
+- CSRF protection is provided by `flask-wtf` (`CSRFProtect`). HTML forms include
+  a hidden `csrf_token` field; JSON `fetch` calls send `X-CSRFToken` via the
+  `<meta name="csrf-token">` tag in the page head.
+- A stable `FLASK_SECRET_KEY` env var is recommended in networked deployments;
+  the `os.urandom` fallback invalidates sessions and CSRF tokens on restart.
 
 ## CI
 

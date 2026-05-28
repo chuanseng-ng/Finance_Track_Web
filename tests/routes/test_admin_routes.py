@@ -4,6 +4,7 @@ from unittest.mock import patch, MagicMock
 import sqlite3
 import pytest
 from flask import Flask, session
+from flask_wtf import CSRFProtect
 from routes.index_routes import index_bp
 from routes.admin_routes import admin_bp
 
@@ -14,10 +15,12 @@ def client():
     """Fixture to create a Flask test client."""
     app = Flask(__name__, template_folder="../../src/templates")
     app.secret_key = "test_secret_key"
+    app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
+    CSRFProtect(app)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(index_bp, url_prefix="/")
 
-    app.config["TESTING"] = True
     with app.test_client() as client:
         with app.app_context():
             yield client

@@ -14,6 +14,7 @@
                     <div class="card-body">
                         <h2 class="card-title text-center mb-4">Upload Excel File</h2>
                         <form method="POST" action="/upload_excel">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3">
                                 <label for="excel_path" class="form-label">Excel File Path:</label>
                                 <input type="text" id="excel_path" name="excel_path" class="form-control" placeholder="e.g., 2024.xlsx" required>
