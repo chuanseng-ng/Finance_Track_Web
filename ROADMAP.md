@@ -6,54 +6,54 @@ forward if they're high-value and low-effort.
 
 ---
 
-## Phase 0 — Hardening (near-term)
+## Phase 0 — Hardening ~~(near-term)~~ (shipped V4.1)
 
 These are correctness or security gaps that should be addressed before the app is
 exposed to any shared or networked environment.
 
-- **App-wide authentication** — only `/admin` is currently protected. Any user who
+- ~~**App-wide authentication** — only `/admin` is currently protected. Any user who
   can reach the app can POST expenses, recurring entries, and salary records. Add a
   lightweight login gate to the main UI (or restrict to localhost-only by default with
-  a documented flag to open it up).
+  a documented flag to open it up).~~
 
-- **CSRF protection** — HTML forms and the JavaScript `fetch` calls on the index page
+- ~~**CSRF protection** — HTML forms and the JavaScript `fetch` calls on the index page
   have no CSRF tokens. Add [Flask-WTF](https://flask-wtf.readthedocs.io/) (WTForms
-  with CSRF middleware) to all state-mutating endpoints.
+  with CSRF middleware) to all state-mutating endpoints.~~
 
-- **Currency conversion error handling** — `convert_to_sgd()` can return `None` (API
+- ~~**Currency conversion error handling** — `convert_to_sgd()` can return `None` (API
   error, unknown currency code). Currently the caller stores `NULL` as `price_sgd`,
   which silently breaks every `SUM(price_sgd)` query. Return an error response to the
-  client instead, or fall back to the raw price with a UI warning.
+  client instead, or fall back to the raw price with a UI warning.~~
 
-- **Currency code validation** — no validation that the submitted `currency` field is
+- ~~**Currency code validation** — no validation that the submitted `currency` field is
   a valid ISO 4217 code. An unknown code causes a silent API failure (see above).
-  Validate against a whitelist or the API's supported list before attempting conversion.
+  Validate against a whitelist or the API's supported list before attempting conversion.~~
 
-- **Remove hardcoded admin fallback credentials** — `admin_routes.py` falls back to
+- ~~**Remove hardcoded admin fallback credentials** — `admin_routes.py` falls back to
   `adm1n` / `securepassw1rd` if the config file is missing. This makes the admin panel
   accessible with known credentials on a fresh install. Require config or raise a clear
-  startup error instead.
+  startup error instead.~~
 
 ---
 
-## Phase 1 — Core UX
+## Phase 1 — Core UX (shipped V4.2)
 
-- **Edit and delete expenses from the main UI** — currently only the admin panel allows
+- ~~**Edit and delete expenses from the main UI** — currently only the admin panel allows
   edits (and only for a subset of columns). Add inline edit/delete rows to the daily
-  expense view so normal use doesn't require admin access.
+  expense view so normal use doesn't require admin access.~~
 
-- **Expense list with search, filter, and pagination** — the index page only shows
+- ~~**Expense list with search, filter, and pagination** — the index page only shows
   totals. Add a tabular view of expenses for the current month with filter by category
-  and pagination for large datasets.
+  and pagination for large datasets.~~
 
-- **Per-category breakdown** — pie chart or stacked bar on the dashboard showing
-  spending split by category for the current month/year.
+- ~~**Per-category breakdown** — pie chart or stacked bar on the dashboard showing
+  spending split by category for the current month/year.~~
 
-- **Budget management** — let users set a monthly budget per category. Show a
-  progress bar on the dashboard (e.g. 80 % of Food budget used).
+- ~~**Budget management** — let users set a monthly budget per category. Show a
+  progress bar on the dashboard (e.g. 80 % of Food budget used).~~
 
-- **CSV/Excel export** — export the filtered expense table to CSV or Excel for
-  offline analysis.
+- ~~**CSV/Excel export** — export the filtered expense table to CSV or Excel for
+  offline analysis.~~
 
 ---
 

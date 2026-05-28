@@ -31,21 +31,22 @@ Lint:
 
 Docker:
 - `docker build -t finance-track-web .`
-- `docker run -p 5000:5000 finance-track-web`
+- `docker run -p 7070:7070 finance-track-web`
 
-Dependencies: `environment.yml` (conda) is the complete list. `requirements.txt`
-omits `pandas` and `pyyaml` — install those separately if using pip.
+Dependencies: `environment.yml` (conda) or `requirements.txt` (pip) — both include all
+required packages including `pandas`, `pyyaml`, and `openpyxl`.
 
 ## Architecture
 
 - **App factory**: `src/main.py:create_app()` builds the Flask app, sets a random
   session secret, and registers blueprints.
 - **Blueprints**: `routes/__init__.py:register_blueprints()` registers the
-  `expense`, `recurring`, `salary`, `plot`, and `index` blueprints. The `admin`
-  blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
+  `expense`, `recurring`, `salary`, `plot`, `index`, `budget`, and `export` blueprints.
+  The `admin` blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
+  The `index` blueprint also hosts the `/expenses` list view (`GET /expenses`).
 - **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
   created in the working directory. `setup/setup_db.py:get_db(year)` opens the
-  connection and creates the `expenses`, `recurring_expenses`, and `salary`
+  connection and creates the `expenses`, `recurring_expenses`, `salary`, and `budgets`
   tables if absent. Routes derive the year from a record's date and pick the DB
   accordingly; multi-year queries (e.g. custom plots) loop over yearly DBs.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
@@ -79,6 +80,14 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   `<meta name="csrf-token">` tag in the page head.
 - A stable `FLASK_SECRET_KEY` env var is recommended in networked deployments;
   the `os.urandom` fallback invalidates sessions and CSRF tokens on restart.
+
+**Phase 1 routes (Core UX):**
+- `GET /expenses` — filterable, paginated expense list (`year`, `month`, `category`, `q`).
+- `POST /expense/<id>/edit` — inline edit with column whitelist (`_ALLOWED_EDIT_COLUMNS` in `expense_routes.py`).
+- `POST /expense/<id>/delete` — delete a single expense row.
+- `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
+- `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
+- `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 
 ## CI
 
