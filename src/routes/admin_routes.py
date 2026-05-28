@@ -26,19 +26,23 @@ CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 try:
     with open(CONFIG_PATH, "r", encoding="utf-8") as config_file:
         config = yaml.safe_load(config_file)
-        ADMIN_USERNAME = config.get("admin_username", "adm1n")
-        ADMIN_PASSWORD = config.get("admin_password", "securepassw0rd")
+        ADMIN_USERNAME = config.get("admin_username") or None
+        _password = config.get("admin_password") or None
 except FileNotFoundError:  # pragma: no cover
-    ADMIN_USERNAME = "adm2n"
-    ADMIN_PASSWORD = "securepassw1rd"
+    ADMIN_USERNAME = None
+    _password = None
 
-ADMIN_PASSWORD_HASH = generate_password_hash(ADMIN_PASSWORD)
+ADMIN_PASSWORD_HASH = generate_password_hash(_password) if _password else None
 
 
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
     """Admin login page."""
     if request.method == "POST":
+        if ADMIN_USERNAME is None or ADMIN_PASSWORD_HASH is None:
+            flash("Admin credentials are not configured in user_config.yaml.", "danger")
+            return render_template("admin_login.html"), 503
+
         username = request.form.get("username")
         password = request.form.get("password")
 
