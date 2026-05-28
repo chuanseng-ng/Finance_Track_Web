@@ -71,9 +71,8 @@ def test_admin_login_accessible_unauthenticated(client):
     assert response.status_code == 200
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", _TEST_USER)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", _TEST_HASH)
-def test_login_success(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH))
+def test_login_success(mock_creds, client):
     """Valid credentials set session and redirect to /."""
     response = client.post(
         "/login", data={"username": _TEST_USER, "password": _TEST_PASS}
@@ -85,9 +84,8 @@ def test_login_success(client):
         assert sess.get("logged_in") is True
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", _TEST_USER)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", _TEST_HASH)
-def test_login_failure(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH))
+def test_login_failure(mock_creds, client):
     """Wrong password does not set session."""
     response = client.post(
         "/login", data={"username": _TEST_USER, "password": "wrongpass"}
@@ -99,18 +97,16 @@ def test_login_failure(client):
         assert not sess.get("logged_in")
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", None)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", None)
-def test_login_unconfigured(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(None, None))
+def test_login_unconfigured(mock_creds, client):
     """Login fails gracefully when credentials are not configured."""
     response = client.post("/login", data={"username": "any", "password": "any"})
     assert response.status_code == 200
     assert b"Invalid username or password" in response.data
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", _TEST_USER)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", _TEST_HASH)
-def test_login_next_redirect(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH))
+def test_login_next_redirect(mock_creds, client):
     """next param is honoured on successful login (local paths only)."""
     response = client.post(
         "/login",
@@ -120,9 +116,8 @@ def test_login_next_redirect(client):
     assert response.location == "/upload_excel"
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", _TEST_USER)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", _TEST_HASH)
-def test_login_next_redirect_blocks_external(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH))
+def test_login_next_redirect_blocks_external(mock_creds, client):
     """External URLs in next are ignored; falls back to /."""
     response = client.post(
         "/login",
@@ -191,9 +186,8 @@ def test_non_localhost_allowed_when_remote_enabled(client_allow_remote):
 # ---------------------------------------------------------------------------
 
 
-@patch("routes.admin_routes.ADMIN_USERNAME", _TEST_USER)
-@patch("routes.admin_routes.ADMIN_PASSWORD_HASH", _TEST_HASH)
-def test_admin_login_grants_app_session(client):
+@patch("routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH))
+def test_admin_login_grants_app_session(mock_creds, client):
     """Successful admin login sets session[logged_in] so no double-login needed."""
     with patch("routes.admin_routes.check_password_hash", return_value=True):
         client.post(

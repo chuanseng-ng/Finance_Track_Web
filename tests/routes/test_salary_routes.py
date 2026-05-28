@@ -146,9 +146,9 @@ def test_add_salary_invalid_currency(client):
 
 @patch("routes.salary_routes.get_db")
 @patch("routes.salary_routes.setup_stg.convert_to_sgd", return_value=None)
-@patch("routes.salary_routes.API_URL", "https://test.exchange-api.url/")
+@patch("routes.salary_routes.setup_stg.get_api_url", return_value="https://test.exchange-api.url/")
 # pylint: disable=redefined-outer-name
-def test_add_salary_conversion_failure(mock_convert, mock_get_db, client):
+def test_add_salary_conversion_failure(mock_get_api_url, mock_convert, mock_get_db, client):
     """Test that a failed currency conversion returns 502 without inserting."""
     salary_data = {
         "start_date": "2025-01-01",

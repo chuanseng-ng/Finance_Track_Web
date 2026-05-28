@@ -151,9 +151,9 @@ def test_add_recurring_invalid_currency(client):
 
 @patch("routes.recurring_routes.get_db")
 @patch("routes.recurring_routes.setup_stg.convert_to_sgd", return_value=None)
-@patch("routes.recurring_routes.API_URL", "https://test.exchange-api.url/")
+@patch("routes.recurring_routes.setup_stg.get_api_url", return_value="https://test.exchange-api.url/")
 # pylint: disable=redefined-outer-name
-def test_add_recurring_conversion_failure(mock_convert, mock_get_db, client):
+def test_add_recurring_conversion_failure(mock_get_api_url, mock_convert, mock_get_db, client):
     """Test that a failed currency conversion returns 502 without inserting."""
     recurring_data = {
         "start_date": "2025-01-01",

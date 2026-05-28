@@ -9,8 +9,6 @@ from flask import Blueprint, request, jsonify
 from setup.setup_db import get_db
 from setup import setup_stg
 
-API_URL = setup_stg.get_api_url()
-
 expense_bp = Blueprint("expense", __name__)
 
 logging.basicConfig(level=logging.ERROR)
@@ -71,9 +69,10 @@ def add_expense():
 
     try:
         year = datetime.strptime(data["date"], "%Y-%m-%d").year
-        if API_URL:
+        api_url = setup_stg.get_api_url()
+        if api_url:
             price_sgd = setup_stg.convert_to_sgd(
-                API_URL, data["price"], data["currency"]
+                api_url, data["price"], data["currency"]
             )
             if price_sgd is None:
                 return jsonify(

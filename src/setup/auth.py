@@ -7,7 +7,7 @@ from werkzeug.security import check_password_hash
 
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
-_EXEMPT_ENDPOINTS = {"auth.login", "admin.login", "static"}
+_EXEMPT_ENDPOINTS = {"auth.login", "admin.login", "health.healthz", "static"}
 
 
 def load_allow_remote():
@@ -24,10 +24,11 @@ def verify_credentials(username, password):
     """Return True if username/password match the configured admin credentials."""
     import routes.admin_routes as _admin  # late import so monkeypatching works in tests
 
-    if _admin.ADMIN_USERNAME is None or _admin.ADMIN_PASSWORD_HASH is None:
+    admin_username, admin_password_hash = _admin.get_admin_credentials()
+    if admin_username is None or admin_password_hash is None:
         return False
-    return username == _admin.ADMIN_USERNAME and check_password_hash(
-        _admin.ADMIN_PASSWORD_HASH, password
+    return username == admin_username and check_password_hash(
+        admin_password_hash, password
     )
 
 

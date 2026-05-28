@@ -23,23 +23,33 @@ admin_bp = Blueprint("admin", __name__)
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
-try:
-    with open(CONFIG_PATH, "r", encoding="utf-8") as config_file:
-        config = yaml.safe_load(config_file)
-        ADMIN_USERNAME = config.get("admin_username") or None
-        _password = config.get("admin_password") or None
-except FileNotFoundError:  # pragma: no cover
-    ADMIN_USERNAME = None
-    _password = None
 
-ADMIN_PASSWORD_HASH = generate_password_hash(_password) if _password else None
+def get_admin_credentials() -> tuple:
+    """Return (username, password_hash) read fresh from user_config.yaml.
+
+    Returns (None, None) when the config file is absent or credentials are unset.
+    Reading fresh on each call means a config change takes effect without restart.
+    """
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
+            config = yaml.safe_load(fh)
+        username = config.get("admin_username") or None
+        password = config.get("admin_password") or None
+    except FileNotFoundError:
+        username = None
+        password = None
+    return (
+        username,
+        generate_password_hash(password) if password else None,
+    )
 
 
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
     """Admin login page."""
     if request.method == "POST":
-        if ADMIN_USERNAME is None or ADMIN_PASSWORD_HASH is None:
+        admin_username, admin_password_hash = get_admin_credentials()
+        if admin_username is None or admin_password_hash is None:
             flash("Admin credentials are not configured in user_config.yaml.", "danger")
             return render_template("admin_login.html"), 503
 
@@ -47,8 +57,8 @@ def login():
         password = request.form.get("password")
 
         # pylint: disable=no-else-return
-        if username == ADMIN_USERNAME and check_password_hash(
-            ADMIN_PASSWORD_HASH, password
+        if username == admin_username and check_password_hash(
+            admin_password_hash, password
         ):
             session["admin_logged_in"] = True
             session["logged_in"] = True
