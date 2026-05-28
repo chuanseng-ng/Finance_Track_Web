@@ -85,20 +85,21 @@ def test_plot_expenditure_success(mock_figure, mock_get_db, client):
         raise AssertionError(error_msg)
 
 
-@patch("routes.plot_routes.get_db")
+@patch("routes.plot_routes.get_multi_year_db")
 @patch("routes.plot_routes.go.Figure")
-def test_plot_custom_expenditure_success(mock_figure, mock_get_db, client):
+def test_plot_custom_expenditure_success(mock_figure, mock_get_multi_year_db, client):
     """Test the plot_custom_expenditure route with Plotly."""
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
-
     mock_cursor.fetchall.return_value = [
         ("2023-11-01", 150.0),
         ("2023-11-02", 250.0),
     ]
-    mock_cursor.description = [("date",), ("amount",)]
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=(mock_conn, {2023: "main"}))
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_get_multi_year_db.return_value = mock_ctx
 
     mock_fig_instance = MagicMock()
     mock_figure.return_value = mock_fig_instance
@@ -116,7 +117,7 @@ def test_plot_custom_expenditure_success(mock_figure, mock_get_db, client):
     if b"<div>Mock Custom Plot</div>" not in response.data:
         error_msg = "Custom plot HTML not found in response data"  # pragma: no cover
         raise AssertionError(error_msg)
-    mock_get_db.assert_called_once()
+    mock_get_multi_year_db.assert_called_once()
     mock_cursor.execute.assert_called_once()
     mock_figure.assert_called()
     mock_fig_instance.add_trace.assert_called()
@@ -160,11 +161,11 @@ def test_plot_custom_expenditure_missing_params(mock_get_db, client):
     mock_get_db.assert_not_called()
 
 
-@patch("routes.plot_routes.get_db")
+@patch("routes.plot_routes.get_multi_year_db")
 # pylint: disable=redefined-outer-name
-def test_plot_custom_expenditure_error(mock_get_db, client):
+def test_plot_custom_expenditure_error(mock_get_multi_year_db, client):
     """Test error handling for the /plot_custom_expenditure route."""
-    mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
+    mock_get_multi_year_db.side_effect = sqlite3.DatabaseError("Mocked database error")
 
     response = client.get(
         "/plot_custom_expenditure?start_date=2025-03-01&end_date=2025-03-02"
@@ -178,7 +179,7 @@ def test_plot_custom_expenditure_error(mock_get_db, client):
     if response.json != {"error": "An internal error has occurred!"}:
         error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
         raise AssertionError(error_msg)
-    mock_get_db.assert_called_once()
+    mock_get_multi_year_db.assert_called_once()
 
 
 # --- plot_category_breakdown tests ---

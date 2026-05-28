@@ -7,7 +7,7 @@ from datetime import datetime
 from flask import Blueprint, request, render_template, jsonify
 import plotly.graph_objects as go
 
-from setup.setup_db import get_db
+from setup.setup_db import get_db, get_multi_year_db
 
 plot_bp = Blueprint("plot", __name__)
 
@@ -117,39 +117,28 @@ def plot_custom_expenditure():
         start_year = int(start_date.split("-")[0])
         end_year = int(end_date.split("-")[0])
 
-        custom_data = []
-
-        for year in range(start_year, end_year + 1):
-            with closing(get_db(year)) as conn:
-                cursor = conn.cursor()
-
-                year_start_date = max(start_date, f"{year}-01-01")
-                year_end_date = min(end_date, f"{year}-12-31")
-
-                cursor.execute(
-                    """
-                    SELECT date, SUM(price_sgd)
-                    FROM expenses
-                    WHERE date BETWEEN ? AND ?
-                    GROUP BY date
-                    """,
-                    (year_start_date, year_end_date),
+        years = range(start_year, end_year + 1)
+        with get_multi_year_db(years) as (conn, alias_map):
+            union_parts = []
+            params = []
+            for year, alias in alias_map.items():
+                year_start = max(start_date, f"{year}-01-01")
+                year_end = min(end_date, f"{year}-12-31")
+                tbl = "expenses" if alias == "main" else f"{alias}.expenses"
+                union_parts.append(
+                    f"SELECT date, price_sgd FROM {tbl} WHERE date BETWEEN ? AND ?"
                 )
-                custom_data.extend(
-                    [
-                        (
-                            datetime.strptime(
-                                row[0].split(" ")[0], "%Y-%m-%d"
-                            ).strftime("%Y-%m-%d"),
-                            row[1],
-                        )
-                        for row in cursor.fetchall()
-                    ]
-                )
+                params.extend([year_start, year_end])
+            cursor = conn.cursor()
+            cursor.execute(
+                f"SELECT date, SUM(price_sgd) FROM ({' UNION ALL '.join(union_parts)}) "
+                "GROUP BY date ORDER BY date",
+                params,
+            )
+            rows = cursor.fetchall()
 
-        custom_data.sort(key=lambda x: x[0])
-        dates = [date for date, _ in custom_data]
-        expenses = [expense for _, expense in custom_data]
+        dates = [r[0] for r in rows]
+        expenses = [r[1] for r in rows]
 
         fig = go.Figure()
         fig.add_trace(

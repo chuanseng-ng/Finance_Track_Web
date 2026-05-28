@@ -17,21 +17,18 @@ def client():
         yield client
 
 
+@patch("routes.salary_routes.list_known_years")
 @patch("routes.salary_routes.get_db")
 @patch("routes.salary_routes.setup_stg.convert_to_sgd")
 # pylint: disable=redefined-outer-name
-def test_add_salary_success(mock_convert_to_sgd, mock_get_db, client):
-    """Test successful addition of a salary."""
+def test_add_salary_success(
+    mock_convert_to_sgd, mock_get_db, mock_list_known_years, client
+):
+    """Test successful addition of a salary with no prior year DBs."""
     mock_conn = MagicMock()
-    mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
     mock_convert_to_sgd.return_value = 5000.0
-
-    mock_cursor.fetchone.side_effect = [
-        (0,),
-    ]
+    mock_list_known_years.return_value = []  # no prior years → skip close-previous loop
 
     salary_data = {
         "start_date": "2025-01-01",
@@ -52,30 +49,27 @@ def test_add_salary_success(mock_convert_to_sgd, mock_get_db, client):
         )
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once_with(2025)
-    mock_cursor.execute.assert_called()
+    mock_conn.execute.assert_called()
     mock_conn.commit.assert_called_once()
     mock_conn.close.assert_called_once()
 
 
+@patch("routes.salary_routes.list_known_years")
 @patch("routes.salary_routes.get_db")
 @patch("routes.salary_routes.setup_stg.convert_to_sgd")
 # pylint: disable=redefined-outer-name
-def test_add_salary_with_previous_entry(mock_convert_to_sgd, mock_get_db, client):
-    """Test adding a salary when a previous entry exists."""
+def test_add_salary_closes_previous_in_prior_year(
+    mock_convert_to_sgd, mock_get_db, mock_list_known_years, client
+):
+    """Test that an open-ended salary in a prior year DB is closed."""
     mock_conn = MagicMock()
-    mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_convert_to_sgd.return_value = 5000.0
-
-    mock_cursor.fetchone.side_effect = [
-        (1,),
-    ]
+    mock_convert_to_sgd.return_value = 6000.0
+    mock_list_known_years.return_value = [2024]  # one prior year with open-ended salary
 
     salary_data = {
         "start_date": "2025-01-01",
-        "amount": 5000.0,
+        "amount": 6000.0,
         "currency": "USD",
     }
 
@@ -91,18 +85,23 @@ def test_add_salary_with_previous_entry(mock_convert_to_sgd, mock_get_db, client
             f"Unexpected response message, got {response.json}"  # pragma: no cover
         )
         raise AssertionError(error_msg)
-    mock_get_db.assert_called_once_with(2025)
-    if mock_cursor.execute.call_count != 3:
-        error_msg = f"Expected 3 calls to execute, got {mock_cursor.execute.call_count}"  # pragma: no cover
+    # get_db called twice: once for year 2024 (close-previous) + once for 2025 (insert)
+    if mock_get_db.call_count != 2:
+        error_msg = (
+            f"Expected 2 get_db calls, got {mock_get_db.call_count}"  # pragma: no cover
+        )
         raise AssertionError(error_msg)
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+    if mock_conn.commit.call_count != 2:
+        error_msg = f"Expected 2 commit calls, got {mock_conn.commit.call_count}"  # pragma: no cover
+        raise AssertionError(error_msg)
 
 
+@patch("routes.salary_routes.list_known_years")
 @patch("routes.salary_routes.get_db")
 # pylint: disable=redefined-outer-name
-def test_add_salary_error(mock_get_db, client):
+def test_add_salary_error(mock_get_db, mock_list_known_years, client):
     """Test error handling when a database error occurs."""
+    mock_list_known_years.return_value = []
     mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
 
     salary_data = {

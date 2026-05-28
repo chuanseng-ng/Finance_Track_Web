@@ -26,21 +26,32 @@ def client():
         yield client
 
 
+@patch("routes.index_routes.list_known_years")
+@patch("routes.index_routes.get_multi_year_db")
 @patch("routes.index_routes.get_db")
 # pylint: disable=redefined-outer-name
-def test_index_success(mock_get_db, client):
+def test_index_success(
+    mock_get_db, mock_get_multi_year_db, mock_list_known_years, client
+):
     """Test successful rendering of the index page."""
+    # Single-year mock: expenses, categories, budgets
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_get_db.return_value = mock_conn
     mock_conn.cursor.return_value = mock_cursor
+    mock_cursor.fetchone.side_effect = [(100.0,)]
+    mock_cursor.fetchall.side_effect = [[], []]
 
-    mock_cursor.fetchone.side_effect = [
-        (100.0,),
-        (50.0,),
-        (200.0,),
-    ]
-    mock_cursor.fetchall.return_value = []
+    # Multi-year mock: recurring + salary
+    mock_list_known_years.return_value = [2026]
+    mock_multi_conn = MagicMock()
+    mock_multi_cursor = MagicMock()
+    mock_multi_conn.cursor.return_value = mock_multi_cursor
+    mock_multi_cursor.fetchone.side_effect = [(50.0,), (200.0,)]
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=(mock_multi_conn, {2026: "main"}))
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_get_multi_year_db.return_value = mock_ctx
 
     response = client.get("/")
 
@@ -53,6 +64,7 @@ def test_index_success(mock_get_db, client):
         error_msg = f"Template not found in response data, got {response.data}"  # pragma: no cover
         raise AssertionError(error_msg)
     mock_get_db.assert_called_once()
+    mock_get_multi_year_db.assert_called_once()
 
 
 @patch("routes.index_routes.get_db")
