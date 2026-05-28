@@ -37,6 +37,11 @@ A simple web-based personal finance tracker built with Flask.
 - Docker containerization
 - Legacy database import from Excel (specific format)
 - Admin panel with session-based auth and date-range pre-filtering
+- Expense list with search, category filter, and pagination
+- Inline edit/delete from the expense list
+- Per-category breakdown donut on the dashboard
+- Per-category monthly budgets with dashboard progress bars
+- CSV/XLSX export of the filtered expense table
 
 See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 
@@ -162,11 +167,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V4.2 | Phase 1 Core UX | Expense list with search/filter/pagination, inline edit/delete, per-category breakdown chart, monthly budget management with progress bars, CSV/XLSX export |
 | V4.1 | src/ migration & infra hardening | Moved source to `src/`, deterministic `data/` DB directory, Dockerfile fix (port 7070, non-root user), connection cleanup, input validation, env-var secret key |
 | V4.0 | Improved web-app UI | Overhaul web-app UI using Bootstrap CSS |
 | V3.2 | Admin table modification | Allow admin to modify database as needed |
 | V3.1 | Admin page addition | Add admin login page for database modification |
-| V3.0 | Legacy Excel database import | Add support for legacy database import merge with current |
 
 ## References
 
