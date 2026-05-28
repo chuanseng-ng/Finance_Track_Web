@@ -42,6 +42,11 @@ A simple web-based personal finance tracker built with Flask.
 - Per-category breakdown donut on the dashboard
 - Per-category monthly budgets with dashboard progress bars
 - CSV/XLSX export of the filtered expense table
+- Multi-year recurring/salary resolution on the dashboard (SQLite ATTACH)
+- Custom date-range plot spans multiple year DBs via ATTACH
+- `/healthz` liveness endpoint with Docker `HEALTHCHECK`
+- Forward-only schema migration runner (no manual DB surgery needed)
+- Hot-reloadable config — API key and admin credentials re-read without restart
 
 See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 
@@ -51,8 +56,8 @@ See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 Finance_Track_Web/
 ├── src/                  # Application root (run from here)
 │   ├── main.py           # App factory (create_app) + entry point
-│   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin
-│   ├── setup/            # DB initialization (setup_db.py) and config/currency (setup_stg.py)
+│   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin, health
+│   ├── setup/            # DB init (setup_db.py), migrations (migrations.py), config/currency (setup_stg.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
 │   ├── templates/        # Jinja2 / Bootstrap HTML templates
 │   └── cfg/              # user_config.yaml (gitignored, sensitive)
@@ -167,11 +172,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V4.3 | Phase 2 Data & Correctness | Multi-year ATTACH for recurring/salary/custom-plot reads, hand-rolled `PRAGMA user_version` migration runner, `/healthz` endpoint with Docker `HEALTHCHECK`, lazy config accessors (`get_api_url` / `get_admin_credentials`) |
 | V4.2 | Phase 1 Core UX | Expense list with search/filter/pagination, inline edit/delete, per-category breakdown chart, monthly budget management with progress bars, CSV/XLSX export |
 | V4.1 | src/ migration & infra hardening | Moved source to `src/`, deterministic `data/` DB directory, Dockerfile fix (port 7070, non-root user), connection cleanup, input validation, env-var secret key |
 | V4.0 | Improved web-app UI | Overhaul web-app UI using Bootstrap CSS |
 | V3.2 | Admin table modification | Allow admin to modify database as needed |
-| V3.1 | Admin page addition | Add admin login page for database modification |
 
 ## References
 

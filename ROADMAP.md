@@ -57,30 +57,30 @@ exposed to any shared or networked environment.
 
 ---
 
-## Phase 2 — Data & Correctness
+## Phase 2 — Data & Correctness ~~(near-term)~~ (shipped V4.3)
 
-- **Reconsider per-year SQLite-file split** — cross-year queries (custom plot, salary
+- ~~**Reconsider per-year SQLite-file split** — cross-year queries (custom plot, salary
   records) loop over yearly `.db` files, which complicates every multi-year operation.
   Consider consolidating into a single `expenses.db` or using SQLite ATTACH for
-  cross-year reads.
+  cross-year reads.~~
 
-- **Schema migrations** — there is no migration mechanism. Adding or renaming a column
+- ~~**Schema migrations** — there is no migration mechanism. Adding or renaming a column
   requires manual intervention. Introduce [Alembic](https://alembic.sqlalchemy.org/)
-  or a minimal hand-rolled migration loader.
+  or a minimal hand-rolled migration loader.~~
 
-- **Move config reads off import time** — `API_URL`, `ADMIN_USERNAME`, and
+- ~~**Move config reads off import time** — `API_URL`, `ADMIN_USERNAME`, and
   `ADMIN_PASSWORD_HASH` are computed once at module import. A config change requires
   a full app restart to take effect. Move these into app-context or `before_request`
-  initialization so they can be reloaded without restarting.
+  initialization so they can be reloaded without restarting.~~
 
-- **`/healthz` endpoint** — add a simple liveness check endpoint that returns
+- ~~**`/healthz` endpoint** — add a simple liveness check endpoint that returns
   `{"status": "ok"}` and optionally verifies DB connectivity. Useful for Docker
-  healthchecks and monitoring.
+  healthchecks and monitoring.~~
 
-- **Recurring expense multi-year handling** — a recurring expense whose `start_date`
+- ~~**Recurring expense multi-year handling** — a recurring expense whose `start_date`
   is in year Y is stored only in `expenses_Y.db`. If its `end_date` spans into year
   Y+1, the index page (which only queries the current year's DB) will not include it
-  correctly. Fix the recurrence resolution to query across relevant years.
+  correctly. Fix the recurrence resolution to query across relevant years.~~
 
 ---
 
