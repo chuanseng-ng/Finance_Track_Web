@@ -1,8 +1,9 @@
 """Security helpers: localhost guard and app-wide login gate."""
 
 import os
+
 import yaml
-from flask import request, session, redirect, url_for, abort
+from flask import abort, redirect, request, session, url_for
 from werkzeug.security import check_password_hash
 
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
@@ -33,7 +34,7 @@ def verify_credentials(username, password):
 
 
 def make_localhost_guard(allow_remote):
-    """Return a before_request callable that 403s non-localhost when allow_remote is False."""
+    """Return a callable that 403s non-localhost when allow_remote is False."""
 
     def _guard():
         if not allow_remote and request.remote_addr not in {"127.0.0.1", "::1"}:
@@ -43,7 +44,7 @@ def make_localhost_guard(allow_remote):
 
 
 def require_login():
-    """before_request: redirect to login unless authenticated or on an exempt endpoint."""
+    """before_request hook: redirect to /login if not authenticated."""
     if request.endpoint in _EXEMPT_ENDPOINTS:
         return None
     if not session.get("logged_in"):

@@ -7,7 +7,7 @@ import yaml
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yaml"
 
-# Active ISO 4217 currency codes (includes common territorial codes used by exchangerate-api)
+# Active ISO 4217 currency codes (includes territorial codes from exchangerate-api)
 ISO_4217_CODES = frozenset(
     {
         "AED",
@@ -195,7 +195,8 @@ def cfg_setup():
     if not api_key:
         # TODO: Move messages to pop-up # pylint: disable=fixme
         print(
-            "Create personal API key at exchangerate-api.com and input to user_config.yaml"
+            "Create personal API key at exchangerate-api.com"
+            " and input to user_config.yaml"
         )
         print("Do not upload personal API key!")
         if error_bypass:  # pylint: disable=no-else-return

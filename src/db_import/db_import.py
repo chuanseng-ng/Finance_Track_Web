@@ -74,9 +74,10 @@ def update_database_from_excel(file_path, db_year):
                     )
                     if cursor.fetchone()[0] == 0:
                         cursor.execute(
-                            """INSERT INTO recurring_expenses (
-                                start_date, end_date, category, item, location, ori_price, currency, price_sgd
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            "INSERT INTO recurring_expenses"
+                            " (start_date, end_date, category, item, location,"
+                            " ori_price, currency, price_sgd)"
+                            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             (
                                 row["start_date"],
                                 row["end_date"],
@@ -127,9 +128,10 @@ def update_database_from_excel(file_path, db_year):
                         else:
                             fin_price = abs(float(row["Price"]))
                         cursor.execute(
-                            """INSERT INTO expenses (
-                                    date, category, item, location, price, currency, price_sgd
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                            "INSERT INTO expenses"
+                            " (date, category, item, location,"
+                            " price, currency, price_sgd)"
+                            " VALUES (?, ?, ?, ?, ?, ?, ?)",
                             (
                                 row["Date"],
                                 row["Category"],

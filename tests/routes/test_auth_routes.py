@@ -1,10 +1,12 @@
 """Tests for app-wide auth: login gate, localhost guard, and CSRF integration."""
 
 from unittest.mock import patch
+
 import pytest
 from flask import Flask
 from flask_wtf import CSRFProtect
 from werkzeug.security import generate_password_hash
+
 from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
