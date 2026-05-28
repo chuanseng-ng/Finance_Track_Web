@@ -1,149 +1,98 @@
-"""Tests for budget_routes."""
+"""Integration tests for budget routes against a real SQLite DB."""
 
-from unittest.mock import patch, MagicMock
-import pytest
-from flask import Flask
-from flask_wtf import CSRFProtect
-from routes.budget_routes import budget_bp
-from routes.admin_routes import admin_bp
+import sqlite3
+
+from tests.routes.conftest import seed_budget
 
 
-@pytest.fixture
-def client():
-    """Fixture to create a Flask test client."""
-    app = Flask(__name__, template_folder="../../src/templates")
-    app.secret_key = "test_secret_key"
-    app.config["WTF_CSRF_ENABLED"] = False
-    CSRFProtect(app)
-    app.register_blueprint(budget_bp)
-    app.register_blueprint(admin_bp, url_prefix="/admin")
-
-    def _stub():
-        return "stub"  # pragma: no cover
-
-    for ep in ("index.index", "index.expenses_list"):
-        app.add_url_rule(f"/_stub/{ep}", endpoint=ep, view_func=_stub)
-
-    with app.test_client() as client:  # pylint: disable=redefined-outer-name
-        yield client
-
-
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_budgets_list_empty(mock_get_db, client):
-    """GET /budgets renders page with no budgets."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_cursor.fetchall.return_value = []
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
-
-    response = client.get("/budgets?year=2025")
+def test_budgets_list_empty(logged_in_client):
+    """GET /budgets with no data renders the empty-state message."""
+    response = logged_in_client.get("/budgets?year=2025")
     assert response.status_code == 200
     assert b"No budgets set yet" in response.data
 
 
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_budgets_list_with_data(mock_get_db, client):
-    """GET /budgets renders existing budgets."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_cursor.fetchall.return_value = [(1, "Food", 500.0), (2, "Transport", 200.0)]
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
+def test_budgets_list_with_data(logged_in_client, tmp_db_dir):
+    """GET /budgets after seeding renders the budget entries."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=500.0, year=2025)
+    seed_budget(logged_in_client, category="Transport", monthly_amount=200.0, year=2025)
 
-    response = client.get("/budgets?year=2025")
+    response = logged_in_client.get("/budgets?year=2025")
     assert response.status_code == 200
     assert b"Food" in response.data
     assert b"Transport" in response.data
 
 
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_upsert_budget_create(mock_get_db, client):
-    """POST /budgets creates a new budget entry."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
-
-    response = client.post(
-        "/budgets",
-        json={"category": "Food", "monthly_amount": 500.0, "year": 2025},
+def test_upsert_budget_create(logged_in_client, tmp_db_dir):
+    """POST /budgets inserts a new budget row in the DB."""
+    resp = seed_budget(
+        logged_in_client, category="Food", monthly_amount=500.0, year=2025
     )
-    assert response.status_code == 200
-    assert response.json == {"success": True}
-    mock_cursor.execute.assert_called_once()
+    assert resp.status_code == 200
+    assert resp.json == {"success": True}
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT category, monthly_amount FROM budgets WHERE category='Food'"
+        ).fetchone()
+    assert row == ("Food", 500.0)
 
 
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_upsert_budget_overwrite(mock_get_db, client):
+def test_upsert_budget_overwrite(logged_in_client, tmp_db_dir):
     """POST /budgets with existing category updates the amount (upsert)."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
-
-    client.post(
-        "/budgets", json={"category": "Food", "monthly_amount": 300.0, "year": 2025}
+    seed_budget(logged_in_client, category="Food", monthly_amount=300.0, year=2025)
+    resp = seed_budget(
+        logged_in_client, category="Food", monthly_amount=600.0, year=2025
     )
-    response = client.post(
-        "/budgets",
-        json={"category": "Food", "monthly_amount": 600.0, "year": 2025},
-    )
-    assert response.status_code == 200
-    assert response.json == {"success": True}
+    assert resp.status_code == 200
+    assert resp.json == {"success": True}
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT monthly_amount FROM budgets WHERE category='Food'"
+        ).fetchone()
+    assert row[0] == 600.0
 
 
-# pylint: disable=redefined-outer-name
-def test_upsert_budget_missing_fields(client):
+def test_upsert_budget_missing_fields(logged_in_client):
     """POST /budgets without required fields returns 400."""
-    response = client.post("/budgets", json={"category": "Food"})
+    response = logged_in_client.post("/budgets", json={"category": "Food"})
     assert response.status_code == 400
     assert "Missing required fields" in response.json.get("error", "")
 
 
-# pylint: disable=redefined-outer-name
-def test_upsert_budget_no_body(client):
+def test_upsert_budget_no_body(logged_in_client):
     """POST /budgets without JSON body returns 400."""
-    response = client.post("/budgets", data="not json")
+    response = logged_in_client.post("/budgets", data="not json")
     assert response.status_code == 400
 
 
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_delete_budget_success(mock_get_db, client):
-    """DELETE budget entry returns success."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_cursor.rowcount = 1
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
+def test_delete_budget_success(logged_in_client, tmp_db_dir):
+    """POST /budgets/<id>/delete removes the budget row."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=500.0, year=2025)
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute("SELECT id FROM budgets WHERE category='Food'").fetchone()
+    budget_id = row[0]
 
-    response = client.post("/budgets/1/delete", json={"year": 2025})
-    assert response.status_code == 200
-    assert response.json == {"success": True}
+    resp = logged_in_client.post(f"/budgets/{budget_id}/delete", json={"year": 2025})
+    assert resp.status_code == 200
+    assert resp.json == {"success": True}
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM budgets WHERE id=?", (budget_id,)
+        ).fetchone()[0]
+    assert count == 0
 
 
-@patch("routes.budget_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_delete_budget_not_found(mock_get_db, client):
-    """Deleting non-existent budget returns 404."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_cursor.rowcount = 0
-    mock_conn.cursor.return_value = mock_cursor
-    mock_get_db.return_value = mock_conn
-
-    response = client.post("/budgets/999/delete", json={"year": 2025})
+def test_delete_budget_not_found(logged_in_client):
+    """POST /budgets/<id>/delete for non-existent budget returns 404."""
+    response = logged_in_client.post("/budgets/99999/delete", json={"year": 2025})
     assert response.status_code == 404
 
 
-# pylint: disable=redefined-outer-name
-def test_delete_budget_missing_year(client):
-    """Delete without year returns 400."""
-    response = client.post("/budgets/1/delete", json={})
+def test_delete_budget_missing_year(logged_in_client):
+    """POST /budgets/<id>/delete without year returns 400."""
+    response = logged_in_client.post("/budgets/1/delete", json={})
     assert response.status_code == 400
     assert "Missing year" in response.json.get("error", "")

@@ -1,10 +1,13 @@
 """Tests for app-wide auth: login gate, localhost guard, and CSRF integration."""
 
+from datetime import date
 from unittest.mock import patch
+
 import pytest
 from flask import Flask
 from flask_wtf import CSRFProtect
 from werkzeug.security import generate_password_hash
+
 from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
@@ -15,34 +18,20 @@ _TEST_PASS = "testpass"
 _TEST_HASH = generate_password_hash(_TEST_PASS)
 
 
-def _make_app(allow_remote=False):
-    """Build a minimal app with both security layers (CSRF disabled for most tests)."""
-    app = Flask(__name__, template_folder="../../src/templates")
-    app.secret_key = "test_secret"
-    app.config["TESTING"] = True
-    app.config["WTF_CSRF_ENABLED"] = False
-    CSRFProtect(app)
-    register_blueprints(app)
-    app.register_blueprint(admin_bp, url_prefix="/admin")
-    app.register_blueprint(auth_bp)
-    app.before_request(make_localhost_guard(allow_remote))
-    app.before_request(require_login)
-    return app
-
-
 @pytest.fixture
-def client():
-    app = _make_app(allow_remote=False)
-    with app.test_client() as c:
-        with app.app_context():
-            yield c
+def client_allow_remote(tmp_db_dir, monkeypatch):
+    """Client for a remote-allowed app (allow_remote=True)."""
+    from main import create_app
+    from setup.setup_db import get_db
 
-
-@pytest.fixture
-def client_allow_remote():
-    app = _make_app(allow_remote=True)
-    with app.test_client() as c:
-        with app.app_context():
+    monkeypatch.setattr("main.load_allow_remote", lambda: True)
+    flask_app = create_app()
+    flask_app.config["TESTING"] = True
+    flask_app.config["WTF_CSRF_ENABLED"] = False
+    with flask_app.app_context():
+        get_db(date.today().year).close()
+    with flask_app.test_client() as c:
+        with flask_app.app_context():
             yield c
 
 
@@ -144,16 +133,15 @@ def test_login_next_redirect_blocks_external(mock_creds, client):
 # ---------------------------------------------------------------------------
 
 
-def test_logout_clears_session(client):
+def test_logout_clears_session(logged_in_client):
     """Logout clears both logged_in and admin_logged_in."""
-    with client.session_transaction() as sess:
-        sess["logged_in"] = True
+    with logged_in_client.session_transaction() as sess:
         sess["admin_logged_in"] = True
 
-    response = client.get("/logout")
+    response = logged_in_client.get("/logout")
     assert response.status_code == 302
 
-    with client.session_transaction() as sess:
+    with logged_in_client.session_transaction() as sess:
         assert not sess.get("logged_in")
         assert not sess.get("admin_logged_in")
 
@@ -218,7 +206,6 @@ def _make_csrf_app():
     app = Flask(__name__, template_folder="../../src/templates")
     app.secret_key = "test_csrf_secret"
     app.config["TESTING"] = True
-    # CSRF enabled
     CSRFProtect(app)
     register_blueprints(app)
     app.register_blueprint(admin_bp, url_prefix="/admin")

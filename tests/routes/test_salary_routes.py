@@ -1,166 +1,75 @@
-"""This module contains tests for the salary_routes module."""
+"""Integration tests for salary routes against a real SQLite DB."""
 
 import sqlite3
-from unittest.mock import patch, MagicMock
-import pytest
-from flask import Flask
-from routes.salary_routes import salary_bp
+
+from tests.routes.conftest import seed_salary
 
 
-@pytest.fixture
-def client():
-    """Fixture to create a Flask test client."""
-    app = Flask(__name__)
-    app.register_blueprint(salary_bp)
-    # pylint: disable=redefined-outer-name
-    with app.test_client() as client:
-        yield client
+def test_add_salary_success(logged_in_client, tmp_db_dir):
+    """POST /add_salary inserts a salary row visible in the DB."""
+    resp = seed_salary(logged_in_client)
+    assert resp.status_code == 200
+    assert resp.json == {"message": "Salary added successfully"}
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT amount FROM salary WHERE start_date='2025-01-01'"
+        ).fetchone()
+    assert row[0] == 5000.0
 
 
-@patch("routes.salary_routes.list_known_years")
-@patch("routes.salary_routes.get_db")
-@patch("routes.salary_routes.setup_stg.convert_to_sgd")
-# pylint: disable=redefined-outer-name
-def test_add_salary_success(
-    mock_convert_to_sgd, mock_get_db, mock_list_known_years, client
-):
-    """Test successful addition of a salary with no prior year DBs."""
-    mock_conn = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_convert_to_sgd.return_value = 5000.0
-    mock_list_known_years.return_value = []  # no prior years → skip close-previous loop
+def test_add_salary_closes_previous_open_ended(logged_in_client, tmp_db_dir):
+    """Adding a second salary closes the open-ended end_date of the first."""
+    seed_salary(logged_in_client, start_date="2025-01-01", amount=4000.0)
+    seed_salary(logged_in_client, start_date="2025-06-01", amount=5000.0)
 
-    salary_data = {
-        "start_date": "2025-01-01",
-        "amount": 5000.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_salary", json=salary_data)
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"message": "Salary added successfully"}:
-        error_msg = (
-            f"Unexpected response message, got {response.json}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    mock_get_db.assert_called_once_with(2025)
-    mock_conn.execute.assert_called()
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        first = conn.execute(
+            "SELECT end_date FROM salary WHERE start_date='2025-01-01'"
+        ).fetchone()
+    assert first[0] != ""
 
 
-@patch("routes.salary_routes.list_known_years")
-@patch("routes.salary_routes.get_db")
-@patch("routes.salary_routes.setup_stg.convert_to_sgd")
-# pylint: disable=redefined-outer-name
-def test_add_salary_closes_previous_in_prior_year(
-    mock_convert_to_sgd, mock_get_db, mock_list_known_years, client
-):
-    """Test that an open-ended salary in a prior year DB is closed."""
-    mock_conn = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_convert_to_sgd.return_value = 6000.0
-    mock_list_known_years.return_value = [2024]  # one prior year with open-ended salary
-
-    salary_data = {
-        "start_date": "2025-01-01",
-        "amount": 6000.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_salary", json=salary_data)
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"message": "Salary added successfully"}:
-        error_msg = (
-            f"Unexpected response message, got {response.json}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    # get_db called twice: once for year 2024 (close-previous) + once for 2025 (insert)
-    if mock_get_db.call_count != 2:
-        error_msg = (
-            f"Expected 2 get_db calls, got {mock_get_db.call_count}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if mock_conn.commit.call_count != 2:
-        error_msg = f"Expected 2 commit calls, got {mock_conn.commit.call_count}"  # pragma: no cover
-        raise AssertionError(error_msg)
-
-
-@patch("routes.salary_routes.list_known_years")
-@patch("routes.salary_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_add_salary_error(mock_get_db, mock_list_known_years, client):
-    """Test error handling when a database error occurs."""
-    mock_list_known_years.return_value = []
-    mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
-
-    salary_data = {
-        "start_date": "2025-01-01",
-        "amount": 5000.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_salary", json=salary_data)
-
-    if response.status_code != 500:
-        error_msg = (
-            f"Expected status code 500, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"error": "An internal error has occurred!"}:
-        error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
-        raise AssertionError(error_msg)
-    mock_get_db.assert_called_once()
-
-
-# pylint: disable=redefined-outer-name
-def test_add_salary_missing_fields(client):
-    """Test that missing required fields return 400."""
-    response = client.post("/add_salary", json={"start_date": "2025-01-01"})
+def test_add_salary_missing_fields(logged_in_client):
+    """POST /add_salary without required fields returns 400."""
+    response = logged_in_client.post("/add_salary", json={"start_date": "2025-01-01"})
     assert response.status_code == 400
     assert "Missing fields" in response.json.get("error", "")
 
 
-# pylint: disable=redefined-outer-name
-def test_add_salary_invalid_currency(client):
-    """Test that an unrecognised currency code returns 400."""
-    salary_data = {
-        "start_date": "2025-01-01",
-        "amount": 5000.0,
-        "currency": "XYZ",
-    }
-    response = client.post("/add_salary", json=salary_data)
-    assert response.status_code == 400
-    assert "Unsupported currency code" in response.json.get("error", "")
+def test_add_salary_invalid_currency(logged_in_client):
+    """POST /add_salary with unsupported currency returns 400."""
+    resp = seed_salary(logged_in_client, currency="XYZ")
+    assert resp.status_code == 400
+    assert "Unsupported currency code" in resp.json["error"]
 
 
-@patch("routes.salary_routes.get_db")
-@patch("routes.salary_routes.setup_stg.convert_to_sgd", return_value=None)
-@patch(
-    "routes.salary_routes.setup_stg.get_api_url",
-    return_value="https://test.exchange-api.url/",
-)
-# pylint: disable=redefined-outer-name
-def test_add_salary_conversion_failure(
-    mock_get_api_url, mock_convert, mock_get_db, client
-):
-    """Test that a failed currency conversion returns 502 without inserting."""
-    salary_data = {
-        "start_date": "2025-01-01",
-        "amount": 5000.0,
-        "currency": "EUR",
-    }
-    response = client.post("/add_salary", json=salary_data)
-    assert response.status_code == 502
-    assert "Currency conversion failed" in response.json.get("error", "")
-    mock_get_db.assert_not_called()
+def test_add_salary_no_json(logged_in_client):
+    """POST /add_salary with no JSON body returns 400."""
+    resp = logged_in_client.post("/add_salary", data="not json")
+    assert resp.status_code == 400
+
+
+def test_add_salary_conversion_failure(logged_in_client, monkeypatch):
+    """api_url set + convert returns None → 502."""
+    monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: "https://test.api/")
+    monkeypatch.setattr(
+        "routes.salary_routes.setup_stg.convert_to_sgd", lambda u, p, c: None
+    )
+    resp = seed_salary(logged_in_client, currency="EUR")
+    assert resp.status_code == 502
+    assert "Currency conversion failed" in resp.json["error"]
+
+
+def test_add_salary_error(logged_in_client, monkeypatch):
+    """DB error during insert returns 500."""
+    import sqlite3 as _sqlite3
+    from unittest.mock import patch
+
+    with patch(
+        "routes.salary_routes.get_db",
+        side_effect=_sqlite3.DatabaseError("Mocked DB error"),
+    ):
+        resp = seed_salary(logged_in_client)
+    assert resp.status_code == 500
+    assert "An internal error has occurred!" in resp.json["error"]
