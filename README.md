@@ -105,14 +105,11 @@ a random key is generated each startup (logging out all active sessions).
 **Install dependencies (pick one):**
 
 ```sh
-# uv (recommended — includes dev dependencies)
+# pip (includes dev dependencies)
+pip install -e .[dev]
+
+# uv (alternative)
 uv sync --extra dev
-
-# pip (note: requirements.txt omits pandas and pyyaml — install them separately)
-pip install -r requirements.txt && pip install pandas pyyaml
-
-# conda
-conda env update --file environment.yml --name <env_name>
 ```
 
 **Run the app from `src/`:**
