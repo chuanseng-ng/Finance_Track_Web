@@ -19,7 +19,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "ruff",
-    "pylint",
+    "pre-commit",
 ]
 
 [tool.pytest.ini_options]

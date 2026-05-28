@@ -115,6 +115,12 @@ pip install -r requirements.txt && pip install pandas pyyaml
 conda env update --file environment.yml --name <env_name>
 ```
 
+**Development setup (first time):**
+
+```sh
+pre-commit install
+```
+
 **Run the app from `src/`:**
 
 ```sh
