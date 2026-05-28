@@ -7,6 +7,7 @@ from .plot_routes import plot_bp
 from .index_routes import index_bp
 from .budget_routes import budget_bp
 from .export_routes import export_bp
+from .health_routes import health_bp
 
 
 def register_blueprints(app):
@@ -18,3 +19,4 @@ def register_blueprints(app):
     app.register_blueprint(index_bp)
     app.register_blueprint(budget_bp)
     app.register_blueprint(export_bp)
+    app.register_blueprint(health_bp)

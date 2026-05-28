@@ -27,21 +27,21 @@ def client():
 
 
 def test_file_not_found():
-    """Test that ADMIN_USERNAME and ADMIN_PASSWORD_HASH are None when config is missing."""
-    with (
-        patch("routes.admin_routes.ADMIN_USERNAME", None),
-        patch("routes.admin_routes.ADMIN_PASSWORD_HASH", None),
-    ):
-        from routes.admin_routes import ADMIN_USERNAME, ADMIN_PASSWORD_HASH
+    """Test that get_admin_credentials returns (None, None) when config is missing."""
+    with patch("builtins.open", side_effect=FileNotFoundError):
+        from routes.admin_routes import get_admin_credentials
 
-        assert ADMIN_USERNAME is None
-        assert ADMIN_PASSWORD_HASH is None
+        username, password_hash = get_admin_credentials()
+        assert username is None
+        assert password_hash is None
 
 
 def test_login_success(client, monkeypatch):
     """Test successful admin login."""
-    monkeypatch.setattr("routes.admin_routes.ADMIN_USERNAME", "adm1n")
-    monkeypatch.setattr("routes.admin_routes.ADMIN_PASSWORD_HASH", "hashed_password")
+    monkeypatch.setattr(
+        "routes.admin_routes.get_admin_credentials",
+        lambda: ("adm1n", "hashed_password"),
+    )
 
     with patch("routes.admin_routes.check_password_hash", return_value=True):
         response = client.post(
@@ -67,8 +67,10 @@ def test_login_success(client, monkeypatch):
 
 def test_login_failure(client, monkeypatch):
     """Test unsuccessful admin login."""
-    monkeypatch.setattr("routes.admin_routes.ADMIN_USERNAME", "adm1n")
-    monkeypatch.setattr("routes.admin_routes.ADMIN_PASSWORD_HASH", "hashed_password")
+    monkeypatch.setattr(
+        "routes.admin_routes.get_admin_credentials",
+        lambda: ("adm1n", "hashed_password"),
+    )
 
     with patch("werkzeug.security.check_password_hash", return_value=False):
         response = client.post(
@@ -89,10 +91,7 @@ def test_login_failure(client, monkeypatch):
 
 def test_login_unconfigured_creds(client):
     """Test that login returns 503 when admin credentials are not configured."""
-    with (
-        patch("routes.admin_routes.ADMIN_USERNAME", None),
-        patch("routes.admin_routes.ADMIN_PASSWORD_HASH", None),
-    ):
+    with patch("routes.admin_routes.get_admin_credentials", return_value=(None, None)):
         response = client.post(
             "/admin/login", data={"username": "any", "password": "any"}
         )

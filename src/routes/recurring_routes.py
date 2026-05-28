@@ -9,8 +9,6 @@ from flask import Blueprint, request, jsonify
 from setup.setup_db import get_db
 from setup import setup_stg
 
-API_URL = setup_stg.get_api_url()
-
 recurring_bp = Blueprint("recurring", __name__)
 
 _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
@@ -36,9 +34,10 @@ def add_recurring():
             end_year = datetime.strptime(end_date, "%Y-%m-%d").year
         else:
             end_year = None
-        if API_URL:
+        api_url = setup_stg.get_api_url()
+        if api_url:
             price_sgd = setup_stg.convert_to_sgd(
-                API_URL, data["price"], data["currency"]
+                api_url, data["price"], data["currency"]
             )
             if price_sgd is None:
                 return jsonify(

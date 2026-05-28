@@ -9,8 +9,6 @@ from flask import Blueprint, request, jsonify
 from setup.setup_db import get_db, list_known_years
 from setup import setup_stg
 
-API_URL = setup_stg.get_api_url()
-
 salary_bp = Blueprint("salary", __name__)
 
 _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
@@ -31,9 +29,10 @@ def add_salary():
 
     try:
         start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
-        if API_URL:
+        api_url = setup_stg.get_api_url()
+        if api_url:
             amount_sgd = setup_stg.convert_to_sgd(
-                API_URL, data["amount"], data["currency"]
+                api_url, data["amount"], data["currency"]
             )
             if amount_sgd is None:
                 return jsonify(
