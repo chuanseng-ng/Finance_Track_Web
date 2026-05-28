@@ -129,20 +129,20 @@ _______________ coverage: platform linux, python 3.10.20-final-0 _______________
 
 Name                             Stmts   Miss  Cover   Missing
 --------------------------------------------------------------
-src/routes/admin_routes.py          90      4    96%   36-38, 91
-src/routes/budget_routes.py         71     17    76%   19-21, 25-28, 37-39, 59, 70-72, 80, 93-95
-src/routes/expense_routes.py       103     15    85%   37-38, 40-41, 43-48, 137-139, 147, 160-162
-src/routes/export_routes.py         43      4    91%   34, 71-73
-src/routes/index_routes.py         122     15    88%   96-105, 113-120, 183-184, 189, 232-234
-src/routes/plot_routes.py           91      3    97%   222-224
-src/routes/recurring_routes.py      43      1    98%   23
-src/routes/salary_routes.py         39      1    97%   23
-src/setup/auth.py                   30      2    93%   18-19
+src/routes/admin_routes.py          94      4    96%   40-42, 95
+src/routes/budget_routes.py         74     17    77%   23-25, 29-32, 41-43, 63, 74-76, 84, 97-99
+src/routes/expense_routes.py       107     15    86%   46-47, 49-50, 52-57, 147-149, 157, 170-172
+src/routes/export_routes.py         45      4    91%   37, 74-76
+src/routes/index_routes.py         125     15    88%   101-110, 118-125, 188-189, 194, 237-239
+src/routes/plot_routes.py           95      3    97%   227-229
+src/routes/recurring_routes.py      46      1    98%   27
+src/routes/salary_routes.py         42      1    98%   27
+src/setup/auth.py                   34      2    94%   24-25
 src/setup/migrations.py             18      3    83%   37-39
-src/setup/setup_db.py               63     18    71%   74-75, 89, 99-105, 109-112, 119-123
+src/setup/setup_db.py               64     18    72%   76-77, 93, 103-109, 113-116, 123-127
 --------------------------------------------------------------
-TOTAL                             1987     83    96%
+TOTAL                             2029     83    96%
 
 28 files skipped due to complete coverage.
 Coverage XML written to file coverage.xml
-============================= 116 passed in 4.95s ==============================
+============================= 116 passed in 4.63s ==============================
