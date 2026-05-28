@@ -1,5 +1,6 @@
 """This module contains the routes for the index page."""
 
+import calendar
 import logging
 import math
 import sqlite3
@@ -8,7 +9,7 @@ from datetime import datetime
 from flask import Blueprint, render_template, jsonify, request, redirect, url_for, flash
 import plotly.graph_objects as go
 
-from setup.setup_db import get_db
+from setup.setup_db import get_db, get_multi_year_db, list_known_years
 from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
 
@@ -21,6 +22,10 @@ def index():
     try:
         current_year = datetime.now().year
         current_month = datetime.now().strftime("%m")
+        last_day = calendar.monthrange(current_year, int(current_month))[1]
+        month_start = f"{current_year}-{current_month}-01"
+        month_end = f"{current_year}-{current_month}-{last_day:02d}"
+
         with closing(get_db(current_year)) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -28,42 +33,6 @@ def index():
                 (current_month,),
             )
             month_spend = cursor.fetchone()[0] or 0
-            cursor.execute(
-                "SELECT SUM(price_sgd) FROM recurring_expenses WHERE \
-            (CAST(strftime('%m', start_date) AS INTEGER) <= ? AND \
-            CAST(strftime('%Y', start_date) AS INTEGER) <= ?) AND \
-            (end_date IS ? OR \
-            (CAST(strftime('%m', end_date) AS INTEGER) >= ? AND \
-            CAST(strftime('%Y', end_date) AS INTEGER) >= ?))",
-                (
-                    int(current_month),
-                    int(current_year),
-                    "",
-                    int(current_month),
-                    int(current_year),
-                ),
-            )
-            month_recur_spend = cursor.fetchone()[0] or 0
-            total_month_spend = month_spend + month_recur_spend
-
-            cursor.execute(
-                "SELECT SUM(amount) FROM salary WHERE \
-            (CAST(strftime('%m', start_date) AS INTEGER) <= ? AND \
-            CAST(strftime('%Y', start_date) AS INTEGER) <= ?) AND \
-            (end_date IS ? OR \
-            (CAST(strftime('%m', end_date) AS INTEGER) > ? AND \
-            CAST(strftime('%Y', end_date) AS INTEGER) = ?) OR \
-            (CAST(strftime('%Y', end_date) AS INTEGER) > ?))",
-                (
-                    int(current_month),
-                    int(current_year),
-                    "",
-                    int(current_month),
-                    int(current_year),
-                    int(current_year),
-                ),
-            )
-            month_salary = cursor.fetchone()[0] or 0
 
             # Category breakdown for the donut chart
             cursor.execute(
@@ -78,6 +47,47 @@ def index():
             cursor.execute("SELECT id, category, monthly_amount FROM budgets")
             budget_rows = cursor.fetchall()
 
+        # Recurring expenses and salary span year boundaries, so query across
+        # all known year DBs using ATTACH to avoid missing cross-year entries.
+        known_years = list_known_years() or [current_year]
+        with get_multi_year_db(known_years) as (conn, alias_map):
+            cursor = conn.cursor()
+
+            recur_parts = []
+            recur_params = []
+            for alias in alias_map.values():
+                tbl = (
+                    "recurring_expenses"
+                    if alias == "main"
+                    else f"{alias}.recurring_expenses"
+                )
+                recur_parts.append(
+                    f"SELECT price_sgd FROM {tbl} "
+                    "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
+                )
+                recur_params.extend([month_end, month_start])
+            cursor.execute(
+                f"SELECT SUM(price_sgd) FROM ({' UNION ALL '.join(recur_parts)})",
+                recur_params,
+            )
+            month_recur_spend = cursor.fetchone()[0] or 0
+
+            sal_parts = []
+            sal_params = []
+            for alias in alias_map.values():
+                tbl = "salary" if alias == "main" else f"{alias}.salary"
+                sal_parts.append(
+                    f"SELECT amount FROM {tbl} "
+                    "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
+                )
+                sal_params.extend([month_end, month_start])
+            cursor.execute(
+                f"SELECT SUM(amount) FROM ({' UNION ALL '.join(sal_parts)})",
+                sal_params,
+            )
+            month_salary = cursor.fetchone()[0] or 0
+
+        total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
 
         # Build category breakdown chart HTML

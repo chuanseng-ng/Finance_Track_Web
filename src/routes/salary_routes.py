@@ -6,7 +6,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify
 
-from setup.setup_db import get_db
+from setup.setup_db import get_db, list_known_years
 from setup import setup_stg
 
 API_URL = setup_stg.get_api_url()
@@ -44,25 +44,21 @@ def add_salary():
                 ), 502
         else:
             amount_sgd = data["amount"]
-        with closing(get_db(start_year)) as conn:
-            cursor = conn.cursor()
-
-            cursor.execute("SELECT COUNT(*) FROM salary")
-            salary_count = cursor.fetchone()[0]
-
-            if salary_count > 0:
-                end_date = (
-                    datetime.strptime(data["start_date"], "%Y-%m-%d")
-                    - timedelta(days=1)
-                ).strftime("%Y-%m-%d")
-                cursor.execute(
-                    "UPDATE salary SET end_date = ? WHERE end_date IS ?",
-                    (end_date, ""),
+        # Close any open-ended salary across all year DBs before inserting the new one.
+        close_date = (
+            datetime.strptime(data["start_date"], "%Y-%m-%d") - timedelta(days=1)
+        ).strftime("%Y-%m-%d")
+        for yr in list_known_years():
+            with closing(get_db(yr)) as yr_conn:
+                yr_conn.execute(
+                    "UPDATE salary SET end_date = ? WHERE end_date = ''",
+                    (close_date,),
                 )
+                yr_conn.commit()
 
-            cursor.execute(
-                """INSERT INTO salary (start_date, end_date, amount)
-                                      VALUES (?, ?, ?)""",
+        with closing(get_db(start_year)) as conn:
+            conn.execute(
+                "INSERT INTO salary (start_date, end_date, amount) VALUES (?, ?, ?)",
                 (data["start_date"], "", amount_sgd),
             )
             conn.commit()
