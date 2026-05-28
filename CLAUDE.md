@@ -41,24 +41,30 @@ required packages including `pandas`, `pyyaml`, and `openpyxl`.
 - **App factory**: `src/main.py:create_app()` builds the Flask app, sets a random
   session secret, and registers blueprints.
 - **Blueprints**: `routes/__init__.py:register_blueprints()` registers the
-  `expense`, `recurring`, `salary`, `plot`, `index`, `budget`, and `export` blueprints.
+  `expense`, `recurring`, `salary`, `plot`, `index`, `budget`, `export`, and `health` blueprints.
   The `admin` blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
   The `index` blueprint also hosts the `/expenses` list view (`GET /expenses`).
 - **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
-  created in the working directory. `setup/setup_db.py:get_db(year)` opens the
-  connection and creates the `expenses`, `recurring_expenses`, `salary`, and `budgets`
-  tables if absent. Routes derive the year from a record's date and pick the DB
-  accordingly; multi-year queries (e.g. custom plots) loop over yearly DBs.
+  created in `data/` (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py:get_db(year)`
+  opens the connection, creates the `expenses`, `recurring_expenses`, `salary`, and
+  `budgets` tables if absent, then calls `setup/migrations.py:apply_migrations(conn)` to
+  advance `PRAGMA user_version` to the current schema head. For cross-year reads,
+  `get_multi_year_db(years)` ATTACHes each year's DB under an alias (`y{year}`);
+  `list_known_years()` scans `data/` for `expenses_*.db` files. Dashboard recurring/salary
+  lookups and the custom-range plot use these helpers instead of per-year Python loops.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `convert_to_sgd()` calls exchangerate-api.com. If no
-  API key is set and `error_bypass` is true, `API_URL` is `None` and prices are
-  stored as-is (treated as SGD); routes branch on `if API_URL`.
+  API key is set and `error_bypass` is true, prices are stored as-is (treated as SGD).
+  `setup_stg.get_api_url()` is a memoized accessor; pass `reload=True` to re-read
+  YAML without restarting. Routes call `get_api_url()` on demand rather than reading
+  a module-level `API_URL` at import time.
 - **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
   an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
   inserts rows, deduplicating by `category` + `item` + `location`.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`). Credentials
-  come from `cfg/user_config.yaml`; the password is hashed at import time with
-  werkzeug. `edit_table` whitelists updatable columns to prevent SQL injection.
+  come from `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()` (memoized;
+  `reload=True` re-reads YAML). `edit_table` whitelists updatable columns to prevent SQL
+  injection.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap-based UI.
 
 ## Configuration
@@ -88,6 +94,21 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 - `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
+
+**Phase 2 changes (Data & Correctness):**
+- **Multi-year ATTACH**: dashboard recurring/salary lookups and the custom-range plot use
+  `get_multi_year_db(list_known_years())` to query across all `expenses_{year}.db` files
+  in one `UNION ALL` query instead of a Python loop. Writes remain single-year.
+- **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
+  `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
+  `BEGIN IMMEDIATE`. Ships with an empty `MIGRATIONS` list; future schema changes append
+  `(target_version, sql)` tuples to that list.
+- **`/healthz`**: `src/routes/health_routes.py` — probes the current year's DB and returns
+  `{"status":"ok"}` / 200 or `{"status":"error"}` / 503. Exempted from the login gate via
+  `_EXEMPT_ENDPOINTS` in `setup/auth.py`. The Dockerfile adds a matching `HEALTHCHECK`.
+- **Hot-reloadable config**: `setup_stg.get_api_url(reload=True)` and
+  `admin_routes.get_admin_credentials(reload=True)` re-read `user_config.yaml` without a
+  process restart. Tests should patch these accessors, not the old module-level constants.
 
 ## CI
 
