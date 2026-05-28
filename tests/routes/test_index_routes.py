@@ -4,6 +4,7 @@ import sqlite3
 from unittest.mock import patch, MagicMock
 import pytest
 from flask import Flask
+from flask_wtf import CSRFProtect
 from routes.index_routes import index_bp
 from routes.admin_routes import admin_bp
 
@@ -13,6 +14,8 @@ def client():
     """Fixture to create a Flask test client."""
     app = Flask(__name__, template_folder="../../src/templates")
     app.secret_key = "test_secret_key"
+    app.config["WTF_CSRF_ENABLED"] = False
+    CSRFProtect(app)
     app.register_blueprint(index_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     with app.test_client() as client:  # pylint: disable=redefined-outer-name

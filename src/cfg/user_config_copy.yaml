@@ -7,3 +7,6 @@ error_bypass: True
 # Admin username and password for the application
 admin_username: ""
 admin_password: ""
+
+# Set to true to allow access from non-localhost addresses (default: false)
+allow_remote: false

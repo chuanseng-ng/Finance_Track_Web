@@ -51,6 +51,7 @@ def login():
             ADMIN_PASSWORD_HASH, password
         ):
             session["admin_logged_in"] = True
+            session["logged_in"] = True
             flash("Login successful!", "success")
             return redirect(url_for("admin.dashboard"))
         else:

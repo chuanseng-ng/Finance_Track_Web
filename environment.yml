@@ -1,6 +1,7 @@
 name: conda_env_setup
 dependencies:
   - flask
+  - flask-wtf
   - pyyaml
   - requests
   - matplotlib
