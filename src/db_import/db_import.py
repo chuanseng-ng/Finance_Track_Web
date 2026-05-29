@@ -56,18 +56,20 @@ def update_database_from_excel(file_path: str, db_year: int) -> None:
         excel_data = pd.ExcelFile(file_path)
 
         for sheet_name in excel_data.sheet_names:
+            if not isinstance(sheet_name, str):
+                continue
             if "Recurring" in sheet_name:
                 recurring_data: pd.DataFrame = pd.read_excel(
                     excel_data, sheet_name="Recurring"
                 )
 
-                recurring_data.columns = recurring_data.iloc[0]  # type: ignore[assignment]
+                recurring_data.columns = recurring_data.iloc[0]
                 recurring_data = recurring_data[1:]
 
-                recurring_data["start_date"] = recurring_data.apply(
+                recurring_data["start_date"] = recurring_data.apply(  # type: ignore[call-overload]
                     merge_start_date, axis=1
                 )
-                recurring_data["end_date"] = recurring_data.apply(
+                recurring_data["end_date"] = recurring_data.apply(  # type: ignore[call-overload]
                     merge_end_date, axis=1
                 )
 
@@ -104,11 +106,11 @@ def update_database_from_excel(file_path: str, db_year: int) -> None:
 
                 for row_idx, row in month_data.iterrows():
                     if pd.isna(row.iloc[1]):
-                        real_row_idx = int(row_idx) + 1  # type: ignore[arg-type]
+                        real_row_idx = int(row_idx) + 1  # type: ignore[call-overload]
                         break
 
                 new_month_data = month_data.iloc[real_row_idx:]
-                new_month_data.columns = month_data.iloc[real_row_idx]  # type: ignore[assignment]
+                new_month_data.columns = month_data.iloc[real_row_idx]
                 new_month_data = new_month_data.iloc[1:]
 
                 for _, row in new_month_data.iterrows():

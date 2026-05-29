@@ -35,6 +35,14 @@ jobs:
           ruff check
           ruff format --check
 
+      - name: Type-check with mypy
+        run: |
+          mypy src
+
+      - name: Run pre-commit hooks
+        run: |
+          pre-commit run --all-files
+
       - name: Test with pytest
         run: |
           pytest tests -v --cov --cov-report=xml

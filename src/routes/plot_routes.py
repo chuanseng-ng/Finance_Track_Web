@@ -8,7 +8,7 @@ from contextlib import closing
 from datetime import datetime
 from typing import Any
 
-import plotly.graph_objects as go  # type: ignore[import-untyped]
+import plotly.graph_objects as go
 from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
