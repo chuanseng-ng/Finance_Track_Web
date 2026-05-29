@@ -116,9 +116,9 @@ exposed to any shared or networked environment.
 - ~~**Multi-currency display** — the UI always shows "SGD". Show the original currency
   and amount alongside the SGD total (e.g. "¥8,000 → SGD 80.00").~~ (shipped V4.5)
 
-- **Recurring expense editing and end-date UI** — there is no UI to set an end date
+- ~~**Recurring expense editing and end-date UI** — there is no UI to set an end date
   on an existing recurring expense or to edit its amount when it changes. Add an
-  "Active Recurring Expenses" management panel.
+  "Active Recurring Expenses" management panel.~~ (shipped V4.6)
 
 - **Budget alerts / notifications** — send a browser notification (or email if SMTP is
   configured) when spending in a category exceeds its budget threshold for the month.
