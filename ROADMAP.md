@@ -127,5 +127,5 @@ exposed to any shared or networked environment.
   small screens, so the nav collapses and becomes inaccessible on mobile. Add
   `data-bs-toggle="collapse"` and the corresponding toggler button.~~ (shipped V4.7)
 
-- **Dark mode** — toggle between Bootstrap's light and dark themes, persisted in
-  `localStorage`.
+- ~~**Dark mode** — toggle between Bootstrap's light and dark themes, persisted in
+  `localStorage`.~~ (shipped V4.9)
