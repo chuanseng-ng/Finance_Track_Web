@@ -179,6 +179,8 @@ def index() -> ResponseReturnValue:
                 title="This Month's Spending by Category",
                 margin=dict(t=40, b=0, l=0, r=0),
                 template="plotly_white",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
                 height=300,
             )
             category_chart_html = fig.to_html(full_html=False, include_plotlyjs="cdn")

@@ -62,6 +62,8 @@ def plot_expenditure() -> ResponseReturnValue:
             yaxis_title="Expenditure (SGD)",
             xaxis=dict(tickmode="linear"),
             template="plotly_white",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
         )
         month_plot_html: str = month_fig.to_html(full_html=False)
 
@@ -100,6 +102,8 @@ def plot_expenditure() -> ResponseReturnValue:
             xaxis_title="Month",
             yaxis_title="Expenditure (SGD)",
             template="plotly_white",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
         )
         year_plot_html: str = year_fig.to_html(full_html=False)
 
@@ -170,6 +174,8 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             yaxis_title="Expenditure (SGD)",
             xaxis={"tickformat": "%d %b"},
             template="plotly_white",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
         )
 
         plot_html: str = fig.to_html(full_html=False)
@@ -209,12 +215,16 @@ def plot_category_breakdown() -> ResponseReturnValue:
             fig.update_layout(
                 title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",
                 template="plotly_white",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
             )
         else:
             fig = go.Figure()
             fig.update_layout(
                 title=f"No data for {year_int}/{str(month_str).zfill(2)}",
                 template="plotly_white",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
             )
 
         plot_html = fig.to_html(full_html=False)

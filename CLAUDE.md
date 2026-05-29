@@ -65,7 +65,11 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
   come from `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()` (memoized;
   `reload=True` re-reads YAML). `edit_table` whitelists updatable columns to prevent SQL
   injection.
-- **Templates**: Jinja2 templates in `src/templates/`, Bootstrap-based UI.
+- **Templates**: Jinja2 templates in `src/templates/`, Bootstrap-based UI. All pages
+  extend `templates/base.html`, which holds the shared `<head>`, navbar (with the
+  dark-mode toggle) and script includes; child templates override the `title`,
+  `head_extra`, `nav_links`, `content`, and `scripts` blocks. Static assets live in
+  `src/static/` (served at `/static`).
 
 ## Configuration
 
@@ -164,6 +168,14 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   per month through the `budget_alert_log` table (`UNIQUE(category, period)` +
   `INSERT OR IGNORE`; rows are rolled back if the send fails so the next load retries).
   Email is best-effort — failures are logged and never break the dashboard render.
+- **Dark mode** (`src/templates/base.html`, `src/static/theme.js`): the navbar carries a
+  light/dark toggle. A blocking inline script in `base.html`'s `<head>` applies the
+  persisted theme (`localStorage["theme"]`) to `<html data-bs-theme>` before paint to
+  avoid a flash; `theme.js` handles the toggle click, persistence, and icon swap. Plotly
+  figures are rendered with transparent `paper_bgcolor`/`plot_bgcolor` server-side
+  (`plot_routes.py`, `index_routes.py`) so there is no white box, and `theme.js`
+  `Plotly.relayout`s their font/grid colours to match the active theme on load and on
+  toggle (no page reload).
 
 ## CI
 

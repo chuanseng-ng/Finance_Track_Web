@@ -1,0 +1,78 @@
+// Light/dark theme toggle, persisted in localStorage, plus theme-aware
+// recolouring of any embedded Plotly charts.
+//
+// The page-theme itself is applied by a blocking inline script in base.html's
+// <head> (before paint) so there is no flash of light on a dark-mode reload.
+// This file only handles the toggle button and the Plotly charts, which are
+// rendered with transparent backgrounds server-side but need their font and
+// grid colours adjusted to match the active theme.
+(function () {
+    'use strict';
+
+    var root = document.documentElement;
+
+    function currentTheme() {
+        return root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function setIcon(theme) {
+        var icon = document.getElementById('theme-toggle-icon');
+        if (icon) {
+            icon.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+    }
+
+    function plotlyColors(theme) {
+        return theme === 'dark'
+            ? { font: '#dee2e6', grid: 'rgba(255, 255, 255, 0.15)' }
+            : { font: '#212529', grid: 'rgba(0, 0, 0, 0.1)' };
+    }
+
+    // Recolour every embedded Plotly chart for the given theme. Charts may load
+    // their library asynchronously (CDN), so retry a few times until Plotly and
+    // the graph divs are available.
+    function restylePlots(theme, attempt) {
+        attempt = attempt || 0;
+        var divs = document.querySelectorAll('.plotly-graph-div');
+        if (!window.Plotly || divs.length === 0) {
+            if (attempt < 20) {
+                setTimeout(function () { restylePlots(theme, attempt + 1); }, 150);
+            }
+            return;
+        }
+        var c = plotlyColors(theme);
+        divs.forEach(function (div) {
+            window.Plotly.relayout(div, {
+                paper_bgcolor: 'rgba(0, 0, 0, 0)',
+                plot_bgcolor: 'rgba(0, 0, 0, 0)',
+                'font.color': c.font,
+                'xaxis.gridcolor': c.grid,
+                'yaxis.gridcolor': c.grid,
+                'xaxis.zerolinecolor': c.grid,
+                'yaxis.zerolinecolor': c.grid
+            });
+        });
+    }
+
+    function applyTheme(theme) {
+        root.setAttribute('data-bs-theme', theme);
+        try {
+            localStorage.setItem('theme', theme);
+        } catch (e) { /* ignore */ }
+        setIcon(theme);
+        restylePlots(theme);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var theme = currentTheme();
+        setIcon(theme);
+        restylePlots(theme);
+
+        var btn = document.getElementById('theme-toggle');
+        if (btn) {
+            btn.addEventListener('click', function () {
+                applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+            });
+        }
+    });
+})();
