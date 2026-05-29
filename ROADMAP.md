@@ -120,8 +120,8 @@ exposed to any shared or networked environment.
   on an existing recurring expense or to edit its amount when it changes. Add an
   "Active Recurring Expenses" management panel.~~ (shipped V4.6)
 
-- **Budget alerts / notifications** — send a browser notification (or email if SMTP is
-  configured) when spending in a category exceeds its budget threshold for the month.
+- ~~**Budget alerts / notifications** — send a browser notification (or email if SMTP is
+  configured) when spending in a category exceeds its budget threshold for the month.~~ (shipped V4.8)
 
 - ~~**Mobile-friendly navigation** — the Bootstrap navbar lacks a hamburger toggler for
   small screens, so the nav collapses and becomes inaccessible on mobile. Add

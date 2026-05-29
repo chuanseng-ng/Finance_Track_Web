@@ -10,3 +10,17 @@ admin_password: ""
 
 # Set to true to allow access from non-localhost addresses (default: false)
 allow_remote: false
+
+# Budget alert threshold as a percent of the monthly budget (default: 90).
+# An alert fires on the dashboard when a category's month-to-date spend
+# reaches this percentage of its budget.
+budget_alert_threshold: 90
+
+# Optional email alerts. Leave smtp_host empty to disable email entirely;
+# the in-page banner and browser notification still work without SMTP.
+smtp_host: ""
+smtp_port: 587
+smtp_user: ""
+smtp_password: ""
+smtp_from: ""
+alert_email_to: ""

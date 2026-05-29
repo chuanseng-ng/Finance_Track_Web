@@ -3,7 +3,7 @@
 from datetime import date
 from unittest.mock import patch
 
-from tests.routes.conftest import seed_expense
+from tests.routes.conftest import seed_budget, seed_expense
 
 _YEAR = date.today().year
 _MONTH = f"{date.today().month:02d}"
@@ -59,6 +59,83 @@ def test_index_multi_currency_shows_breakdown(logged_in_client, tmp_db_dir):
     # Both currency codes appear in the rendered breakdown.
     assert b"JPY" in body
     assert b"SGD 25.00" in body or b"SGD 8025.00" in body
+
+
+@patch("routes.index_routes.get_smtp_config", return_value=None)
+@patch("routes.index_routes.get_budget_alert_threshold", return_value=90.0)
+def test_index_budget_alert_over_threshold(mock_thresh, mock_smtp, logged_in_client):
+    """A category over the threshold renders the budget-alert banner."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=100.0, year=_YEAR)
+    seed_expense(
+        logged_in_client, date=f"{_YEAR}-{_MONTH}-01", category="Food", price=95.0
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    assert b"<strong>Budget alert:</strong>" in response.data
+    assert b"Food" in response.data
+
+
+@patch("routes.index_routes.get_smtp_config", return_value=None)
+@patch("routes.index_routes.get_budget_alert_threshold", return_value=90.0)
+def test_index_no_alert_under_threshold(mock_thresh, mock_smtp, logged_in_client):
+    """A category under the threshold renders no budget-alert banner."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=100.0, year=_YEAR)
+    seed_expense(
+        logged_in_client, date=f"{_YEAR}-{_MONTH}-01", category="Food", price=50.0
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    assert b"<strong>Budget alert:</strong>" not in response.data
+
+
+@patch("routes.index_routes.get_smtp_config", return_value=None)
+@patch("routes.index_routes.get_budget_alert_threshold", return_value=40.0)
+def test_index_alert_threshold_configurable(mock_thresh, mock_smtp, logged_in_client):
+    """Lowering the threshold makes the same spend trigger an alert."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=100.0, year=_YEAR)
+    seed_expense(
+        logged_in_client, date=f"{_YEAR}-{_MONTH}-01", category="Food", price=50.0
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    assert b"<strong>Budget alert:</strong>" in response.data
+
+
+@patch("routes.index_routes.send_budget_alert_email", return_value=True)
+@patch(
+    "routes.index_routes.get_smtp_config",
+    return_value={"host": "smtp.example.com", "port": 25},
+)
+@patch("routes.index_routes.get_budget_alert_threshold", return_value=90.0)
+def test_index_alert_email_sent_once(
+    mock_thresh, mock_smtp, mock_send, logged_in_client
+):
+    """Email is sent on first over-threshold load and deduped on the next."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=100.0, year=_YEAR)
+    seed_expense(
+        logged_in_client, date=f"{_YEAR}-{_MONTH}-01", category="Food", price=95.0
+    )
+    logged_in_client.get("/")
+    logged_in_client.get("/")
+    assert mock_send.call_count == 1
+    sent_alerts = mock_send.call_args.args[0]
+    assert sent_alerts[0]["category"] == "Food"
+
+
+@patch("routes.index_routes.send_budget_alert_email")
+@patch("routes.index_routes.get_smtp_config", return_value=None)
+@patch("routes.index_routes.get_budget_alert_threshold", return_value=90.0)
+def test_index_alert_no_email_when_smtp_disabled(
+    mock_thresh, mock_smtp, mock_send, logged_in_client
+):
+    """No email is attempted when SMTP is not configured."""
+    seed_budget(logged_in_client, category="Food", monthly_amount=100.0, year=_YEAR)
+    seed_expense(
+        logged_in_client, date=f"{_YEAR}-{_MONTH}-01", category="Food", price=95.0
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    mock_send.assert_not_called()
 
 
 def test_index_unauthenticated(client):

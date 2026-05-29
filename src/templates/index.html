@@ -25,6 +25,20 @@
         </div>
     </nav>
     <main class="container mt-5">
+        {% if budget_alerts %}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Budget alert:</strong>
+            {{ budget_alerts | length }} categor{{ 'y' if budget_alerts | length == 1 else 'ies' }}
+            over {{ budget_alert_threshold | round(0, 'floor') | int }}% of budget this month.
+            <ul class="mb-0 mt-2">
+                {% for a in budget_alerts %}
+                <li>{{ a.category }}: {{ a.spent | round(2) }} / {{ a.budget | round(2) }} SGD ({{ a.pct }}%)</li>
+                {% endfor %}
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+        <script type="application/json" id="budget-alerts-data">{{ budget_alerts | tojson }}</script>
         <div class="row mb-4">
             <div class="col-md-4">
                 <div class="card shadow-sm mb-3">
@@ -258,6 +272,42 @@
             const endDate = document.getElementById('custom_end_date').value;
             window.location.href = `/plot_custom_expenditure?start_date=${startDate}&end_date=${endDate}`;
         });
+
+        // Browser notification for budget alerts. The in-page banner above is the
+        // always-visible fallback; this adds an OS-level notification when allowed.
+        (function () {
+            const dataEl = document.getElementById('budget-alerts-data');
+            if (!dataEl || !('Notification' in window)) return;
+            let alerts;
+            try {
+                alerts = JSON.parse(dataEl.textContent);
+            } catch (e) {
+                return;
+            }
+            if (!Array.isArray(alerts) || alerts.length === 0) return;
+
+            // Fire at most once per browser session to avoid re-notifying on every
+            // dashboard revisit. The banner still shows every load.
+            const key = 'budgetAlertNotified';
+            if (sessionStorage.getItem(key) === alerts.length.toString()) return;
+
+            const show = function () {
+                const names = alerts.map(a => a.category).join(', ');
+                const plural = alerts.length === 1 ? 'category' : 'categories';
+                new Notification('Budget alert', {
+                    body: `${alerts.length} ${plural} over budget this month: ${names}`,
+                });
+                sessionStorage.setItem(key, alerts.length.toString());
+            };
+
+            if (Notification.permission === 'granted') {
+                show();
+            } else if (Notification.permission !== 'denied') {
+                Notification.requestPermission().then(function (perm) {
+                    if (perm === 'granted') show();
+                });
+            }
+        })();
     </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 """This module contains tests for the setup_db module."""
 
+from contextlib import closing
 from unittest.mock import MagicMock, call, patch
 
 from setup.setup_db import _db_dir, get_db
@@ -79,3 +80,14 @@ def test_get_db_creates_tables(monkeypatch, tmp_path):
                 "get_db should return the connection object."  # pragma: no cover
             )
             raise AssertionError(error_msg)
+
+
+def test_get_db_creates_budget_alert_log(monkeypatch, tmp_path):
+    """get_db creates the budget_alert_log dedupe table in a real DB file."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with closing(get_db(2024)) as conn:
+        row = conn.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'budget_alert_log'"
+        ).fetchone()
+        assert row is not None
