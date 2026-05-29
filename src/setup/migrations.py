@@ -10,7 +10,13 @@ import sqlite3
 # Each entry: (target_version: int, sql: str).
 # target_version must be > all preceding entries.
 # sql may contain multiple semicolon-separated statements.
-MIGRATIONS: list[tuple[int, str]] = []
+MIGRATIONS: list[tuple[int, str]] = [
+    (
+        1,
+        "ALTER TABLE salary ADD COLUMN ori_amount REAL;"
+        "ALTER TABLE salary ADD COLUMN currency TEXT",
+    ),
+]
 
 
 def apply_migrations(conn: sqlite3.Connection) -> None:

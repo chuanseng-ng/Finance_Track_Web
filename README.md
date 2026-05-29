@@ -29,6 +29,7 @@ A simple web-based personal finance tracker built with Flask.
 ### Implemented
 
 - Daily expense entry with auto currency conversion (via exchangerate-api.com)
+- Multi-currency display — original currency and amount shown alongside SGD totals on the dashboard, expense list, and category-breakdown donut tooltips
 - Monthly recurring expense tracking (included in current month totals when active)
 - Salary management to calculate remaining spending power
 - Monthly and yearly Plotly expense graphs

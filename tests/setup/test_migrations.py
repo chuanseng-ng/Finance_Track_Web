@@ -19,9 +19,44 @@ def fresh_conn(tmp_path):
 
 def test_apply_migrations_no_ops_when_empty(fresh_conn):
     """apply_migrations is a no-op when MIGRATIONS list is empty."""
-    apply_migrations(fresh_conn)
+    with patch("setup.migrations.MIGRATIONS", []):
+        apply_migrations(fresh_conn)
     version = fresh_conn.execute("PRAGMA user_version").fetchone()[0]
     assert version == 0
+
+
+def test_real_migration_adds_salary_columns(fresh_conn):
+    """The real MIGRATIONS list adds ori_amount + currency to salary.
+
+    Simulates the pre-Phase-4 salary schema, then runs the actual MIGRATIONS
+    list (not a mock) and verifies the new columns exist and user_version
+    advances.
+    """
+    fresh_conn.execute(
+        "CREATE TABLE salary ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "start_date TEXT, end_date TEXT, amount REAL)"
+    )
+    fresh_conn.execute(
+        "INSERT INTO salary (start_date, end_date, amount) VALUES (?, ?, ?)",
+        ("2025-01-01", "", 5000.0),
+    )
+    fresh_conn.commit()
+
+    apply_migrations(fresh_conn)
+
+    columns = {r[1] for r in fresh_conn.execute("PRAGMA table_info(salary)").fetchall()}
+    assert "ori_amount" in columns
+    assert "currency" in columns
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] >= 1
+
+    # Pre-existing rows have NULL for the new columns; the original SGD amount
+    # is unchanged.
+    row = fresh_conn.execute(
+        "SELECT amount, ori_amount, currency FROM salary WHERE start_date = ?",
+        ("2025-01-01",),
+    ).fetchone()
+    assert row == (5000.0, None, None)
 
 
 def test_apply_migrations_advances_user_version(fresh_conn):

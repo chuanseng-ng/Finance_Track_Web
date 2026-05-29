@@ -128,6 +128,17 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   conversion is patched out via the `no_currency_conversion` autouse fixture
   so routes skip the live HTTP call.
 
+**Phase 4 changes (Features):**
+- **Multi-currency display**: the dashboard shows per-currency subtotals under
+  the SGD total (hidden when only SGD is in play). The expense list collapses
+  the old `Price | Currency | SGD` columns into a single `Amount` cell of the
+  form `<price> <currency> → SGD <sgd>`. The category-breakdown donut hover
+  tooltip lists per-currency contributions per slice.
+- **Salary schema**: `salary` now has `ori_amount` and `currency` columns
+  (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
+  Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.
+  `POST /add_salary` writes all three values.
+
 ## CI
 
 GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12; `ruff check`

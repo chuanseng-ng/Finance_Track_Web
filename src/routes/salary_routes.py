@@ -64,8 +64,16 @@ def add_salary() -> ResponseReturnValue:
 
         with closing(get_db(start_year)) as conn:
             conn.execute(
-                "INSERT INTO salary (start_date, end_date, amount) VALUES (?, ?, ?)",
-                (data["start_date"], "", amount_sgd),
+                "INSERT INTO salary "
+                "(start_date, end_date, amount, ori_amount, currency) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    data["start_date"],
+                    "",
+                    amount_sgd,
+                    float(data["amount"]),
+                    data["currency"],
+                ),
             )
             conn.commit()
         return jsonify({"message": "Salary added successfully"})
