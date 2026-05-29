@@ -119,6 +119,11 @@ a random key is generated each startup (logging out all active sessions).
 
 ## Local Setup & Run
 
+> **Tip:** common workflows are also wrapped as `make` targets — `make install`,
+> `make lint`, `make test`, `make ci`, `make run`, `make docker-build`, etc. Run
+> `make help` to list them. On Windows, run these through Git Bash or WSL (`make`
+> is not native to Windows); the raw commands below remain the canonical reference.
+
 **Install dependencies (pick one):**
 
 ```sh
