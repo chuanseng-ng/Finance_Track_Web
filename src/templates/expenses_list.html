@@ -73,9 +73,7 @@
                         <th>Category</th>
                         <th>Item</th>
                         <th>Location</th>
-                        <th>Price</th>
-                        <th>Currency</th>
-                        <th>SGD</th>
+                        <th>Amount</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -96,9 +94,11 @@
                         <td class="cell-category">{{ row[2] }}</td>
                         <td class="cell-item">{{ row[3] }}</td>
                         <td class="cell-location">{{ row[4] }}</td>
-                        <td class="cell-price">{{ row[5] }}</td>
-                        <td class="cell-currency">{{ row[6] }}</td>
-                        <td class="cell-price_sgd">{{ row[7] }}</td>
+                        <td class="cell-amount">
+                            <span class="cell-price">{{ "%.2f"|format(row[5]) }}</span>
+                            <span class="cell-currency">{{ row[6] }}</span>
+                            &rarr; SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[7]) }}</span>
+                        </td>
                         <td>
                             <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(this.closest('tr'))">Edit</button>
                             <button class="btn btn-sm btn-outline-danger" onclick="deleteExpense({{ row[0] }}, {{ year }}, this.closest('tr'))">Delete</button>

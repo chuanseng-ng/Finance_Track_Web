@@ -13,9 +13,28 @@ def test_add_salary_success(logged_in_client, tmp_db_dir):
 
     with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
         row = conn.execute(
-            "SELECT amount FROM salary WHERE start_date='2025-01-01'"
+            "SELECT amount, ori_amount, currency FROM salary "
+            "WHERE start_date='2025-01-01'"
         ).fetchone()
-    assert row[0] == 5000.0
+    assert row == (5000.0, 5000.0, "SGD")
+
+
+def test_add_salary_persists_original_currency(logged_in_client, tmp_db_dir):
+    """Non-SGD salary stores both ori_amount and currency alongside amount.
+
+    With no api_url configured (autouse fixture) the SGD amount falls back to
+    the raw amount, but ori_amount + currency still reflect the user's input.
+    """
+    resp = seed_salary(
+        logged_in_client, start_date="2025-02-01", amount=4000.0, currency="USD"
+    )
+    assert resp.status_code == 200
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT ori_amount, currency FROM salary WHERE start_date='2025-02-01'"
+        ).fetchone()
+    assert row == (4000.0, "USD")
 
 
 def test_add_salary_closes_previous_open_ended(logged_in_client, tmp_db_dir):

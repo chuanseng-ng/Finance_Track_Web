@@ -23,7 +23,10 @@ def test_db_dir_default_is_data_folder(monkeypatch):
 def test_get_db_creates_tables(monkeypatch, tmp_path):
     """Test if get_db creates the required tables."""
     monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
-    with patch("setup.setup_db.sqlite3.connect") as mock_connect:
+    with (
+        patch("setup.setup_db.sqlite3.connect") as mock_connect,
+        patch("setup.setup_db.apply_migrations") as _mock_migrate,
+    ):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         mock_connect.return_value = mock_conn

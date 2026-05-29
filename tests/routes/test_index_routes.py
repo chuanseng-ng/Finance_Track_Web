@@ -24,6 +24,43 @@ def test_index_with_data(logged_in_client, tmp_db_dir):
     assert b"Expense Tracker" in response.data
 
 
+def test_index_sgd_only_hides_breakdown(logged_in_client, tmp_db_dir):
+    """With only SGD expenses, the per-currency breakdown list is not rendered."""
+    seed_expense(
+        logged_in_client,
+        date=f"{_YEAR}-{_MONTH}-01",
+        price=25.0,
+        currency="SGD",
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    # The breakdown list uses the rightwards arrow glyph; absent for SGD-only.
+    assert b"&rarr; SGD" not in response.data
+    assert b"\xe2\x86\x92 SGD" not in response.data
+
+
+def test_index_multi_currency_shows_breakdown(logged_in_client, tmp_db_dir):
+    """Mixed currencies render per-currency lines under the SGD spending total."""
+    seed_expense(
+        logged_in_client,
+        date=f"{_YEAR}-{_MONTH}-02",
+        price=8000.0,
+        currency="JPY",
+    )
+    seed_expense(
+        logged_in_client,
+        date=f"{_YEAR}-{_MONTH}-03",
+        price=25.0,
+        currency="SGD",
+    )
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    body = response.data
+    # Both currency codes appear in the rendered breakdown.
+    assert b"JPY" in body
+    assert b"SGD 25.00" in body or b"SGD 8025.00" in body
+
+
 def test_index_unauthenticated(client):
     """GET / without authentication redirects to /login."""
     response = client.get("/")

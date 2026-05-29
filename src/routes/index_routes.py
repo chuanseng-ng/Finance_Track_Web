@@ -39,6 +39,24 @@ def index() -> ResponseReturnValue:
             )
             month_spend: float = cursor.fetchone()[0] or 0
 
+            # Per-currency totals for one-off expenses in the current month.
+            cursor.execute(
+                "SELECT currency, SUM(price), SUM(price_sgd) FROM expenses "
+                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
+                "GROUP BY currency",
+                (current_month, str(current_year)),
+            )
+            expense_currency_rows: list[Any] = cursor.fetchall()
+
+            # Category x currency breakdown for the donut hover tooltips.
+            cursor.execute(
+                "SELECT category, currency, SUM(price), SUM(price_sgd) FROM expenses "
+                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
+                "GROUP BY category, currency",
+                (current_month, str(current_year)),
+            )
+            cat_currency_rows: list[Any] = cursor.fetchall()
+
             # Category breakdown for the donut chart
             cursor.execute(
                 "SELECT category, SUM(price_sgd) FROM expenses "
@@ -67,15 +85,22 @@ def index() -> ResponseReturnValue:
                     else f"{alias}.recurring_expenses"
                 )
                 recur_parts.append(
-                    f"SELECT price_sgd FROM {tbl} "
+                    f"SELECT currency, ori_price, price_sgd FROM {tbl} "
                     "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
                 )
                 recur_params.extend([month_end, month_start])
+            union_recur = " UNION ALL ".join(recur_parts)
             cursor.execute(
-                f"SELECT SUM(price_sgd) FROM ({' UNION ALL '.join(recur_parts)})",
+                f"SELECT SUM(price_sgd) FROM ({union_recur})",
                 recur_params,
             )
             month_recur_spend: float = cursor.fetchone()[0] or 0
+            cursor.execute(
+                f"SELECT currency, SUM(ori_price), SUM(price_sgd) FROM ({union_recur}) "
+                "GROUP BY currency",
+                recur_params,
+            )
+            recur_currency_rows: list[Any] = cursor.fetchall()
 
             sal_parts = []
             sal_params: list[str] = []
@@ -95,12 +120,59 @@ def index() -> ResponseReturnValue:
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
 
+        # Combine one-off + recurring per-currency totals into a single breakdown.
+        currency_totals: dict[str, dict[str, float]] = {}
+        for cur_rows in (expense_currency_rows, recur_currency_rows):
+            for cur_code, ori_sum, sgd_sum in cur_rows:
+                if not cur_code:
+                    continue
+                bucket = currency_totals.setdefault(
+                    cur_code, {"original_total": 0.0, "sgd_total": 0.0}
+                )
+                bucket["original_total"] += ori_sum or 0
+                bucket["sgd_total"] += sgd_sum or 0
+        currency_breakdown: list[dict[str, Any]] = [
+            {
+                "currency": code,
+                "original_total": totals["original_total"],
+                "sgd_total": totals["sgd_total"],
+            }
+            for code, totals in sorted(
+                currency_totals.items(), key=lambda kv: -kv[1]["sgd_total"]
+            )
+        ]
+        # Hide the breakdown when only SGD is in play — otherwise it's noise.
+        if len(currency_breakdown) <= 1 and all(
+            c["currency"] == "SGD" for c in currency_breakdown
+        ):
+            currency_breakdown = []
+
         # Build category breakdown chart HTML
         category_chart_html: str | None
         if cat_rows:
             labels = [r[0] for r in cat_rows]
             values = [r[1] for r in cat_rows]
-            fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
+            # Pre-format per-category currency contributions for the hover tooltip.
+            per_cat: dict[str, list[str]] = {label: [] for label in labels}
+            for cat, cur_code, ori_sum, sgd_sum in cat_currency_rows:
+                if cat not in per_cat or not cur_code:
+                    continue
+                per_cat[cat].append(
+                    f"{cur_code} {ori_sum or 0:.2f} → SGD {sgd_sum or 0:.2f}"
+                )
+            customdata = ["<br>".join(per_cat[label]) or "—" for label in labels]
+            fig = go.Figure(
+                go.Pie(
+                    labels=labels,
+                    values=values,
+                    hole=0.4,
+                    customdata=customdata,
+                    hovertemplate=(
+                        "<b>%{label}</b><br>SGD %{value:.2f}"
+                        "<br>%{customdata}<extra></extra>"
+                    ),
+                )
+            )
             fig.update_layout(
                 title="This Month's Spending by Category",
                 margin=dict(t=40, b=0, l=0, r=0),
@@ -139,6 +211,7 @@ def index() -> ResponseReturnValue:
             datetime=datetime,
             category_chart_html=category_chart_html,
             budget_progress=budget_progress,
+            currency_breakdown=currency_breakdown,
         )
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):

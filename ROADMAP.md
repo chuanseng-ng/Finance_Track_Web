@@ -113,8 +113,8 @@ exposed to any shared or networked environment.
 
 ## Phase 4 — Features
 
-- **Multi-currency display** — the UI always shows "SGD". Show the original currency
-  and amount alongside the SGD total (e.g. "¥8,000 → SGD 80.00").
+- ~~**Multi-currency display** — the UI always shows "SGD". Show the original currency
+  and amount alongside the SGD total (e.g. "¥8,000 → SGD 80.00").~~ (shipped V4.5)
 
 - **Recurring expense editing and end-date UI** — there is no UI to set an end date
   on an existing recurring expense or to edit its amount when it changes. Add an
