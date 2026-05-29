@@ -17,6 +17,12 @@ development branch is `main`; the `src/` migration is complete.
 
 ## Commands
 
+A root `Makefile` wraps the workflows below (run via Git Bash/WSL on Windows; native
+on Linux/CI). `make help` lists targets: `install`, `hooks`, `lint`, `format`,
+`typecheck`, `test`, `precommit`, `ci` (all checks), `run`, `docker-build`,
+`docker-run`, `clean`. `make ci` reproduces the CI `test` job locally. The raw
+commands below remain canonical.
+
 Run the app (from `src/`):
 - `flask run` — serves the app (Flask app object is `app` in `src/main.py`)
 - `python main.py` — runs directly; `FLASK_DEBUG=True` enables debug mode
