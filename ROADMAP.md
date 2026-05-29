@@ -84,30 +84,30 @@ exposed to any shared or networked environment.
 
 ---
 
-## Phase 3 — Engineering / CI
+## Phase 3 — Engineering / CI ~~(near-term)~~ (shipped V4.4)
 
-- **Consolidate CI workflows** — three workflows all trigger on `main` and all run
+- ~~**Consolidate CI workflows** — three workflows all trigger on `main` and all run
   ruff + pytest (`pylint.yml`, `python-package-conda.yml`, `python-code-cov.yml`).
   Merge into a single workflow with a matrix covering Python 3.10/3.11/3.12, keeping
-  the coverage reporting step in one place.
+  the coverage reporting step in one place.~~
 
-- **Reconcile dependency manifests** — `requirements.txt`, `environment.yml`, and
+- ~~**Reconcile dependency manifests** — `requirements.txt`, `environment.yml`, and
   `pyproject.toml` diverge: `requirements.txt` pins dev tools (`pylint`, `ruff`) that
   belong only in `[dev]`; `environment.yml` has no pins; `pyproject.toml` has no
   version pins on several packages. Align them: `pyproject.toml` is the source of
   truth; `requirements.txt` is generated from it; `environment.yml` is replaced by a
-  `conda` lockfile or removed.
+  `conda` lockfile or removed.~~
 
-- **Type hints + mypy** — the codebase has no type annotations. Add `mypy` (strict
+- ~~**Type hints + mypy** — the codebase has no type annotations. Add `mypy` (strict
   mode, incrementally) and annotate public function signatures. This catches the
-  `Optional[float]` propagation bug from `convert_to_sgd` statically.
+  `Optional[float]` propagation bug from `convert_to_sgd` statically.~~
 
-- **Pre-commit hooks** — add a `.pre-commit-config.yaml` running ruff, ruff-format,
-  and mypy so these gates run locally before push, not only in CI.
+- ~~**Pre-commit hooks** — add a `.pre-commit-config.yaml` running ruff, ruff-format,
+  and mypy so these gates run locally before push, not only in CI.~~
 
-- **Integration tests for DB layer** — current tests mock `get_db`. Add a small set of
+- ~~**Integration tests for DB layer** — current tests mock `get_db`. Add a small set of
   tests that exercise real SQLite in `tmp_path` to catch schema changes and query
-  correctness issues that mocks miss.
+  correctness issues that mocks miss.~~
 
 ---
 
