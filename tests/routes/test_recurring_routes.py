@@ -2,7 +2,18 @@
 
 import sqlite3
 
+import pytest
+
 from tests.routes.conftest import seed_recurring
+
+
+def _recurring_row(tmp_db_dir, year=2025):
+    """Return (id, end_date, ori_price, currency, price_sgd) for the single row."""
+    with sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db")) as conn:
+        return conn.execute(
+            "SELECT id, end_date, ori_price, currency, price_sgd"
+            " FROM recurring_expenses"
+        ).fetchone()
 
 
 def test_add_recurring_success(logged_in_client, tmp_db_dir):
@@ -20,7 +31,7 @@ def test_add_recurring_success(logged_in_client, tmp_db_dir):
 
 
 def test_add_recurring_missing_end_date(logged_in_client, tmp_db_dir):
-    """POST /add_recurring without end_date stores open-ended recurring expense."""
+    """Without end_date the row is open-ended, stored as '' for the dashboard."""
     resp = seed_recurring(logged_in_client, end_date=None)
     assert resp.status_code == 200
 
@@ -28,7 +39,7 @@ def test_add_recurring_missing_end_date(logged_in_client, tmp_db_dir):
         row = conn.execute(
             "SELECT end_date FROM recurring_expenses WHERE start_date='2025-01-01'"
         ).fetchone()
-    assert row is not None
+    assert row == ("",)
 
 
 def test_add_recurring_missing_fields(logged_in_client):
@@ -76,3 +87,127 @@ def test_add_recurring_error(logged_in_client, monkeypatch):
         resp = seed_recurring(logged_in_client)
     assert resp.status_code == 500
     assert "An internal error has occurred!" in resp.json["error"]
+
+
+def _edit_payload(**overrides):
+    """Full edit body with sensible defaults; override individual fields."""
+    payload = {
+        "year": 2025,
+        "end_date": "2025-12-31",
+        "category": "Subscription",
+        "item": "Service",
+        "location": "Online",
+        "price": 10.0,
+        "currency": "SGD",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_edit_recurring_success(logged_in_client, tmp_db_dir):
+    """Editing amount + end_date updates ori_price and re-amortizes price_sgd."""
+    seed_recurring(logged_in_client)  # 2025-01-01 .. 2025-12-31, price 10
+    rec_id = _recurring_row(tmp_db_dir)[0]
+
+    resp = logged_in_client.post(
+        f"/recurring/{rec_id}/edit",
+        json=_edit_payload(price=120.0, end_date="2025-12-31"),
+    )
+    assert resp.status_code == 200
+    assert resp.json == {"success": True}
+
+    _, end_date, ori_price, _, price_sgd = _recurring_row(tmp_db_dir)
+    assert end_date == "2025-12-31"
+    assert ori_price == 120.0
+    # 12 inclusive months -> monthly = 120 / 12.
+    assert price_sgd == pytest.approx(10.0)
+
+
+def test_edit_recurring_reamortizes_on_end_date(logged_in_client, tmp_db_dir):
+    """Adding an end_date to an open-ended row shrinks the monthly amount."""
+    seed_recurring(logged_in_client, end_date=None, price=60.0)
+    rec_id, _, _, _, price_sgd = _recurring_row(tmp_db_dir)
+    assert price_sgd == pytest.approx(60.0)  # open-ended: full amount monthly
+
+    resp = logged_in_client.post(
+        f"/recurring/{rec_id}/edit",
+        json=_edit_payload(price=60.0, end_date="2025-12-31"),
+    )
+    assert resp.status_code == 200
+    assert _recurring_row(tmp_db_dir)[4] == pytest.approx(5.0)  # 60 / 12
+
+
+def test_edit_recurring_clears_end_date_to_empty_string(logged_in_client, tmp_db_dir):
+    """Clearing the end_date stores '' (not NULL) and restores the full monthly."""
+    seed_recurring(logged_in_client, price=60.0)  # ends 2025-12-31
+    rec_id = _recurring_row(tmp_db_dir)[0]
+
+    resp = logged_in_client.post(
+        f"/recurring/{rec_id}/edit",
+        json=_edit_payload(price=60.0, end_date=""),
+    )
+    assert resp.status_code == 200
+
+    _, end_date, _, _, price_sgd = _recurring_row(tmp_db_dir)
+    assert end_date == ""
+    assert price_sgd == pytest.approx(60.0)
+
+
+def test_edit_recurring_invalid_currency(logged_in_client, tmp_db_dir):
+    """Editing with an unsupported currency returns 400."""
+    seed_recurring(logged_in_client)
+    rec_id = _recurring_row(tmp_db_dir)[0]
+    resp = logged_in_client.post(
+        f"/recurring/{rec_id}/edit", json=_edit_payload(currency="XYZ")
+    )
+    assert resp.status_code == 400
+    assert "Unsupported currency code" in resp.json["error"]
+
+
+def test_edit_recurring_missing_year(logged_in_client, tmp_db_dir):
+    """Editing without a year returns 400."""
+    seed_recurring(logged_in_client)
+    rec_id = _recurring_row(tmp_db_dir)[0]
+    payload = _edit_payload()
+    del payload["year"]
+    resp = logged_in_client.post(f"/recurring/{rec_id}/edit", json=payload)
+    assert resp.status_code == 400
+    assert "Missing year" in resp.json["error"]
+
+
+def test_edit_recurring_not_found(logged_in_client):
+    """Editing a non-existent id returns 404."""
+    resp = logged_in_client.post("/recurring/999/edit", json=_edit_payload())
+    assert resp.status_code == 404
+
+
+def test_edit_recurring_no_json(logged_in_client):
+    """Editing with no JSON body returns 400."""
+    resp = logged_in_client.post("/recurring/1/edit", data="not json")
+    assert resp.status_code == 400
+
+
+def test_delete_recurring_success(logged_in_client, tmp_db_dir):
+    """Deleting a recurring expense removes the row."""
+    seed_recurring(logged_in_client)
+    rec_id = _recurring_row(tmp_db_dir)[0]
+
+    resp = logged_in_client.post(f"/recurring/{rec_id}/delete", json={"year": 2025})
+    assert resp.status_code == 200
+    assert resp.json == {"success": True}
+    assert _recurring_row(tmp_db_dir) is None
+
+
+def test_delete_recurring_not_found(logged_in_client):
+    """Deleting a non-existent id returns 404."""
+    resp = logged_in_client.post("/recurring/999/delete", json={"year": 2025})
+    assert resp.status_code == 404
+
+
+def test_recurring_list_view(logged_in_client):
+    """GET /recurring renders the management page with seeded rows."""
+    seed_recurring(logged_in_client)
+    resp = logged_in_client.get("/recurring")
+    assert resp.status_code == 200
+    assert b"Service" in resp.data
+    assert b"Active Recurring Expenses" in resp.data

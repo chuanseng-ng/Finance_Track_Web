@@ -138,6 +138,16 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
   Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.
   `POST /add_salary` writes all three values.
+- **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`
+  renders an "Active Recurring Expenses" panel (`templates/recurring_list.html`) listing
+  rows across all known years. `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
+  take `year` in the JSON body to locate the row's `expenses_{year}.db` file. `start_date`
+  is immutable (it pins the DB file); all other fields are editable. A recurring row stores
+  `ori_price` (raw total entered) and `price_sgd` (monthly-amortized SGD = total ÷ inclusive
+  month span, or the full total when open-ended), so editing the amount, currency, or
+  end_date re-runs conversion and re-amortizes via the shared `_compute_monthly_sgd()`
+  helper. A cleared end_date is stored as `''` (not `NULL`) so the dashboard filter
+  (`end_date = '' OR end_date >= ?`) keeps counting it.
 
 ## CI
 
