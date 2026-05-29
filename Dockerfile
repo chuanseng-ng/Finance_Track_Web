@@ -17,8 +17,8 @@ RUN apk add --no-cache \
     cargo \
     make
 
-COPY requirements.txt .
-RUN pip install --upgrade pip && pip install --prefer-binary -r requirements.txt
+COPY pyproject.toml .
+RUN pip install --upgrade pip && pip install --prefer-binary .
 
 COPY . .
 

@@ -1,23 +1,25 @@
 """Module used to create a SQLite database for the expenses and salary data"""
 
+from __future__ import annotations
+
 import os
 import sqlite3
-from contextlib import contextmanager, closing
+from collections.abc import Generator, Iterable
+from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import Iterable
 
 from setup.migrations import apply_migrations
 
 
 def _db_dir() -> Path:
-    """Return the directory where per-year DB files are stored, creating it if absent."""
+    """Return directory where per-year DB files are stored, creating it if absent."""
     base = os.environ.get("FINANCE_DB_DIR")
     path = Path(base) if base else Path(__file__).resolve().parents[2] / "data"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def get_db(year):
+def get_db(year: int) -> sqlite3.Connection:
     """Open expenses_{year}.db from the configured data directory and create tables."""
     db_path = _db_dir() / f"expenses_{year}.db"
     conn = sqlite3.connect(str(db_path))
@@ -77,7 +79,9 @@ def list_known_years() -> list[int]:
 
 
 @contextmanager
-def get_multi_year_db(years: Iterable[int]):
+def get_multi_year_db(
+    years: Iterable[int],
+) -> Generator[tuple[sqlite3.Connection, dict[int, str]], None, None]:
     """Open the lowest year's DB as primary and ATTACH the rest as y{year} aliases.
 
     Ensures every year DB file exists and is migrated before attaching.
@@ -114,7 +118,7 @@ def get_multi_year_db(years: Iterable[int]):
 
 
 @contextmanager
-def db_connection(year):
+def db_connection(year: int) -> Generator[sqlite3.Connection, None, None]:
     """Context manager that opens a DB connection and guarantees close on exit."""
     conn = get_db(year)
     try:

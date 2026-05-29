@@ -73,7 +73,7 @@ def test_dashboard_redirect_unauthenticated(client):
 
 
 def test_dashboard_redirect_no_admin(logged_in_client):
-    """GET /admin/dashboard when app-logged-in but no admin session redirects to admin login."""
+    """GET /admin/dashboard with app login but no admin session redirects to login."""
     response = logged_in_client.get("/admin/dashboard", follow_redirects=True)
     assert response.status_code == 200
     assert b"Please log in to access the admin dashboard." in response.data

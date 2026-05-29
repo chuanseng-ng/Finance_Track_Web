@@ -1,7 +1,9 @@
 """This module contains tests for the setup_stg module."""
 
-from unittest.mock import patch, mock_open
+from unittest.mock import mock_open, patch
+
 import pytest
+
 from setup.setup_stg import cfg_setup, get_api_url
 
 

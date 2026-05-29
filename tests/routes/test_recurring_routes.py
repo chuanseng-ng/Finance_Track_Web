@@ -13,7 +13,8 @@ def test_add_recurring_success(logged_in_client, tmp_db_dir):
 
     with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
         row = conn.execute(
-            "SELECT category, item FROM recurring_expenses WHERE start_date='2025-01-01'"
+            "SELECT category, item FROM recurring_expenses"
+            " WHERE start_date='2025-01-01'"
         ).fetchone()
     assert row == ("Subscription", "Service")
 

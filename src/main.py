@@ -1,15 +1,19 @@
 """Main entry point for the application"""
 
+from __future__ import annotations
+
 import os
+
 from flask import Flask
 from flask_wtf import CSRFProtect
+
 from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 
 
-def create_app():
+def create_app() -> Flask:
     """Create and configure the Flask app."""
     app = Flask(__name__)  # pylint: disable=redefined-outer-name
     secret = os.environ.get("FLASK_SECRET_KEY")

@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 from tests.routes.conftest import seed_expense
 
-
 _YEAR = date.today().year
 _MONTH = f"{date.today().month:02d}"
 

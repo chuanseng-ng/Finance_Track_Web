@@ -1,13 +1,18 @@
 """This module contains the routes for add_recurring."""
 
-import sqlite3
+from __future__ import annotations
+
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
-from flask import Blueprint, request, jsonify
+from typing import Any
 
-from setup.setup_db import get_db
+from flask import Blueprint, jsonify, request
+from flask.typing import ResponseReturnValue
+
 from setup import setup_stg
+from setup.setup_db import get_db
 
 recurring_bp = Blueprint("recurring", __name__)
 
@@ -15,9 +20,9 @@ _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "curr
 
 
 @recurring_bp.route("/add_recurring", methods=["POST"])
-def add_recurring():
+def add_recurring() -> ResponseReturnValue:
     """Function to add a recurring expense to the database"""
-    data = request.get_json(silent=True)
+    data: Any = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON"}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]
@@ -29,7 +34,8 @@ def add_recurring():
 
     try:
         start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
-        end_date = data.get("end_date")
+        end_date: str | None = data.get("end_date")
+        end_year: int | None
         if end_date:
             end_year = datetime.strptime(end_date, "%Y-%m-%d").year
         else:
@@ -42,15 +48,18 @@ def add_recurring():
             if price_sgd is None:
                 return jsonify(
                     {
-                        "error": f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
+                        "error": (
+                            f"Currency conversion failed for '{data['currency']}'. "
+                            "Check the currency code or try again later."
+                        )
                     }
                 ), 502
         else:
             price_sgd = data["price"]
         with closing(get_db(start_year)) as conn:
             cursor = conn.cursor()
-            if end_year:
+            monthly_price: float
+            if end_year and end_date:
                 months_count = (end_year - start_year) * 12 + (
                     datetime.strptime(end_date, "%Y-%m-%d").month
                     - datetime.strptime(data["start_date"], "%Y-%m-%d").month
@@ -58,7 +67,7 @@ def add_recurring():
                 )
                 monthly_price = float(price_sgd) / months_count
             else:
-                monthly_price = price_sgd
+                monthly_price = float(price_sgd)
             cursor.execute(
                 """INSERT INTO recurring_expenses (start_date, end_date, category,
                     item, location, ori_price, currency, price_sgd)

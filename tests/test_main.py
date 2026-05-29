@@ -2,6 +2,7 @@
 
 import os
 from unittest.mock import patch
+
 from main import create_app
 
 
@@ -18,7 +19,9 @@ def test_debug_mode_enabled(mock_getenv):
     mock_getenv.return_value = "True"
     debug_mode = os.getenv("FLASK_DEBUG", "False").lower() in ("true", "1", "t")
     if debug_mode is False:
-        error_msg = "Debug mode should be enabled when FLASK_DEBUG is set to 'True'"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            "Debug mode should be enabled when FLASK_DEBUG is set to 'True'"
+        )
         raise AssertionError(error_msg)
 
 
@@ -28,7 +31,9 @@ def test_debug_mode_disabled(mock_getenv):
     mock_getenv.return_value = "False"
     debug_mode = os.getenv("FLASK_DEBUG", "False").lower() in ("true", "1", "t")
     if debug_mode is True:
-        error_msg = "Debug mode should be disabled when FLASK_DEBUG is set to 'False'"  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            "Debug mode should be disabled when FLASK_DEBUG is set to 'False'"
+        )
         raise AssertionError(error_msg)
 
 
@@ -37,7 +42,9 @@ def test_app_secret_key():
     app = create_app()
 
     if app.secret_key is None:
-        error_msg = "Secret key is not set. Please set a secret key for the app."  # pragma: no cover
+        error_msg = (  # pragma: no cover
+            "Secret key is not set. Please set a secret key for the app."
+        )
         raise AssertionError(error_msg)
     if not isinstance(app.secret_key, bytes):
         error_msg = "Secret key should be a bytes object."  # pragma: no cover

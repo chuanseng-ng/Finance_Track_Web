@@ -1,11 +1,16 @@
 """This module contains the routes for plotting expenditure."""
 
-import sqlite3
+from __future__ import annotations
+
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
-from flask import Blueprint, request, render_template, jsonify
+from typing import Any
+
 import plotly.graph_objects as go
+from flask import Blueprint, jsonify, render_template, request
+from flask.typing import ResponseReturnValue
 
 from setup.setup_db import get_db, get_multi_year_db
 
@@ -13,25 +18,27 @@ plot_bp = Blueprint("plot", __name__)
 
 
 @plot_bp.route("/plot_expenditure")
-def plot_expenditure():
+def plot_expenditure() -> ResponseReturnValue:
     """Function to plot the monthly and yearly expenditure"""
     try:
-        current_year = datetime.now().strftime("%Y")
+        current_year = datetime.now().year
         current_month = datetime.now().strftime("%m")
         with closing(get_db(current_year)) as conn:
             cursor = conn.cursor()
 
             cursor.execute(
-                "SELECT strftime('%d', date) as day, SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
+                "SELECT strftime('%d', date) as day, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
                 (current_month,),
             )
-            month_data = cursor.fetchall()
+            month_data: list[Any] = cursor.fetchall()
 
             cursor.execute(
-                "SELECT strftime('%m', date) as month, SUM(price_sgd) FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
-                (current_year,),
+                "SELECT strftime('%m', date) as month, SUM(price_sgd) "
+                "FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
+                (str(current_year),),
             )
-            year_data = cursor.fetchall()
+            year_data: list[Any] = cursor.fetchall()
 
         days = [int(day) for day, _ in month_data]
         month_expenses = [expense for _, expense in month_data]
@@ -44,7 +51,9 @@ def plot_expenditure():
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="blue"),
-                hovertemplate="<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         month_fig.update_layout(
@@ -54,7 +63,7 @@ def plot_expenditure():
             xaxis=dict(tickmode="linear"),
             template="plotly_white",
         )
-        month_plot_html = month_fig.to_html(full_html=False)
+        month_plot_html: str = month_fig.to_html(full_html=False)
 
         month_names = [
             "Jan",
@@ -81,7 +90,9 @@ def plot_expenditure():
                 mode="lines+markers",
                 marker=dict(size=8),
                 line=dict(color="green"),
-                hovertemplate="<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         year_fig.update_layout(
@@ -90,7 +101,7 @@ def plot_expenditure():
             yaxis_title="Expenditure (SGD)",
             template="plotly_white",
         )
-        year_plot_html = year_fig.to_html(full_html=False)
+        year_plot_html: str = year_fig.to_html(full_html=False)
 
         return render_template(
             "graph_plot.html",
@@ -103,7 +114,7 @@ def plot_expenditure():
 
 
 @plot_bp.route("/plot_custom_expenditure")
-def plot_custom_expenditure():
+def plot_custom_expenditure() -> ResponseReturnValue:
     """Function to plot expenditure for a custom date range"""
     try:
         start_date = request.args.get("start_date")
@@ -120,7 +131,7 @@ def plot_custom_expenditure():
         years = range(start_year, end_year + 1)
         with get_multi_year_db(years) as (conn, alias_map):
             union_parts = []
-            params = []
+            params: list[str] = []
             for year, alias in alias_map.items():
                 year_start = max(start_date, f"{year}-01-01")
                 year_end = min(end_date, f"{year}-12-31")
@@ -135,7 +146,7 @@ def plot_custom_expenditure():
                 "GROUP BY date ORDER BY date",
                 params,
             )
-            rows = cursor.fetchall()
+            rows: list[Any] = cursor.fetchall()
 
         dates = [r[0] for r in rows]
         expenses = [r[1] for r in rows]
@@ -148,7 +159,9 @@ def plot_custom_expenditure():
                 mode="lines+markers",
                 marker={"size": 8},
                 line={"color": "blue"},
-                hovertemplate="<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>",
+                hovertemplate=(
+                    "<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
+                ),
             )
         )
         fig.update_layout(
@@ -159,7 +172,7 @@ def plot_custom_expenditure():
             template="plotly_white",
         )
 
-        plot_html = fig.to_html(full_html=False)
+        plot_html: str = fig.to_html(full_html=False)
 
         return render_template(
             "custom_plot.html",
@@ -173,18 +186,19 @@ def plot_custom_expenditure():
 
 
 @plot_bp.route("/plot_category_breakdown")
-def plot_category_breakdown():
+def plot_category_breakdown() -> ResponseReturnValue:
     """Donut chart of spending by category for a given year/month."""
     try:
-        year = request.args.get("year", datetime.now().strftime("%Y"))
-        month = request.args.get("month", datetime.now().strftime("%m"))
-        with closing(get_db(year)) as conn:
+        year_str = request.args.get("year", datetime.now().strftime("%Y"))
+        month_str = request.args.get("month", datetime.now().strftime("%m"))
+        year_int = int(year_str)
+        with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT category, SUM(price_sgd) FROM expenses "
                 "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
                 "GROUP BY category ORDER BY SUM(price_sgd) DESC",
-                (str(month).zfill(2), str(year)),
+                (str(month_str).zfill(2), str(year_int)),
             )
             rows = cursor.fetchall()
 
@@ -193,13 +207,13 @@ def plot_category_breakdown():
             values = [r[1] for r in rows]
             fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
             fig.update_layout(
-                title=f"Spending by Category — {year}/{str(month).zfill(2)}",
+                title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",
                 template="plotly_white",
             )
         else:
             fig = go.Figure()
             fig.update_layout(
-                title=f"No data for {year}/{str(month).zfill(2)}",
+                title=f"No data for {year_int}/{str(month_str).zfill(2)}",
                 template="plotly_white",
             )
 
@@ -207,8 +221,8 @@ def plot_category_breakdown():
         return render_template(
             "category_breakdown.html",
             plot_html=plot_html,
-            year=year,
-            month=month,
+            year=year_int,
+            month=month_str,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logging.error("Exception occurred", exc_info=True)

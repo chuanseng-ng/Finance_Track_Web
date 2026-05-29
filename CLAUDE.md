@@ -26,15 +26,15 @@ Tests (from repo root):
 - `pytest tests/routes/test_expense_routes.py::test_add_expense_success` — single test
 
 Lint:
-- `ruff check` and `ruff format` — primary linters used in CI
-- pylint is also configured (`.pylintrc` disables `line-too-long`)
+- `ruff check` and `ruff format --check` — primary linters used in CI
+- `mypy src` — strict type checking (configured in `pyproject.toml`)
 
 Docker:
 - `docker build -t finance-track-web .`
 - `docker run -p 7070:7070 finance-track-web`
 
-Dependencies: `environment.yml` (conda) or `requirements.txt` (pip) — both include all
-required packages including `pandas`, `pyyaml`, and `openpyxl`.
+Dependencies: `pyproject.toml` is the single source of truth. Install all runtime +
+dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
 
 ## Architecture
 
@@ -112,6 +112,6 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 
 ## CI
 
-GitHub Actions: `pylint.yml` (ruff, on `main`), `python-code-cov.yml` (ruff +
-pytest + coverage, on `main` and PRs; auto-commits coverage badge to README on
-the triggering branch), `python-package-conda.yml` (ruff + pytest, on `main`).
+GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12; ruff check +
+ruff format --check + pytest) and a `coverage-publish` job (coverage comment on PRs,
+Codacy upload + README badge commit on `main`).
