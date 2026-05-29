@@ -110,8 +110,29 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   `admin_routes.get_admin_credentials(reload=True)` re-read `user_config.yaml` without a
   process restart. Tests should patch these accessors, not the old module-level constants.
 
+**Phase 3 changes (Engineering / CI):**
+- **Dependency manifests**: `pyproject.toml` is the sole source of truth.
+  `requirements.txt` and `environment.yml` were removed. Install with
+  `pip install -e .[dev]` or `uv sync --extra dev`.
+- **Strict mypy**: `[tool.mypy] strict = true` against `src/`. Public function
+  signatures are annotated; third-party stubs (`types-PyYAML`, `types-requests`,
+  `pandas-stubs`, `openpyxl-stubs`) live in `[dev]`. `plotly.*` and `flask_wtf.*`
+  are exempted via `ignore_missing_imports`.
+- **Pre-commit hooks**: `.pre-commit-config.yaml` runs `ruff` (with `--fix`),
+  `ruff-format`, and basic hygiene checks (trailing whitespace, EOF newline,
+  YAML/TOML validity, large-file guard). Install locally with `pre-commit install`;
+  CI also runs `pre-commit run --all-files`.
+- **Integration tests**: route tests use real SQLite in `tmp_path` instead of
+  mocking `get_db`. Seed helpers live in `tests/routes/conftest.py`
+  (`seed_expense`, `seed_budget`, `seed_recurring`, `seed_salary`). Currency
+  conversion is patched out via the `no_currency_conversion` autouse fixture
+  so routes skip the live HTTP call.
+
 ## CI
 
-GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12; ruff check +
-ruff format --check + pytest) and a `coverage-publish` job (coverage comment on PRs,
-Codacy upload + README badge commit on `main`).
+GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12; `ruff check`
++ `ruff format --check` + `mypy src` + `pre-commit run --all-files` + `pytest`
+with coverage) and a `coverage-publish` job (coverage comment on PRs, Codacy
+upload + README badge commit on `main`). The old `pylint.yml`,
+`python-package-conda.yml`, and `python-code-cov.yml` workflows were merged into
+`ci.yml` in Phase 3 PR1.

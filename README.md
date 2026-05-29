@@ -2,8 +2,8 @@
 
 ## Status
 
-[![Python Linting](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/pylint.yml/badge.svg?branch=main&event=push)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/pylint.yml/badge.svg)
-[![CodeQL](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/github-code-scanning/codeql)
+[![CI](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/security/code-scanning)
 [![Codacy Code Quality](https://app.codacy.com/project/badge/Grade/4ae04aa0ae404916b1c52a7d53557f07)](https://app.codacy.com/gh/chuanseng-ng/Finance_Track_Web/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![Codacy Coverage](https://app.codacy.com/project/badge/Coverage/4ae04aa0ae404916b1c52a7d53557f07)](https://app.codacy.com/gh/chuanseng-ng/Finance_Track_Web/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
 
@@ -47,6 +47,10 @@ A simple web-based personal finance tracker built with Flask.
 - `/healthz` liveness endpoint with Docker `HEALTHCHECK`
 - Forward-only schema migration runner (no manual DB surgery needed)
 - Hot-reloadable config — API key and admin credentials re-read without restart
+- Single consolidated CI workflow (matrix: Python 3.10/3.11/3.12)
+- Strict `mypy` type checking and `ruff` lint/format in CI
+- Pre-commit hooks (`ruff`, `ruff-format`, whitespace/EOF/yaml/toml checks)
+- Real-SQLite integration tests for the route + DB layer (no `get_db` mocks)
 
 See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 
@@ -175,11 +179,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V4.4 | Phase 3 Engineering / CI | Consolidated CI workflow (Python 3.10/3.11/3.12), `pyproject.toml` as sole dependency source, strict `mypy` across `src/`, `pre-commit` hooks, real-SQLite integration tests replacing route-layer mocks |
 | V4.3 | Phase 2 Data & Correctness | Multi-year ATTACH for recurring/salary/custom-plot reads, hand-rolled `PRAGMA user_version` migration runner, `/healthz` endpoint with Docker `HEALTHCHECK`, lazy config accessors (`get_api_url` / `get_admin_credentials`) |
 | V4.2 | Phase 1 Core UX | Expense list with search/filter/pagination, inline edit/delete, per-category breakdown chart, monthly budget management with progress bars, CSV/XLSX export |
 | V4.1 | src/ migration & infra hardening | Moved source to `src/`, deterministic `data/` DB directory, Dockerfile fix (port 7070, non-root user), connection cleanup, input validation, env-var secret key |
 | V4.0 | Improved web-app UI | Overhaul web-app UI using Bootstrap CSS |
-| V3.2 | Admin table modification | Allow admin to modify database as needed |
 
 ## References
 
