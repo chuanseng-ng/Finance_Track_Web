@@ -123,9 +123,9 @@ exposed to any shared or networked environment.
 - **Budget alerts / notifications** — send a browser notification (or email if SMTP is
   configured) when spending in a category exceeds its budget threshold for the month.
 
-- **Mobile-friendly navigation** — the Bootstrap navbar lacks a hamburger toggler for
+- ~~**Mobile-friendly navigation** — the Bootstrap navbar lacks a hamburger toggler for
   small screens, so the nav collapses and becomes inaccessible on mobile. Add
-  `data-bs-toggle="collapse"` and the corresponding toggler button.
+  `data-bs-toggle="collapse"` and the corresponding toggler button.~~ (shipped V4.7)
 
 - **Dark mode** — toggle between Bootstrap's light and dark themes, persisted in
   `localStorage`.
