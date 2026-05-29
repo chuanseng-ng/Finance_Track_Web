@@ -129,6 +129,7 @@ _______________ coverage: platform linux, python 3.10.20-final-0 _______________
 
 Name                             Stmts   Miss  Cover   Missing
 --------------------------------------------------------------
+src/db_import/db_import.py          68      1    99%   60
 src/routes/admin_routes.py          94      4    96%   40-42, 95
 src/routes/budget_routes.py         74     17    77%   23-25, 29-32, 41-43, 63, 74-76, 84, 97-99
 src/routes/expense_routes.py       107     15    86%   46-47, 49-50, 52-57, 147-149, 157, 170-172
@@ -141,8 +142,8 @@ src/setup/auth.py                   34      2    94%   24-25
 src/setup/migrations.py             18      3    83%   37-39
 src/setup/setup_db.py               64     18    72%   76-77, 93, 103-109, 113-116, 123-127
 --------------------------------------------------------------
-TOTAL                             2029     83    96%
+TOTAL                             2031     84    96%
 
-28 files skipped due to complete coverage.
+27 files skipped due to complete coverage.
 Coverage XML written to file coverage.xml
-============================= 116 passed in 4.77s ==============================
+============================= 116 passed in 5.09s ==============================
