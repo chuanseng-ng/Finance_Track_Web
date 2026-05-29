@@ -16,7 +16,9 @@ from flask.typing import ResponseReturnValue
 
 from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
+from setup.notify import send_budget_alert_email
 from setup.setup_db import get_db, get_multi_year_db, list_known_years
+from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
 
 index_bp = Blueprint("index", __name__)
 
@@ -185,10 +187,13 @@ def index() -> ResponseReturnValue:
 
         # Build budget progress entries
         cat_spend_map: dict[str, float] = {r[0]: r[1] for r in cat_rows}
+        alert_threshold = get_budget_alert_threshold()
         budget_progress: list[dict[str, Any]] = []
+        budget_alerts: list[dict[str, Any]] = []
         for _, bcat, bamt in budget_rows:
             spent = cat_spend_map.get(bcat, 0) or 0
-            pct = min(round(spent / bamt * 100, 1), 100) if bamt else 0
+            raw_pct = round(spent / bamt * 100, 1) if bamt else 0
+            pct = min(raw_pct, 100)
             color = (
                 "bg-success"
                 if pct < 60
@@ -203,6 +208,21 @@ def index() -> ResponseReturnValue:
                     "color": color,
                 }
             )
+            if bamt and raw_pct >= alert_threshold:
+                budget_alerts.append(
+                    {
+                        "category": bcat,
+                        "budget": bamt,
+                        "spent": spent,
+                        "pct": raw_pct,
+                    }
+                )
+
+        # Email any newly-crossed alerts once per category per month (deduped via
+        # budget_alert_log). Best-effort: failures must not break the dashboard.
+        _send_budget_alert_emails(
+            budget_alerts, current_year, current_month, alert_threshold
+        )
 
         return render_template(
             "index.html",
@@ -211,12 +231,58 @@ def index() -> ResponseReturnValue:
             datetime=datetime,
             category_chart_html=category_chart_html,
             budget_progress=budget_progress,
+            budget_alerts=budget_alerts,
+            budget_alert_threshold=alert_threshold,
             currency_breakdown=currency_breakdown,
         )
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logging.error("Exception occurred", exc_info=True)
         return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+def _send_budget_alert_emails(
+    alerts: list[dict[str, Any]],
+    year: int,
+    month: str,
+    threshold: float,
+) -> None:
+    """Email budget alerts not yet sent this month, deduped via budget_alert_log.
+
+    Best-effort and self-contained: any failure is logged and swallowed so the
+    dashboard still renders. No-op when email is unconfigured or there is nothing
+    new to report.
+    """
+    if not alerts or get_smtp_config() is None:
+        return
+
+    period = f"{year}-{month}"
+    sent_at = datetime.now().isoformat(timespec="seconds")
+    try:
+        new_alerts: list[dict[str, Any]] = []
+        with closing(get_db(year)) as conn:
+            cursor = conn.cursor()
+            for alert in alerts:
+                cursor.execute(
+                    "INSERT OR IGNORE INTO budget_alert_log "
+                    "(category, period, threshold, sent_at) VALUES (?, ?, ?, ?)",
+                    (alert["category"], period, threshold, sent_at),
+                )
+                if cursor.rowcount == 1:
+                    new_alerts.append(alert)
+            conn.commit()
+            if not new_alerts:
+                return
+            if not send_budget_alert_email(new_alerts):
+                # Email failed to send: roll back the log rows so the next
+                # dashboard load can retry instead of silently dropping alerts.
+                cursor.executemany(
+                    "DELETE FROM budget_alert_log WHERE category = ? AND period = ?",
+                    [(a["category"], period) for a in new_alerts],
+                )
+                conn.commit()
+    except sqlite3.DatabaseError:
+        logging.error("Failed to record/send budget alerts", exc_info=True)
 
 
 @index_bp.route("/upload_excel", methods=["GET", "POST"])

@@ -98,6 +98,18 @@ error_bypass: True
 # Admin panel credentials
 admin_username: ""
 admin_password: ""
+
+# Budget alert threshold (percent of budget) that triggers a dashboard alert
+budget_alert_threshold: 90
+
+# Optional email alerts — leave smtp_host empty to disable email (the in-page
+# banner and browser notification still work). Email needs smtp_host + alert_email_to.
+smtp_host: ""
+smtp_port: 587
+smtp_user: ""
+smtp_password: ""
+smtp_from: ""
+alert_email_to: ""
 ```
 
 `user_config.yaml` is gitignored — do not commit it.

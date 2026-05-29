@@ -60,6 +60,15 @@ def get_db(year: int) -> sqlite3.Connection:
                         category TEXT UNIQUE NOT NULL,
                         monthly_amount REAL NOT NULL)"""
     )
+    cursor.execute(
+        """CREATE TABLE IF NOT EXISTS budget_alert_log (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        category TEXT NOT NULL,
+                        period TEXT NOT NULL,
+                        threshold REAL NOT NULL,
+                        sent_at TEXT NOT NULL,
+                        UNIQUE(category, period))"""
+    )
     conn.commit()
     apply_migrations(conn)
     return conn

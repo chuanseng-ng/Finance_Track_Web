@@ -72,7 +72,10 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
 `src/cfg/user_config.yaml` holds the exchange-rate API key and admin
 username/password — treat it as sensitive. `user_config_copy.yaml` is the
 template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
-`allow_remote` (bool, default `false`).
+`allow_remote` (bool, default `false`), `budget_alert_threshold` (percent, default
+`90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
+`smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
+`smtp_host` and `alert_email_to` are set).
 
 **Security layers (Phase 0 hardening):**
 - The app binds to localhost-only by default (`allow_remote: false`). Set
@@ -148,6 +151,19 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   end_date re-runs conversion and re-amortizes via the shared `_compute_monthly_sgd()`
   helper. A cleared end_date is stored as `''` (not `NULL`) so the dashboard filter
   (`end_date = '' OR end_date >= ?`) keeps counting it.
+- **Budget alerts** (`src/routes/index_routes.py`, `src/setup/notify.py`): on dashboard
+  load (`GET /`), each category whose month-to-date spend reaches
+  `budget_alert_threshold`% of its budget (uncapped `raw_pct`, default 90%, read via
+  `setup_stg.get_budget_alert_threshold()`) is collected into `budget_alerts`. The
+  dashboard renders a dismissible `alert-danger` banner plus a `<script
+  type="application/json" id="budget-alerts-data">` bridge that drives a Web
+  Notification (guarded by `sessionStorage` so it fires once per browser session; the
+  banner is the always-visible fallback). When SMTP is configured (`get_smtp_config()`
+  non-None), `_send_budget_alert_emails()` emails the over-threshold categories via
+  stdlib `smtplib` (`notify.send_budget_alert_email`), deduped to one email per category
+  per month through the `budget_alert_log` table (`UNIQUE(category, period)` +
+  `INSERT OR IGNORE`; rows are rolled back if the send fails so the next load retries).
+  Email is best-effort — failures are logged and never break the dashboard render.
 
 ## CI
 

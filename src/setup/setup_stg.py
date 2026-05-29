@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import requests
 import yaml
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yaml"
+
+_DEFAULT_BUDGET_ALERT_THRESHOLD = 90.0
 
 # Active ISO 4217 currency codes (includes territorial codes from exchangerate-api)
 ISO_4217_CODES = frozenset(
@@ -182,12 +185,20 @@ def is_supported_currency(code: str) -> bool:
     return bool(code) and code.upper() in ISO_4217_CODES
 
 
-def cfg_setup() -> tuple[str | None, bool]:
-    """Function to map yaml file's user-config to parameters"""
+def _load_config() -> dict[str, Any]:
+    """Read user_config.yaml and return it as a dict (empty dict if absent)."""
     try:
         with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-            config: dict[str, object] = yaml.safe_load(f)
+            config = yaml.safe_load(f)
     except FileNotFoundError:
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
+def cfg_setup() -> tuple[str | None, bool]:
+    """Function to map yaml file's user-config to parameters"""
+    config = _load_config()
+    if not config:
         print("user_config.yaml not found: defaulting to SGD (no currency conversion)")
         return None, True
 
@@ -217,6 +228,45 @@ def get_api_url() -> str | None:
     if api_key:
         return f"https://v6.exchangerate-api.com/v6/{api_key}/latest/"
     return None
+
+
+def get_budget_alert_threshold() -> float:
+    """Return the budget-alert threshold percent (default 90, clamped to 1-100)."""
+    raw = _load_config().get("budget_alert_threshold", _DEFAULT_BUDGET_ALERT_THRESHOLD)
+    try:
+        threshold = float(raw)
+    except (TypeError, ValueError):
+        return _DEFAULT_BUDGET_ALERT_THRESHOLD
+    return min(max(threshold, 1.0), 100.0)
+
+
+def get_smtp_config() -> dict[str, Any] | None:
+    """Return SMTP settings for email alerts, or None when email is not configured.
+
+    Email is considered disabled unless both ``smtp_host`` and ``alert_email_to``
+    are set in user_config.yaml.
+    """
+    config = _load_config()
+    host = str(config.get("smtp_host") or "").strip()
+    to_addr = str(config.get("alert_email_to") or "").strip()
+    if not host or not to_addr:
+        return None
+
+    try:
+        port = int(config.get("smtp_port") or 587)
+    except (TypeError, ValueError):
+        port = 587
+
+    user = str(config.get("smtp_user") or "").strip()
+    from_addr = str(config.get("smtp_from") or "").strip() or user or to_addr
+    return {
+        "host": host,
+        "port": port,
+        "user": user,
+        "password": str(config.get("smtp_password") or ""),
+        "from_addr": from_addr,
+        "to_addr": to_addr,
+    }
 
 
 # Use exchangerate-api.com for exchange rate data
