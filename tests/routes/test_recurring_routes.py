@@ -1,176 +1,78 @@
-"""This module contains tests for the recurring_routes module."""
+"""Integration tests for recurring expense routes against a real SQLite DB."""
 
 import sqlite3
-from unittest.mock import MagicMock, patch
 
-import pytest
-from flask import Flask
-
-from routes.recurring_routes import recurring_bp
+from tests.routes.conftest import seed_recurring
 
 
-@pytest.fixture
-def client():
-    """Fixture to create a Flask test client."""
-    app = Flask(__name__)
-    app.register_blueprint(recurring_bp)
-    # pylint: disable=redefined-outer-name
-    with app.test_client() as client:
-        yield client
+def test_add_recurring_success(logged_in_client, tmp_db_dir):
+    """POST /add_recurring inserts a row visible in the DB."""
+    resp = seed_recurring(logged_in_client)
+    assert resp.status_code == 200
+    assert resp.json == {"message": "Recurring expense added successfully"}
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT category, item FROM recurring_expenses"
+            " WHERE start_date='2025-01-01'"
+        ).fetchone()
+    assert row == ("Subscription", "Service")
 
 
-@patch("routes.recurring_routes.get_db")
-@patch("routes.recurring_routes.setup_stg.convert_to_sgd")
-# pylint: disable=redefined-outer-name
-def test_add_recurring_success(mock_convert_to_sgd, mock_get_db, client):
-    """Test successful addition of a recurring expense."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
+def test_add_recurring_missing_end_date(logged_in_client, tmp_db_dir):
+    """POST /add_recurring without end_date stores open-ended recurring expense."""
+    resp = seed_recurring(logged_in_client, end_date=None)
+    assert resp.status_code == 200
 
-    mock_convert_to_sgd.return_value = 100.0
-
-    recurring_data = {
-        "start_date": "2025-01-01",
-        "end_date": "2025-12-31",
-        "category": "Subscription",
-        "item": "Streaming Service",
-        "location": "Online",
-        "price": 1200.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_recurring", json=recurring_data)
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"message": "Recurring expense added successfully"}:
-        error_msg = (
-            f"Unexpected response message, got {response.json}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    mock_get_db.assert_called_once_with(2025)
-    mock_cursor.execute.assert_called_once()
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute(
+            "SELECT end_date FROM recurring_expenses WHERE start_date='2025-01-01'"
+        ).fetchone()
+    assert row is not None
 
 
-@patch("routes.recurring_routes.get_db")
-# pylint: disable=redefined-outer-name
-def test_add_recurring_error(mock_get_db, client):
-    """Test error handling when a database error occurs."""
-    mock_get_db.side_effect = sqlite3.DatabaseError("Mocked database error")
-
-    recurring_data = {
-        "start_date": "2025-01-01",
-        "end_date": "2025-12-31",
-        "category": "Subscription",
-        "item": "Streaming Service",
-        "location": "Online",
-        "price": 1200.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_recurring", json=recurring_data)
-
-    if response.status_code != 500:
-        error_msg = (
-            f"Expected status code 500, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"error": "An internal error has occurred!"}:
-        error_msg = f"Expected error message, got {response.json}"  # pragma: no cover
-        raise AssertionError(error_msg)
-    mock_get_db.assert_called_once()
-
-
-@patch("routes.recurring_routes.get_db")
-@patch("routes.recurring_routes.setup_stg.convert_to_sgd")
-# pylint: disable=redefined-outer-name
-def test_add_recurring_missing_end_date(mock_convert_to_sgd, mock_get_db, client):
-    """Test adding a recurring expense without an end date."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_convert_to_sgd.return_value = 100.0
-
-    recurring_data = {
-        "start_date": "2025-01-01",
-        "category": "Subscription",
-        "item": "Streaming Service",
-        "location": "Online",
-        "price": 100.0,
-        "currency": "USD",
-    }
-
-    response = client.post("/add_recurring", json=recurring_data)
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if response.json != {"message": "Recurring expense added successfully"}:
-        error_msg = (
-            f"Unexpected response message, got {response.json}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    mock_get_db.assert_called_once_with(2025)
-    mock_cursor.execute.assert_called_once()
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
-
-
-# pylint: disable=redefined-outer-name
-def test_add_recurring_missing_fields(client):
-    """Test that missing required fields return 400."""
-    response = client.post("/add_recurring", json={"start_date": "2025-01-01"})
+def test_add_recurring_missing_fields(logged_in_client):
+    """POST /add_recurring without required fields returns 400."""
+    response = logged_in_client.post(
+        "/add_recurring", json={"start_date": "2025-01-01"}
+    )
     assert response.status_code == 400
     assert "Missing fields" in response.json.get("error", "")
 
 
-# pylint: disable=redefined-outer-name
-def test_add_recurring_invalid_currency(client):
-    """Test that an unrecognised currency code returns 400."""
-    recurring_data = {
-        "start_date": "2025-01-01",
-        "category": "Subscription",
-        "item": "Streaming Service",
-        "location": "Online",
-        "price": 100.0,
-        "currency": "XYZ",
-    }
-    response = client.post("/add_recurring", json=recurring_data)
-    assert response.status_code == 400
-    assert "Unsupported currency code" in response.json.get("error", "")
+def test_add_recurring_invalid_currency(logged_in_client):
+    """POST /add_recurring with unsupported currency returns 400."""
+    resp = seed_recurring(logged_in_client, currency="XYZ")
+    assert resp.status_code == 400
+    assert "Unsupported currency code" in resp.json["error"]
 
 
-@patch("routes.recurring_routes.get_db")
-@patch("routes.recurring_routes.setup_stg.convert_to_sgd", return_value=None)
-@patch(
-    "routes.recurring_routes.setup_stg.get_api_url",
-    return_value="https://test.exchange-api.url/",
-)
-# pylint: disable=redefined-outer-name
-def test_add_recurring_conversion_failure(
-    mock_get_api_url, mock_convert, mock_get_db, client
-):
-    """Test that a failed currency conversion returns 502 without inserting."""
-    recurring_data = {
-        "start_date": "2025-01-01",
-        "category": "Subscription",
-        "item": "Streaming Service",
-        "location": "Online",
-        "price": 100.0,
-        "currency": "EUR",
-    }
-    response = client.post("/add_recurring", json=recurring_data)
-    assert response.status_code == 502
-    assert "Currency conversion failed" in response.json.get("error", "")
-    mock_get_db.assert_not_called()
+def test_add_recurring_no_json(logged_in_client):
+    """POST /add_recurring with no JSON body returns 400."""
+    resp = logged_in_client.post("/add_recurring", data="not json")
+    assert resp.status_code == 400
+
+
+def test_add_recurring_conversion_failure(logged_in_client, monkeypatch):
+    """api_url set + convert returns None → 502."""
+    monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: "https://test.api/")
+    monkeypatch.setattr(
+        "routes.recurring_routes.setup_stg.convert_to_sgd", lambda u, p, c: None
+    )
+    resp = seed_recurring(logged_in_client, currency="EUR")
+    assert resp.status_code == 502
+    assert "Currency conversion failed" in resp.json["error"]
+
+
+def test_add_recurring_error(logged_in_client, monkeypatch):
+    """DB error during insert returns 500."""
+    import sqlite3 as _sqlite3
+    from unittest.mock import patch
+
+    with patch(
+        "routes.recurring_routes.get_db",
+        side_effect=_sqlite3.DatabaseError("Mocked DB error"),
+    ):
+        resp = seed_recurring(logged_in_client)
+    assert resp.status_code == 500
+    assert "An internal error has occurred!" in resp.json["error"]

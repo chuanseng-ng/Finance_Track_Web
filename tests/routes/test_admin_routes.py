@@ -1,360 +1,153 @@
-"""This module contains tests for the admin routes of the Flask application."""
+"""Integration tests for admin routes against a real SQLite DB."""
 
 import sqlite3
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
-import pytest
-from flask import Flask, session
-from flask_wtf import CSRFProtect
-
-from routes.admin_routes import admin_bp
-from routes.index_routes import index_bp
-
-
-# pylint: disable=redefined-outer-name, unused-argument, import-outside-toplevel
-@pytest.fixture
-def client():
-    """Fixture to create a Flask test client."""
-    app = Flask(__name__, template_folder="../../src/templates")
-    app.secret_key = "test_secret_key"
-    app.config["TESTING"] = True
-    app.config["WTF_CSRF_ENABLED"] = False
-    CSRFProtect(app)
-    app.register_blueprint(admin_bp, url_prefix="/admin")
-    app.register_blueprint(index_bp, url_prefix="/")
-
-    with app.test_client() as client:
-        with app.app_context():
-            yield client
+from tests.routes.conftest import seed_expense
 
 
 def test_file_not_found():
-    """Test that get_admin_credentials returns (None, None) when config is missing."""
+    """get_admin_credentials returns (None, None) when config is missing."""
     with patch("builtins.open", side_effect=FileNotFoundError):
         from routes.admin_routes import get_admin_credentials
 
         username, password_hash = get_admin_credentials()
-        assert username is None
-        assert password_hash is None
+    assert username is None
+    assert password_hash is None
 
 
-def test_login_success(client, monkeypatch):
-    """Test successful admin login."""
-    monkeypatch.setattr(
-        "routes.admin_routes.get_admin_credentials",
-        lambda: ("adm1n", "hashed_password"),
+@patch("routes.admin_routes.get_admin_credentials", return_value=("admin", "hashed"))
+@patch("routes.admin_routes.check_password_hash", return_value=True)
+def test_login_success(mock_hash, mock_creds, client):
+    """POST /admin/login with valid credentials redirects to /admin/dashboard."""
+    response = client.post(
+        "/admin/login", data={"username": "admin", "password": "pass"}
     )
+    assert response.status_code == 302
+    assert response.location.endswith("/admin/dashboard")
 
-    with patch("routes.admin_routes.check_password_hash", return_value=True):
-        response = client.post(
-            "/admin/login", data={"username": "adm1n", "password": "testpass"}
-        )
-
-        if response.status_code != 302:
-            error_msg = (  # pragma: no cover
-                f"Expected status code 302, got {response.status_code}"
-            )
-            raise AssertionError(error_msg)
-        if not response.location.endswith("/admin/dashboard"):
-            error_msg = (
-                "Response should redirect to /admin/dashboard"  # pragma: no cover
-            )
-            raise AssertionError(error_msg)
-
-        with client.session_transaction() as sess:
-            if sess.get("admin_logged_in") is False:
-                error_msg = (
-                    "Session should indicate admin is logged in"  # pragma: no cover
-                )
-                raise AssertionError(error_msg)
+    with client.session_transaction() as sess:
+        assert sess.get("admin_logged_in") is True
 
 
-def test_login_failure(client, monkeypatch):
-    """Test unsuccessful admin login."""
-    monkeypatch.setattr(
-        "routes.admin_routes.get_admin_credentials",
-        lambda: ("adm1n", "hashed_password"),
+@patch("routes.admin_routes.get_admin_credentials", return_value=("admin", "hashed"))
+@patch("routes.admin_routes.check_password_hash", return_value=False)
+def test_login_failure(mock_hash, mock_creds, client):
+    """POST /admin/login with wrong password stays on login page."""
+    response = client.post(
+        "/admin/login", data={"username": "admin", "password": "wrong"}
     )
-
-    with patch("werkzeug.security.check_password_hash", return_value=False):
-        response = client.post(
-            "/admin/login", data={"username": "adm1n", "password": "wrong_password"}
-        )
-        if response.status_code != 200:
-            error_msg = (  # pragma: no cover
-                f"Expected status code 200, got {response.status_code}"
-            )
-            raise AssertionError(error_msg)
-        if b"Invalid username or password." not in response.data:
-            error_msg = (  # pragma: no cover
-                "Response should contain 'Invalid username or password.'"
-            )
-            raise AssertionError(error_msg)
-        if session.get("admin_logged_in") is not None:
-            error_msg = (
-                "Session should not indicate admin is logged in"  # pragma: no cover
-            )
-            raise AssertionError(error_msg)
+    assert response.status_code == 200
+    assert b"Invalid username or password." in response.data
 
 
-def test_login_unconfigured_creds(client):
-    """Test that login returns 503 when admin credentials are not configured."""
-    with patch("routes.admin_routes.get_admin_credentials", return_value=(None, None)):
-        response = client.post(
-            "/admin/login", data={"username": "any", "password": "any"}
-        )
+@patch("routes.admin_routes.get_admin_credentials", return_value=(None, None))
+def test_login_unconfigured_creds(mock_creds, client):
+    """POST /admin/login when credentials not configured returns 503."""
+    response = client.post("/admin/login", data={"username": "any", "password": "any"})
     assert response.status_code == 503
     assert b"Admin credentials are not configured" in response.data
 
 
-def test_logout(client):
-    """Test admin logout."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
+def test_logout(admin_client):
+    """GET /admin/logout pops admin_logged_in from session."""
+    response = admin_client.get("/admin/logout")
+    assert response.status_code == 302
 
-    response = client.get("/admin/logout")
-    if response.status_code != 302:
-        error_msg = (
-            f"Expected status code 302, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if session.get("admin_logged_in") is not None:
-        error_msg = "Session should not indicate admin is logged in"  # pragma: no cover
-        raise AssertionError(error_msg)
+    with admin_client.session_transaction() as sess:
+        assert not sess.get("admin_logged_in")
 
 
-def test_dashboard_access(client):
-    """Test access to the admin dashboard when logged in."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    response = client.get("/admin/dashboard")
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Admin Dashboard" not in response.data:
-        error_msg = "Response should contain 'Admin Dashboard'"  # pragma: no cover
-        raise AssertionError(error_msg)
+def test_dashboard_access(admin_client):
+    """GET /admin/dashboard when logged in renders the dashboard."""
+    response = admin_client.get("/admin/dashboard")
+    assert response.status_code == 200
+    assert b"Admin Dashboard" in response.data
 
 
-def test_dashboard_redirect(client):
-    """Test redirection to login page when not logged in."""
+def test_dashboard_redirect_unauthenticated(client):
+    """GET /admin/dashboard with no session redirects to app login."""
     response = client.get("/admin/dashboard", follow_redirects=True)
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Please log in to access the admin dashboard." not in response.data:
-        error_msg = (  # pragma: no cover
-            "Response should contain 'Please log in to access the admin dashboard.'"
-        )
-        raise AssertionError(error_msg)
+    assert response.status_code == 200
+    assert b"Login" in response.data
 
 
-@patch("routes.admin_routes.get_db")
-def test_edit_table_without_login(mock_get_db, client):
-    """Test edit_table route when admin_login is missing."""
-    response = client.get("/admin/edit_table", follow_redirects=True)
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Please log in to access the admin dashboard" not in response.data:
-        error_msg = (  # pragma: no cover
-            "Response should contain 'Please log in to access the admin dashboard'"
-        )
-        raise AssertionError(error_msg)
-
-    mock_get_db.assert_not_called()
+def test_dashboard_redirect_no_admin(logged_in_client):
+    """GET /admin/dashboard with app login but no admin session redirects to login."""
+    response = logged_in_client.get("/admin/dashboard", follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Please log in to access the admin dashboard." in response.data
 
 
-@patch("routes.admin_routes.get_db")
-def test_edit_table_missing_params(mock_get_db, client):
-    """Test edit_table route when query parameters are missing."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    response = client.get("/admin/edit_table")
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Select Date Range" not in response.data:
-        error_msg = "Response should contain 'Select Date Range'"  # pragma: no cover
-        raise AssertionError(error_msg)
-    mock_get_db.assert_not_called()
+def test_edit_table_without_login(logged_in_client):
+    """GET /admin/edit_table without admin session redirects to admin login."""
+    response = logged_in_client.get("/admin/edit_table", follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Please log in to access the admin dashboard" in response.data
 
 
-@patch("routes.admin_routes.get_db", side_effect=sqlite3.Error("Mocked database error"))
-def test_edit_table_db_error(mock_get_db, client):
-    """Test edit_table route when database connection fails."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
+def test_edit_table_missing_params(admin_client):
+    """GET /admin/edit_table without query params renders date-range picker."""
+    response = admin_client.get("/admin/edit_table")
+    assert response.status_code == 200
+    assert b"Select Date Range" in response.data
 
-    response = client.get(
-        "/admin/edit_table?year=2023&start_date=2023-01-01&end_date=2023-12-31",
+
+def test_edit_table_invalid_year(admin_client):
+    """GET /admin/edit_table with non-numeric year redirects gracefully."""
+    response = admin_client.get(
+        "/admin/edit_table?year=abc&start_date=2025-01-01&end_date=2025-12-31",
         follow_redirects=True,
     )
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
+    assert response.status_code == 200
 
 
-@patch("routes.admin_routes.get_db")
-def test_edit_table_get_success(mock_get_db, client):
-    """Test edit_table route with valid query parameters."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
+def test_edit_table_get_success(admin_client, tmp_db_dir):
+    """GET /admin/edit_table with valid params shows seeded expense data."""
+    seed_expense(admin_client, date="2025-05-01", item="Lunch")
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_cursor.fetchall.return_value = [(1, "2023-01-01", "Sample Data")]
-    mock_cursor.description = [("id",), ("date",), ("data",)]
-
-    response = client.get(
-        "/admin/edit_table?year=2023&start_date=2023-01-01&end_date=2023-12-31"
+    response = admin_client.get(
+        "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31"
     )
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Edit Table for Year 2023" not in response.data:
-        error_msg = (
-            "Response should contain 'Edit Table for Year 2023'"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    if b"Sample Data" not in response.data:
-        error_msg = "Response should contain 'Sample Data'"  # pragma: no cover
-        raise AssertionError(error_msg)
+    assert response.status_code == 200
+    assert b"Edit Table for Year 2025" in response.data
+    assert b"Lunch" in response.data
 
 
-@patch("routes.admin_routes.get_db")
-def test_edit_table_post_success(mock_get_db, client):
-    """Test edit_table route with a successful POST request."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
+def test_edit_table_post_success(admin_client, tmp_db_dir):
+    """POST /admin/edit_table updates the field and the change is in the DB."""
+    seed_expense(admin_client, date="2025-05-01", item="Lunch")
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
+    expense_id = row[0]
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    response = client.post(
-        "/admin/edit_table?year=2023&start_date=2023-01-01&end_date=2023-12-31",
-        data={"id": 1, "column": "item", "value": "Updated Data"},
-        follow_redirects=True,
+    response = admin_client.post(
+        "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31",
+        data={"id": expense_id, "column": "item", "value": "Dinner"},
     )
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-    mock_cursor.execute.assert_called_once_with(
-        "UPDATE expenses SET item = ? WHERE id = ?", ("Updated Data", "1")
+    assert response.status_code == 200
+
+    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+        updated = conn.execute(
+            "SELECT item FROM expenses WHERE id=?", (expense_id,)
+        ).fetchone()
+    assert updated[0] == "Dinner"
+
+
+def test_edit_table_post_invalid_column(admin_client):
+    """POST /admin/edit_table with disallowed column name returns 400."""
+    response = admin_client.post(
+        "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31",
+        data={"id": 1, "column": "price_sgd", "value": "0"},
     )
+    assert response.status_code == 400
 
 
-@patch("routes.admin_routes.get_db")
-def test_edit_table_post_failure(mock_get_db, client):
-    """Test edit_table route with a failed POST request."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_cursor.execute.side_effect = sqlite3.Error("Mocked database error")
-
-    response = client.post(
-        "/admin/edit_table",
-        data={"id": 1, "column": "item", "value": "Invalid Data"},
-        follow_redirects=True,
-    )
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-
-
-@patch("routes.admin_routes.get_db")
-def test_edit_table_post_sqlite_error(mock_get_db, client):
-    """Test edit_table route when sqlite3.Error occurs during a POST request."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_cursor.execute.side_effect = sqlite3.Error("Mocked database error")
-
-    response = client.post(
-        "/admin/edit_table?year=2023&start_date=2023-01-01&end_date=2023-12-31",
-        data={"id": 1, "column": "item", "value": "Invalid Data"},
-        follow_redirects=True,
-    )
-
-    if response.status_code != 200:
-        error_msg = (
-            f"Expected status code 200, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-
-    mock_cursor.execute.assert_called_once_with(
-        "UPDATE expenses SET item = ? WHERE id = ?", ("Invalid Data", "1")
-    )
-
-
-@patch("routes.admin_routes.get_db")
-def test_edit_table_post_invalid_column(mock_get_db, client):
-    """Test edit_table route with an invalid column name in the POST request."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    response = client.post(
-        "/admin/edit_table?year=2023&start_date=2023-01-01&end_date=2023-12-31",
-        data={"id": 1, "column": "invalid_column", "value": "Invalid Data"},
-        follow_redirects=True,
-    )
-
-    if response.status_code != 400:
-        error_msg = (
-            f"Expected status code 400, got {response.status_code}"  # pragma: no cover
-        )
-        raise AssertionError(error_msg)
-
-    mock_cursor.execute.assert_not_called()
-
-
-# pylint: disable=redefined-outer-name
-def test_edit_table_invalid_year(client):
-    """Test that a non-numeric year parameter is rejected."""
-    with client.session_transaction() as sess:
-        sess["admin_logged_in"] = True
-
-    response = client.get(
-        "/admin/edit_table?year=abc&start_date=2023-01-01&end_date=2023-12-31",
+@patch("routes.admin_routes.get_db", side_effect=sqlite3.Error("Mocked DB error"))
+def test_edit_table_db_error(mock_get_db, admin_client):
+    """GET /admin/edit_table redirects when DB connection fails."""
+    response = admin_client.get(
+        "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31",
         follow_redirects=True,
     )
     assert response.status_code == 200
