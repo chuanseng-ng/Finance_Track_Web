@@ -16,6 +16,23 @@ MIGRATIONS: list[tuple[int, str]] = [
         "ALTER TABLE salary ADD COLUMN ori_amount REAL;"
         "ALTER TABLE salary ADD COLUMN currency TEXT",
     ),
+    (
+        # Money is now stored as integer cents. Convert legacy dollar rows in
+        # place (x100); NULL money (e.g. legacy salary.ori_amount) stays NULL.
+        # budget_alert_log.threshold is a percentage and is intentionally left.
+        2,
+        "UPDATE expenses SET "
+        "price = CAST(ROUND(price * 100) AS INTEGER), "
+        "price_sgd = CAST(ROUND(price_sgd * 100) AS INTEGER);"
+        "UPDATE recurring_expenses SET "
+        "ori_price = CAST(ROUND(ori_price * 100) AS INTEGER), "
+        "price_sgd = CAST(ROUND(price_sgd * 100) AS INTEGER);"
+        "UPDATE salary SET "
+        "amount = CAST(ROUND(amount * 100) AS INTEGER), "
+        "ori_amount = CAST(ROUND(ori_amount * 100) AS INTEGER);"
+        "UPDATE budgets SET "
+        "monthly_amount = CAST(ROUND(monthly_amount * 100) AS INTEGER)",
+    ),
 ]
 
 
@@ -31,6 +48,11 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
     if not MIGRATIONS:
         return
     cur = conn.cursor()
+    # Fast path: a plain read avoids taking a write lock on every connection
+    # open once the DB is already at the head version (the common case).
+    head = MIGRATIONS[-1][0]
+    if cur.execute("PRAGMA user_version").fetchone()[0] >= head:
+        return
     cur.execute("BEGIN IMMEDIATE")
     try:
         current = cur.execute("PRAGMA user_version").fetchone()[0]

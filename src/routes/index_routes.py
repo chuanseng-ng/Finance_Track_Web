@@ -16,6 +16,7 @@ from flask.typing import ResponseReturnValue
 
 from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
+from setup.money import from_cents
 from setup.notify import send_budget_alert_email
 from setup.setup_db import get_db, get_multi_year_db, list_known_years
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
@@ -39,7 +40,7 @@ def index() -> ResponseReturnValue:
                 "SELECT SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ?",
                 (current_month,),
             )
-            month_spend: float = cursor.fetchone()[0] or 0
+            month_spend: float = from_cents(cursor.fetchone()[0])
 
             # Per-currency totals for one-off expenses in the current month.
             cursor.execute(
@@ -48,7 +49,10 @@ def index() -> ResponseReturnValue:
                 "GROUP BY currency",
                 (current_month, str(current_year)),
             )
-            expense_currency_rows: list[Any] = cursor.fetchall()
+            expense_currency_rows: list[Any] = [
+                (cur, from_cents(osum), from_cents(ssum))
+                for cur, osum, ssum in cursor.fetchall()
+            ]
 
             # Category x currency breakdown for the donut hover tooltips.
             cursor.execute(
@@ -57,7 +61,10 @@ def index() -> ResponseReturnValue:
                 "GROUP BY category, currency",
                 (current_month, str(current_year)),
             )
-            cat_currency_rows: list[Any] = cursor.fetchall()
+            cat_currency_rows: list[Any] = [
+                (cat, cur, from_cents(osum), from_cents(ssum))
+                for cat, cur, osum, ssum in cursor.fetchall()
+            ]
 
             # Category breakdown for the donut chart
             cursor.execute(
@@ -66,11 +73,15 @@ def index() -> ResponseReturnValue:
                 "GROUP BY category ORDER BY SUM(price_sgd) DESC",
                 (current_month, str(current_year)),
             )
-            cat_rows: list[Any] = cursor.fetchall()
+            cat_rows: list[Any] = [
+                (cat, from_cents(ssum)) for cat, ssum in cursor.fetchall()
+            ]
 
             # Budget progress data
             cursor.execute("SELECT id, category, monthly_amount FROM budgets")
-            budget_rows: list[Any] = cursor.fetchall()
+            budget_rows: list[Any] = [
+                (bid, bcat, from_cents(bamt)) for bid, bcat, bamt in cursor.fetchall()
+            ]
 
         # Recurring expenses and salary span year boundaries, so query across
         # all known year DBs using ATTACH to avoid missing cross-year entries.
@@ -96,13 +107,16 @@ def index() -> ResponseReturnValue:
                 f"SELECT SUM(price_sgd) FROM ({union_recur})",
                 recur_params,
             )
-            month_recur_spend: float = cursor.fetchone()[0] or 0
+            month_recur_spend: float = from_cents(cursor.fetchone()[0])
             cursor.execute(
                 f"SELECT currency, SUM(ori_price), SUM(price_sgd) FROM ({union_recur}) "
                 "GROUP BY currency",
                 recur_params,
             )
-            recur_currency_rows: list[Any] = cursor.fetchall()
+            recur_currency_rows: list[Any] = [
+                (cur, from_cents(osum), from_cents(ssum))
+                for cur, osum, ssum in cursor.fetchall()
+            ]
 
             sal_parts = []
             sal_params: list[str] = []
@@ -117,7 +131,7 @@ def index() -> ResponseReturnValue:
                 f"SELECT SUM(amount) FROM ({' UNION ALL '.join(sal_parts)})",
                 sal_params,
             )
-            month_salary: float = cursor.fetchone()[0] or 0
+            month_salary: float = from_cents(cursor.fetchone()[0])
 
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend

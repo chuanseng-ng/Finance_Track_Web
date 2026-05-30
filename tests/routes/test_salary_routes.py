@@ -16,7 +16,8 @@ def test_add_salary_success(logged_in_client, tmp_db_dir):
             "SELECT amount, ori_amount, currency FROM salary "
             "WHERE start_date='2025-01-01'"
         ).fetchone()
-    assert row == (5000.0, 5000.0, "SGD")
+    # amount + ori_amount are stored as integer cents (5000.00 -> 500000).
+    assert row == (500000, 500000, "SGD")
 
 
 def test_add_salary_persists_original_currency(logged_in_client, tmp_db_dir):
@@ -34,7 +35,7 @@ def test_add_salary_persists_original_currency(logged_in_client, tmp_db_dir):
         row = conn.execute(
             "SELECT ori_amount, currency FROM salary WHERE start_date='2025-02-01'"
         ).fetchone()
-    assert row == (4000.0, "USD")
+    assert row == (400000, "USD")
 
 
 def test_add_salary_closes_previous_open_ended(logged_in_client, tmp_db_dir):

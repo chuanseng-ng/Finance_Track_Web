@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from setup import setup_stg
+from setup.money import to_cents
 from setup.setup_db import get_db, list_known_years
 
 salary_bp = Blueprint("salary", __name__)
@@ -70,8 +71,8 @@ def add_salary() -> ResponseReturnValue:
                 (
                     data["start_date"],
                     "",
-                    amount_sgd,
-                    float(data["amount"]),
+                    to_cents(amount_sgd),
+                    to_cents(data["amount"]),
                     data["currency"],
                 ),
             )

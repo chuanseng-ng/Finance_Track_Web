@@ -23,6 +23,10 @@ def get_db(year: int) -> sqlite3.Connection:
     """Open expenses_{year}.db from the configured data directory and create tables."""
     db_path = _db_dir() / f"expenses_{year}.db"
     conn = sqlite3.connect(str(db_path))
+    # Wait (up to 5s) for a busy DB instead of raising "database is locked"
+    # immediately, and use WAL for better read/write concurrency.
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA journal_mode = WAL")
     cursor = conn.cursor()
     cursor.execute(
         """CREATE TABLE IF NOT EXISTS expenses (

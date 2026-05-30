@@ -15,7 +15,8 @@ def test_add_expense_success(logged_in_client, tmp_db_dir):
         row = conn.execute(
             "SELECT category, item, price_sgd FROM expenses WHERE date='2025-05-01'"
         ).fetchone()
-    assert row == ("Food", "Lunch", 10.0)
+    # price_sgd is stored as integer cents (10.00 SGD -> 1000).
+    assert row == ("Food", "Lunch", 1000)
 
 
 def test_add_expense_missing_fields(logged_in_client):

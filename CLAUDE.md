@@ -58,6 +58,22 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
   `get_multi_year_db(years)` ATTACHes each year's DB under an alias (`y{year}`);
   `list_known_years()` scans `data/` for `expenses_*.db` files. Dashboard recurring/salary
   lookups and the custom-range plot use these helpers instead of per-year Python loops.
+  `get_db()` sets `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL` on each
+  connection (wait on lock contention instead of failing fast; better read/write
+  concurrency). `apply_migrations()` does a plain `PRAGMA user_version` read first and
+  returns early when already at head, taking the `BEGIN IMMEDIATE` write lock only when a
+  migration is actually pending.
+- **Money model**: all money is stored as **integer cents** (not floats), so sums are
+  exact. `setup/money.py` centralizes conversion: `to_cents()` (Decimal, `ROUND_HALF_UP`)
+  on every write bind; `from_cents()` / `rows_money_to_dollars()` on read. Conversion
+  happens at the **route boundary** — aggregates and list rows are converted back to
+  dollars before reaching templates, so templates and Plotly figures work in dollars and
+  need no per-value markup. Money columns are `price`, `price_sgd`, `ori_price`, `amount`,
+  `ori_amount`, `monthly_amount` (column names unchanged; `MONEY_COLUMNS` in `money.py`).
+  `budget_alert_log.threshold` is a percent, not money, and is excluded. Migration
+  `MIGRATIONS[1]` (target_version 2, `setup/migrations.py`) converted legacy `REAL` dollar
+  rows ×100. The frozen `CREATE TABLE` statements in `get_db()` stay `REAL` (the schema is
+  evolved by migrations, not by editing those statements).
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `convert_to_sgd()` calls exchangerate-api.com. If no
   API key is set and `error_bypass` is true, prices are stored as-is (treated as SGD).

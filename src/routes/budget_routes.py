@@ -10,6 +10,7 @@ from typing import Any
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
+from setup.money import from_cents, to_cents
 from setup.setup_db import get_db
 
 budget_bp = Blueprint("budget", __name__)
@@ -36,7 +37,9 @@ def budgets_list() -> ResponseReturnValue:
             cursor.execute(
                 "SELECT id, category, monthly_amount FROM budgets ORDER BY category"
             )
-            budgets = cursor.fetchall()
+            budgets = [
+                (bid, bcat, from_cents(bamt)) for bid, bcat, bamt in cursor.fetchall()
+            ]
         return render_template("budgets.html", budgets=budgets, year=year_int)
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logging.error("Exception occurred", exc_info=True)
@@ -67,7 +70,7 @@ def upsert_budget() -> ResponseReturnValue:
                 "INSERT INTO budgets (category, monthly_amount) VALUES (?, ?) "
                 "ON CONFLICT(category) DO UPDATE "
                 "SET monthly_amount = excluded.monthly_amount",
-                (category, amount_float),
+                (category, to_cents(amount_float)),
             )
             conn.commit()
         return jsonify({"success": True})

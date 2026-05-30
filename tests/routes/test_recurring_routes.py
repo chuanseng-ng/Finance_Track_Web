@@ -2,8 +2,6 @@
 
 import sqlite3
 
-import pytest
-
 from tests.routes.conftest import seed_recurring
 
 
@@ -118,23 +116,24 @@ def test_edit_recurring_success(logged_in_client, tmp_db_dir):
 
     _, end_date, ori_price, _, price_sgd = _recurring_row(tmp_db_dir)
     assert end_date == "2025-12-31"
-    assert ori_price == 120.0
-    # 12 inclusive months -> monthly = 120 / 12.
-    assert price_sgd == pytest.approx(10.0)
+    # Money is stored as integer cents: 120.00 -> 12000.
+    assert ori_price == 12000
+    # 12 inclusive months -> monthly = 120 / 12 = 10.00 -> 1000 cents.
+    assert price_sgd == 1000
 
 
 def test_edit_recurring_reamortizes_on_end_date(logged_in_client, tmp_db_dir):
     """Adding an end_date to an open-ended row shrinks the monthly amount."""
     seed_recurring(logged_in_client, end_date=None, price=60.0)
     rec_id, _, _, _, price_sgd = _recurring_row(tmp_db_dir)
-    assert price_sgd == pytest.approx(60.0)  # open-ended: full amount monthly
+    assert price_sgd == 6000  # open-ended: full 60.00 monthly -> 6000 cents
 
     resp = logged_in_client.post(
         f"/recurring/{rec_id}/edit",
         json=_edit_payload(price=60.0, end_date="2025-12-31"),
     )
     assert resp.status_code == 200
-    assert _recurring_row(tmp_db_dir)[4] == pytest.approx(5.0)  # 60 / 12
+    assert _recurring_row(tmp_db_dir)[4] == 500  # 60 / 12 = 5.00 -> 500 cents
 
 
 def test_edit_recurring_clears_end_date_to_empty_string(logged_in_client, tmp_db_dir):
@@ -150,7 +149,7 @@ def test_edit_recurring_clears_end_date_to_empty_string(logged_in_client, tmp_db
 
     _, end_date, _, _, price_sgd = _recurring_row(tmp_db_dir)
     assert end_date == ""
-    assert price_sgd == pytest.approx(60.0)
+    assert price_sgd == 6000
 
 
 def test_edit_recurring_invalid_currency(logged_in_client, tmp_db_dir):

@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from setup import setup_stg
+from setup.money import MONEY_COLUMNS, rows_money_to_dollars, to_cents
 from setup.setup_db import get_db
 
 expense_bp = Blueprint("expense", __name__)
@@ -62,7 +63,7 @@ def _query_filtered_expenses(
         )
         assert cursor.description is not None
         columns = [desc[0] for desc in cursor.description]
-        rows = cursor.fetchall()
+        rows = rows_money_to_dollars(cursor.fetchall(), columns)
     return rows, columns
 
 
@@ -107,9 +108,9 @@ def add_expense() -> ResponseReturnValue:
                     data["category"],
                     data["item"],
                     data["location"],
-                    data["price"],
+                    to_cents(data["price"]),
                     data["currency"],
-                    price_sgd,
+                    to_cents(price_sgd),
                 ),
             )
             conn.commit()
@@ -135,10 +136,13 @@ def edit_expense(expense_id: int) -> ResponseReturnValue:
     try:
         year_int = int(year)
         col = _ALLOWED_EDIT_COLUMNS[column]
+        # Money columns are edited in dollars but stored as integer cents.
+        stored_value = to_cents(value) if col in MONEY_COLUMNS else value
         with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute(
-                f"UPDATE expenses SET {col} = ? WHERE id = ?", (value, expense_id)
+                f"UPDATE expenses SET {col} = ? WHERE id = ?",
+                (stored_value, expense_id),
             )
             if cursor.rowcount == 0:
                 return jsonify({"error": "Record not found."}), 404
