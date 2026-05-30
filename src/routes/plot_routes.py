@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
+from setup.money import from_cents
 from setup.setup_db import get_db, get_multi_year_db
 
 plot_bp = Blueprint("plot", __name__)
@@ -41,7 +42,7 @@ def plot_expenditure() -> ResponseReturnValue:
             year_data: list[Any] = cursor.fetchall()
 
         days = [int(day) for day, _ in month_data]
-        month_expenses = [expense for _, expense in month_data]
+        month_expenses = [from_cents(expense) for _, expense in month_data]
 
         month_fig = go.Figure()
         month_fig.add_trace(
@@ -82,7 +83,7 @@ def plot_expenditure() -> ResponseReturnValue:
             "Dec",
         ]
         months = [month_names[int(month) - 1] for month, _ in year_data]
-        year_expenses = [expense for _, expense in year_data]
+        year_expenses = [from_cents(expense) for _, expense in year_data]
 
         year_fig = go.Figure()
         year_fig.add_trace(
@@ -153,7 +154,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             rows: list[Any] = cursor.fetchall()
 
         dates = [r[0] for r in rows]
-        expenses = [r[1] for r in rows]
+        expenses = [from_cents(r[1]) for r in rows]
 
         fig = go.Figure()
         fig.add_trace(
@@ -210,7 +211,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
 
         if rows:
             labels = [r[0] for r in rows]
-            values = [r[1] for r in rows]
+            values = [from_cents(r[1]) for r in rows]
             fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
             fig.update_layout(
                 title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",

@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 
+from setup.money import to_cents
 from setup.setup_db import get_db
 
 
@@ -91,9 +92,9 @@ def update_database_from_excel(file_path: str, db_year: int) -> None:
                                 row["Category"],
                                 row["Item"],
                                 row["Location"],
-                                abs(float(row["Price"])),
+                                to_cents(abs(float(row["Price"]))),
                                 "SGD",
-                                abs(float(row["Price"])),
+                                to_cents(abs(float(row["Price"]))),
                             ),
                         )
 
@@ -127,6 +128,9 @@ def update_database_from_excel(file_path: str, db_year: int) -> None:
                             split_remarks = row["Remarks"].split(" ")
                             ori_price = abs(float(split_remarks[0]))
                             ori_currency = split_remarks[1]
+                        elif pd.isna(row["Price"]):
+                            ori_price = 0.0
+                            ori_currency = "SGD"
                         else:
                             ori_price = row["Price"]
                             ori_currency = "SGD"
@@ -144,9 +148,9 @@ def update_database_from_excel(file_path: str, db_year: int) -> None:
                                 row["Category"],
                                 row["Item"],
                                 row["Location"],
-                                ori_price,
+                                to_cents(ori_price),
                                 ori_currency,
-                                fin_price,
+                                to_cents(fin_price),
                             ),
                         )
 

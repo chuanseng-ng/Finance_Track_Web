@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
 from setup import setup_stg
+from setup.money import rows_money_to_dollars, to_cents
 from setup.setup_db import get_db, get_multi_year_db, list_known_years
 
 recurring_bp = Blueprint("recurring", __name__)
@@ -90,9 +91,9 @@ def add_recurring() -> ResponseReturnValue:
                     data["category"],
                     data["item"],
                     data["location"],
-                    data["price"],
+                    to_cents(data["price"]),
                     data["currency"],
-                    monthly_price,
+                    to_cents(monthly_price),
                 ),
             )
             conn.commit()
@@ -121,7 +122,18 @@ def recurring_list() -> ResponseReturnValue:
             )
         union = " UNION ALL ".join(parts)
         cursor.execute(f"SELECT * FROM ({union}) ORDER BY start_date DESC")
-        rows: list[Any] = cursor.fetchall()
+        columns = [
+            "id",
+            "start_date",
+            "end_date",
+            "category",
+            "item",
+            "location",
+            "ori_price",
+            "currency",
+            "price_sgd",
+        ]
+        rows: list[Any] = rows_money_to_dollars(cursor.fetchall(), columns)
     return render_template("recurring_list.html", rows=rows)
 
 
@@ -181,9 +193,9 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
                     data["category"],
                     data["item"],
                     data["location"],
-                    data["price"],
+                    to_cents(data["price"]),
                     data["currency"],
-                    monthly_price,
+                    to_cents(monthly_price),
                     rec_id,
                 ),
             )

@@ -35,7 +35,8 @@ def test_upsert_budget_create(logged_in_client, tmp_db_dir):
         row = conn.execute(
             "SELECT category, monthly_amount FROM budgets WHERE category='Food'"
         ).fetchone()
-    assert row == ("Food", 500.0)
+    # monthly_amount is stored as integer cents (500.00 -> 50000).
+    assert row == ("Food", 50000)
 
 
 def test_upsert_budget_overwrite(logged_in_client, tmp_db_dir):
@@ -51,7 +52,7 @@ def test_upsert_budget_overwrite(logged_in_client, tmp_db_dir):
         row = conn.execute(
             "SELECT monthly_amount FROM budgets WHERE category='Food'"
         ).fetchone()
-    assert row[0] == 600.0
+    assert row[0] == 60000
 
 
 def test_upsert_budget_missing_fields(logged_in_client):

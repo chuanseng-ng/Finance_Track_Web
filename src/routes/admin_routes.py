@@ -22,6 +22,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from setup.money import rows_money_to_dollars
 from setup.setup_db import get_db
 
 admin_bp = Blueprint("admin", __name__)
@@ -136,9 +137,10 @@ def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-stat
                 "SELECT * FROM expenses WHERE date BETWEEN ? AND ?",
                 (start_date, end_date),
             )
-            rows = cursor.fetchall()
             assert cursor.description is not None
             columns = [description[0] for description in cursor.description]
+            # Money columns are stored as cents; show dollars in the admin grid.
+            rows = rows_money_to_dollars(cursor.fetchall(), columns)
 
             return render_template(
                 "edit_table.html",
