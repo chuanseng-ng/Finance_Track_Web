@@ -1,0 +1,396 @@
+/*
+ * Finance Track — refined-fintech design system.
+ *
+ * Layered on top of Bootstrap 5.3 (loaded first). The strategy:
+ *   1. Define our own `--ft-*` design tokens per theme (light/dark), keyed on
+ *      the same `data-bs-theme` attribute the theme toggle already drives.
+ *   2. Re-point Bootstrap's own `--bs-*` variables at those tokens so existing
+ *      utility classes (btn-success, bg-success, text-muted, links, …) inherit
+ *      the brand with no markup churn.
+ *   3. Add a thin layer of component overrides for the pieces that need a
+ *      distinct, deliberate look (navbar, cards, forms, tables, metrics).
+ */
+
+/* ----------------------------------------------------------------------------
+ * Design tokens
+ * ------------------------------------------------------------------------- */
+:root,
+[data-bs-theme="light"] {
+    --ft-bg: #f6f7f9;
+    --ft-surface: #ffffff;
+    --ft-surface-2: #f1f3f5;
+    --ft-text: #0f172a;
+    --ft-muted: #64748b;
+    --ft-border: #e5e7eb;
+    --ft-accent: #059669;
+    --ft-accent-hover: #047857;
+    --ft-accent-rgb: 5, 150, 105;
+    --ft-accent-contrast: #ffffff;
+    --ft-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+    --ft-shadow-lg: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 40px rgba(15, 23, 42, 0.12);
+}
+
+[data-bs-theme="dark"] {
+    --ft-bg: #0b1120;
+    --ft-surface: #111827;
+    --ft-surface-2: #1a2233;
+    --ft-text: #e5e7eb;
+    --ft-muted: #94a3b8;
+    --ft-border: rgba(255, 255, 255, 0.08);
+    --ft-accent: #34d399;
+    --ft-accent-hover: #6ee7b7;
+    --ft-accent-rgb: 52, 211, 153;
+    --ft-accent-contrast: #062014;
+    --ft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.4);
+    --ft-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+/* Shared radii (theme-independent). */
+:root {
+    --ft-radius: 14px;
+    --ft-radius-sm: 10px;
+    --ft-radius-pill: 999px;
+}
+
+/* ----------------------------------------------------------------------------
+ * Bootstrap variable re-mapping (applies to both themes via the tokens above)
+ * ------------------------------------------------------------------------- */
+:root {
+    --bs-body-bg: var(--ft-bg);
+    --bs-body-color: var(--ft-text);
+    --bs-emphasis-color: var(--ft-text);
+    --bs-secondary-color: var(--ft-muted);
+    --bs-tertiary-color: var(--ft-muted);
+    --bs-border-color: var(--ft-border);
+    --bs-border-radius: var(--ft-radius-sm);
+
+    --bs-primary: var(--ft-accent);
+    --bs-primary-rgb: var(--ft-accent-rgb);
+    --bs-success: var(--ft-accent);
+    --bs-success-rgb: var(--ft-accent-rgb);
+
+    --bs-link-color: var(--ft-accent);
+    --bs-link-color-rgb: var(--ft-accent-rgb);
+    --bs-link-hover-color: var(--ft-accent-hover);
+
+    --bs-font-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ----------------------------------------------------------------------------
+ * Base / typography
+ * ------------------------------------------------------------------------- */
+body {
+    font-family: var(--bs-font-sans-serif);
+    background-color: var(--ft-bg);
+    /* Subtle atmosphere — a faint accent glow anchored top-right. */
+    background-image: radial-gradient(
+        1000px 560px at 100% -8%,
+        rgba(var(--ft-accent-rgb), 0.07),
+        transparent 60%
+    );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    color: var(--ft-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6,
+.card-title,
+.navbar-brand,
+.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+    font-family: "Space Grotesk", var(--bs-font-sans-serif);
+    letter-spacing: -0.015em;
+    font-weight: 600;
+}
+
+h3 {
+    margin-bottom: 1rem;
+    font-weight: 700;
+}
+
+.display-6 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------------------
+ * Navbar
+ * ------------------------------------------------------------------------- */
+.navbar {
+    background-color: var(--ft-surface);
+    border-bottom: 1px solid var(--ft-border);
+    box-shadow: var(--ft-shadow);
+    backdrop-filter: saturate(140%) blur(6px);
+}
+
+.navbar .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--ft-text);
+    font-weight: 700;
+}
+
+.brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ft-accent);
+    box-shadow: 0 0 0 4px rgba(var(--ft-accent-rgb), 0.15);
+}
+
+.navbar .nav-link {
+    color: var(--ft-muted);
+    font-weight: 500;
+    padding: 0.4rem 0.75rem;
+    border-radius: 8px;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link:focus {
+    color: var(--ft-text);
+}
+
+.navbar .nav-link.active {
+    color: var(--ft-accent);
+    background-color: rgba(var(--ft-accent-rgb), 0.1);
+}
+
+/* ----------------------------------------------------------------------------
+ * Cards
+ * ------------------------------------------------------------------------- */
+.card {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius);
+    box-shadow: var(--ft-shadow);
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.card:hover {
+    box-shadow: var(--ft-shadow-lg);
+    transform: translateY(-2px);
+}
+
+.card-body {
+    padding: 1.5rem;
+}
+
+.card-title {
+    font-size: 1.05rem;
+    margin-bottom: 1rem;
+}
+
+/* ----------------------------------------------------------------------------
+ * Hero metrics (dashboard)
+ * ------------------------------------------------------------------------- */
+.metric-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    color: var(--ft-muted);
+    margin-bottom: 0.25rem;
+}
+
+.metric-value {
+    font-family: "Space Grotesk", var(--bs-font-sans-serif);
+    font-size: 2.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+}
+
+.metric-value .metric-unit {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ft-muted);
+    margin-right: 0.25rem;
+}
+
+.metric-value.is-accent {
+    color: var(--ft-accent);
+}
+
+/* ----------------------------------------------------------------------------
+ * Buttons
+ * ------------------------------------------------------------------------- */
+.btn {
+    font-weight: 600;
+    border-radius: var(--ft-radius-sm);
+    padding: 0.5rem 1rem;
+}
+
+.btn-sm {
+    border-radius: 8px;
+}
+
+.btn-success,
+.btn-primary {
+    background-color: var(--ft-accent);
+    border-color: var(--ft-accent);
+    color: var(--ft-accent-contrast);
+}
+
+.btn-success:hover,
+.btn-success:focus,
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--ft-accent-hover);
+    border-color: var(--ft-accent-hover);
+    color: var(--ft-accent-contrast);
+}
+
+.btn-outline-primary,
+.btn-outline-success {
+    color: var(--ft-accent);
+    border-color: var(--ft-accent);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-success:hover {
+    background-color: var(--ft-accent);
+    border-color: var(--ft-accent);
+    color: var(--ft-accent-contrast);
+}
+
+.btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 0.2rem rgba(var(--ft-accent-rgb), 0.35);
+}
+
+/* ----------------------------------------------------------------------------
+ * Forms
+ * ------------------------------------------------------------------------- */
+.form-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ft-muted);
+    margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+    background-color: var(--ft-surface);
+    border-color: var(--ft-border);
+    color: var(--ft-text);
+    border-radius: var(--ft-radius-sm);
+    padding: 0.55rem 0.85rem;
+}
+
+.form-control::placeholder {
+    color: var(--ft-muted);
+    opacity: 0.7;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--ft-surface);
+    border-color: var(--ft-accent);
+    color: var(--ft-text);
+    box-shadow: 0 0 0 0.2rem rgba(var(--ft-accent-rgb), 0.2);
+}
+
+.form-control:disabled,
+.form-control[readonly] {
+    background-color: var(--ft-surface-2);
+    color: var(--ft-muted);
+}
+
+.form-text {
+    color: var(--ft-muted);
+}
+
+/* ----------------------------------------------------------------------------
+ * Tables
+ * ------------------------------------------------------------------------- */
+.table {
+    --bs-table-bg: var(--ft-surface);
+    --bs-table-color: var(--ft-text);
+    color: var(--ft-text);
+}
+
+/* Neutralise Bootstrap's heavy green header into a quiet, uppercase header
+ * row that fits the system (templates use `thead.table-success`). */
+.table-success {
+    --bs-table-bg: var(--ft-surface-2);
+    --bs-table-color: var(--ft-muted);
+}
+
+.table > thead th {
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ft-muted);
+    border-bottom: 1px solid var(--ft-border);
+}
+
+.table > :not(caption) > * > * {
+    border-bottom-color: var(--ft-border);
+}
+
+/* ----------------------------------------------------------------------------
+ * Progress bars
+ * ------------------------------------------------------------------------- */
+.progress {
+    background-color: var(--ft-surface-2);
+    border-radius: var(--ft-radius-pill);
+}
+
+.progress-bar {
+    border-radius: var(--ft-radius-pill);
+}
+
+.progress-thin {
+    height: 10px;
+}
+
+/* ----------------------------------------------------------------------------
+ * Alerts / modals / pagination
+ * ------------------------------------------------------------------------- */
+.alert {
+    border-radius: var(--ft-radius-sm);
+    border: 1px solid var(--ft-border);
+}
+
+.modal-content {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius);
+    box-shadow: var(--ft-shadow-lg);
+}
+
+.page-link {
+    color: var(--ft-accent);
+    border-color: var(--ft-border);
+    background-color: var(--ft-surface);
+}
+
+.page-item.active .page-link {
+    background-color: var(--ft-accent);
+    border-color: var(--ft-accent);
+    color: var(--ft-accent-contrast);
+}
+
+.page-item.disabled .page-link {
+    color: var(--ft-muted);
+    background-color: var(--ft-surface);
+    border-color: var(--ft-border);
+}
+
+/* ----------------------------------------------------------------------------
+ * Small layout utilities (replacing scattered inline styles)
+ * ------------------------------------------------------------------------- */
+.card-narrow {
+    max-width: 460px;
+}
+
+.card-narrow-wide {
+    max-width: 600px;
+}

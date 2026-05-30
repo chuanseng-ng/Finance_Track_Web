@@ -71,11 +71,22 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
   come from `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()` (memoized;
   `reload=True` re-reads YAML). `edit_table` whitelists updatable columns to prevent SQL
   injection.
-- **Templates**: Jinja2 templates in `src/templates/`, Bootstrap-based UI. All pages
-  extend `templates/base.html`, which holds the shared `<head>`, navbar (with the
-  dark-mode toggle) and script includes; child templates override the `title`,
-  `head_extra`, `nav_links`, `content`, and `scripts` blocks. Static assets live in
-  `src/static/` (served at `/static`).
+- **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
+  system. All pages extend `templates/base.html`, which holds the shared `<head>`
+  (Bootstrap CDN, Google Fonts, `static/css/app.css`), navbar (with the dark-mode
+  toggle) and script includes; child templates override the `title`, `head_extra`,
+  `nav_links`, `content`, and `scripts` blocks. `templates/_macros.html` provides the
+  shared `field` and `quick_add_card` form macros used by the dashboard's quick-add
+  cards (`{% from "_macros.html" import field, quick_add_card %}`). Static assets live
+  in `src/static/` (served at `/static`).
+- **Design system** (`src/static/css/app.css`): a "refined-fintech" theme layered on
+  Bootstrap. It defines `--ft-*` design tokens (color, shadow, radii) per theme, keyed
+  on `data-bs-theme` (light/dark), then re-points Bootstrap's own `--bs-*` variables
+  (e.g. `--bs-primary`, `--bs-success`, `--bs-body-bg`, fonts) at those tokens so
+  existing utility classes inherit the brand with no markup churn. Palette: slate/ink
+  base with a single emerald accent (`#059669` light / `#34d399` dark); Space Grotesk
+  display + Inter body; tabular-figure hero metrics (`.metric-label` / `.metric-value`).
+  Prefer extending tokens/components here over adding inline `style=` attributes.
 
 ## Configuration
 
@@ -177,11 +188,12 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 - **Dark mode** (`src/templates/base.html`, `src/static/theme.js`): the navbar carries a
   light/dark toggle. A blocking inline script in `base.html`'s `<head>` applies the
   persisted theme (`localStorage["theme"]`) to `<html data-bs-theme>` before paint to
-  avoid a flash; `theme.js` handles the toggle click, persistence, and icon swap. Plotly
-  figures are rendered with transparent `paper_bgcolor`/`plot_bgcolor` server-side
-  (`plot_routes.py`, `index_routes.py`) so there is no white box, and `theme.js`
-  `Plotly.relayout`s their font/grid colours to match the active theme on load and on
-  toggle (no page reload).
+  avoid a flash; `theme.js` handles the toggle click, persistence, and icon swap. Both
+  themes resolve through the `--ft-*` tokens in `app.css` (see **Design system** above),
+  so dark mode is a token flip rather than per-component overrides. Plotly figures are
+  rendered with transparent `paper_bgcolor`/`plot_bgcolor` server-side (`plot_routes.py`,
+  `index_routes.py`) so there is no white box, and `theme.js` `Plotly.relayout`s their
+  font/grid colours to match the active theme on load and on toggle (no page reload).
 
 ## CI
 
