@@ -37,7 +37,7 @@ FROM python:3.13-alpine
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV FLASK_APP=main.py
+ENV FLASK_APP=/app/src/main.py
 ENV FINANCE_DB_DIR=/app/data
 ENV PATH="/opt/venv/bin:$PATH"
 
