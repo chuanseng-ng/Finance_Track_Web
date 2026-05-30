@@ -210,52 +210,6 @@ Set `FLASK_SECRET_KEY` and `FINANCE_DB_DIR` as needed via `-e`.
 > **`allow_remote: true`** in `src/cfg/user_config.yaml` before building (or
 > bake/mount a config with it enabled).
 
-### Deploying on a Synology NAS
-
-Build the image **on the NAS** so its architecture matches the NAS CPU
-(avoids `exec format error` / emulation), then run it via **Container Manager**
-(auto-restart, log/port/volume UI). The first build is slow on NAS hardware
-because some wheels compile from source; later rebuilds are layer-cached.
-
-1. **Prepare config first.** `src/cfg/user_config.yaml` is gitignored and gets
-   baked into the image via `COPY . .`, so it must exist *before* you build.
-   Copy `src/cfg/user_config_copy.yaml` → `user_config.yaml`, fill in
-   `admin_username`/`admin_password` (and `api_key` if using currency
-   conversion), and set **`allow_remote: true`** (required to reach the app
-   through a published NAS port — see the warning above).
-2. **Build on the NAS** (SSH in, `cd` into the repo, or use Container Manager's
-   *Image → Build* with the project folder as context):
-   ```sh
-   docker build -t finance-track-web .
-   ```
-3. **Run via Container Manager** — create a container from the
-   `finance-track-web` image with:
-   - **Port:** host `7070` → container `7070`
-   - **Volume:** a NAS folder/named volume → **`/app/data`** (only this path —
-     never mount onto `/app` or `/app/src`, which hides `main.py`)
-   - **Environment** `FLASK_SECRET_KEY`: a fixed random string (otherwise
-     sessions/CSRF reset on every restart)
-   - **Auto-restart:** enabled (survives NAS reboots)
-
-> **Hot-swappable config (optional):** since config is baked into the image,
-> changing `allow_remote`/credentials later means a rebuild. To avoid that,
-> also mount a host copy of the config over the in-image file (read-only):
-> `-v /volume1/docker/finance/user_config.yaml:/app/src/cfg/user_config.yaml:ro`
-> (in Container Manager, add it as a second volume mapping to that exact path).
-
-**Where is the built image?** A locally built Docker image is **not a file in
-your repo folder** — it lives in the Docker daemon's storage on the NAS, under
-`/var/lib/docker/` (Synology DSM 7 puts this on `/volume1/@docker/`). You don't
-access it by path; you manage it through Docker/Container Manager. To confirm it
-built and see its size:
-```sh
-docker images finance-track-web
-```
-It appears in **Container Manager → Image** as `finance-track-web:latest`. To
-move it to another machine without rebuilding, export it with
-`docker save finance-track-web -o finance-track-web.tar` and load it elsewhere
-with `docker load -i finance-track-web.tar`.
-
 ## Version Control
 
 Note: Only the latest 5 version histories are kept.
