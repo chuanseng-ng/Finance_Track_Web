@@ -117,6 +117,13 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 **Security layers (Phase 0 hardening):**
 - The app binds to localhost-only by default (`allow_remote: false`). Set
   `allow_remote: true` in `user_config.yaml` to allow LAN/network access.
+  **Docker gotcha:** under the `false` default the `setup/auth.py` localhost
+  guard 403s any source IP that isn't `127.0.0.1`/`::1`. A published port
+  (`-p 7070:7070`) delivers host traffic from the Docker bridge gateway
+  (`172.17.0.x`), so every route — including `/healthz` and `/login` — 403s
+  from the host while the container still reports *healthy* (its `HEALTHCHECK`
+  probes from `127.0.0.1` inside the container). Enable `allow_remote: true` to
+  reach the app through a published port.
 - All routes (except `/login` and `/admin/login`) require an authenticated
   session (`session["logged_in"]`). The login gate at `/login` uses the same
   `admin_username` / `admin_password` credentials — no separate app user.

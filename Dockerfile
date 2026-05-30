@@ -1,12 +1,14 @@
-FROM python:3.13-alpine
+# syntax=docker/dockerfile:1
+
+# ---- Builder stage: compile/install deps into an isolated venv ----
+FROM python:3.13-alpine AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV FLASK_APP=main.py
-ENV FINANCE_DB_DIR=/app/data
 
-WORKDIR /app
-
+# Build toolchain — needed only if a dependency lacks a musllinux wheel and
+# must be compiled from source. Lives in the builder stage only, so none of it
+# ships in the final image.
 RUN apk add --no-cache \
     gcc \
     g++ \
@@ -17,8 +19,38 @@ RUN apk add --no-cache \
     cargo \
     make
 
+# Self-contained virtualenv we can copy wholesale into the runtime stage.
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+
+# Only pyproject.toml is required to resolve+install dependencies (the project
+# wheel itself is a thin metadata package; the app runs from the source tree
+# copied in the runtime stage). Keeping this layer free of app source means it
+# is cached across code-only changes.
 COPY pyproject.toml .
 RUN pip install --upgrade pip && pip install --prefer-binary .
+
+# ---- Runtime stage: slim image with just the venv + app source ----
+FROM python:3.13-alpine
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV FLASK_APP=main.py
+ENV FINANCE_DB_DIR=/app/data
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Shared runtime libs the musllinux wheels link against (numpy/pandas/pillow/
+# matplotlib pull in the C++/Fortran runtimes). No compilers in this stage.
+RUN apk add --no-cache \
+    libstdc++ \
+    libgcc \
+    libgomp
+
+COPY --from=builder /opt/venv /opt/venv
+
+WORKDIR /app
 
 COPY . .
 
