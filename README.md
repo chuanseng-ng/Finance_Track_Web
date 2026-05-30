@@ -181,6 +181,12 @@ docker build -t finance-track-web .
 docker build -t finance-track-web https://github.com/chuanseng-ng/Finance_Track_Web.git
 ```
 
+The image is built in two stages (`Dockerfile`): a **builder** stage carries the
+compiler toolchain (`gcc`/`g++`/`cargo`/…) and installs all dependencies into an
+isolated `/opt/venv`; the **runtime** stage copies only that venv plus the app
+source, keeping just the shared runtime libs (`libstdc++`/`libgcc`/`libgomp`).
+This drops the final image from ~1.9 GB to ~645 MB.
+
 **Run:**
 
 ```sh
@@ -191,6 +197,18 @@ App is available at [http://localhost:7070](http://localhost:7070).
 
 The `/app/data` volume persists the SQLite database files across container restarts.
 Set `FLASK_SECRET_KEY` and `FINANCE_DB_DIR` as needed via `-e`.
+
+> **⚠️ `allow_remote` + published ports:** with the secure default
+> `allow_remote: false`, the localhost guard (`setup/auth.py`) returns **403 for
+> every request** whose source IP isn't `127.0.0.1`/`::1` — *including*
+> `/healthz` and `/login`. When you publish the port (`-p 7070:7070`), browser
+> traffic reaches the app from the Docker bridge gateway (e.g. `172.17.0.1`),
+> which the guard treats as remote, so **every route 403s from your host**. The
+> container's own `HEALTHCHECK` still passes because it calls from inside the
+> container (`127.0.0.1`), so the container reports *healthy* while the UI is
+> unreachable. To use the app through a published port, set
+> **`allow_remote: true`** in `src/cfg/user_config.yaml` before building (or
+> bake/mount a config with it enabled).
 
 ## Version Control
 
