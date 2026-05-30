@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Expense List{% endblock %}
 {% block nav_links %}
-<li class="nav-item"><a class="nav-link active" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
+<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
@@ -148,7 +148,7 @@
                         <label class="form-label">Price SGD</label>
                         <input type="number" id="edit-price_sgd" class="form-control" step="0.01" min="0">
                     </div>
-                    <div id="edit-error" class="text-danger small mt-1" style="display:none;"></div>
+                    <div id="edit-error" class="text-danger small mt-1 d-none" role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -176,7 +176,7 @@
             document.getElementById('edit-price').value = row.dataset.price;
             document.getElementById('edit-currency').value = row.dataset.currency;
             document.getElementById('edit-price_sgd').value = row.dataset.price_sgd;
-            document.getElementById('edit-error').style.display = 'none';
+            document.getElementById('edit-error').classList.add('d-none');
             editModal.show();
         }
 
@@ -185,7 +185,7 @@
             const year = document.getElementById('edit-year').value;
             const fields = ['date', 'category', 'item', 'location', 'price', 'currency', 'price_sgd'];
             const errEl = document.getElementById('edit-error');
-            errEl.style.display = 'none';
+            errEl.classList.add('d-none');
 
             for (const col of fields) {
                 const value = document.getElementById(`edit-${col}`).value;
@@ -197,7 +197,7 @@
                 const data = await resp.json();
                 if (!data.success) {
                     errEl.textContent = data.error || 'Save failed.';
-                    errEl.style.display = '';
+                    errEl.classList.remove('d-none');
                     return;
                 }
             }

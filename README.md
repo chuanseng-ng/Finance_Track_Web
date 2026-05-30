@@ -34,7 +34,7 @@ A simple web-based personal finance tracker built with Flask.
 - Salary management to calculate remaining spending power
 - Monthly and yearly Plotly expense graphs
 - Custom date-range expense graph (spans multiple years)
-- Bootstrap-based web UI with a light/dark mode toggle (persisted in `localStorage`)
+- Refined-fintech web UI (custom Bootstrap design system) with a light/dark mode toggle (persisted in `localStorage`)
 - Docker containerization
 - Legacy database import from Excel (specific format)
 - Admin panel with session-based auth and date-range pre-filtering
@@ -64,7 +64,8 @@ Finance_Track_Web/
 │   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin, health
 │   ├── setup/            # DB init (setup_db.py), migrations (migrations.py), config/currency (setup_stg.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
-│   ├── templates/        # Jinja2 / Bootstrap HTML templates
+│   ├── templates/        # Jinja2 templates (base.html, _macros.html, pages)
+│   ├── static/           # css/app.css design system, theme.js
 │   └── cfg/              # user_config.yaml (gitignored, sensitive)
 ├── tests/                # pytest suite mirroring src/ structure
 ├── data/                 # Per-year SQLite files: expenses_{year}.db (gitignored)
@@ -197,11 +198,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V5.0 | Refined-fintech design system | Custom `static/css/app.css` with `--ft-*` design tokens (light/dark) re-mapping Bootstrap variables, Space Grotesk + Inter fonts, emerald accent, hero metrics; `_macros.html` form macros dedupe the dashboard quick-add forms; inline styles extracted to classes |
 | V4.9 | Phase 4 Dark mode | Shared `base.html` layout for all templates, navbar light/dark toggle persisted in `localStorage` via `static/theme.js`, transparent theme-aware Plotly charts |
 | V4.4 | Phase 3 Engineering / CI | Consolidated CI workflow (Python 3.10/3.11/3.12), `pyproject.toml` as sole dependency source, strict `mypy` across `src/`, `pre-commit` hooks, real-SQLite integration tests replacing route-layer mocks |
 | V4.3 | Phase 2 Data & Correctness | Multi-year ATTACH for recurring/salary/custom-plot reads, hand-rolled `PRAGMA user_version` migration runner, `/healthz` endpoint with Docker `HEALTHCHECK`, lazy config accessors (`get_api_url` / `get_admin_credentials`) |
 | V4.2 | Phase 1 Core UX | Expense list with search/filter/pagination, inline edit/delete, per-category breakdown chart, monthly budget management with progress bars, CSV/XLSX export |
-| V4.1 | src/ migration & infra hardening | Moved source to `src/`, deterministic `data/` DB directory, Dockerfile fix (port 7070, non-root user), connection cleanup, input validation, env-var secret key |
 
 ## References
 
@@ -209,6 +210,7 @@ Note: Only the latest 5 version histories are kept.
 - [Flask](https://flask.palletsprojects.com/) — web framework
 - [Plotly](https://plotly.com/python/) — interactive charts
 - [Bootstrap 5](https://getbootstrap.com/) — UI framework
+- [Google Fonts](https://fonts.google.com/) — Space Grotesk (display) + Inter (body)
 
 ## License
 

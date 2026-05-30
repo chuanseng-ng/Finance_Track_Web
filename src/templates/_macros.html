@@ -1,0 +1,38 @@
+{#
+  Shared form macros.
+
+  `field` renders a labelled input row; `quick_add_card` wraps a {% call %}
+  body of fields into the dashboard's quick-add card chrome (title, form,
+  submit + clear buttons). The input `id`s are passed through unchanged so the
+  page's existing JS (which looks them up by id) keeps working.
+#}
+
+{% macro field(label, id, type='text', value='', required=true, step=none, min=none, pattern=none, title=none) -%}
+<div class="mb-3">
+    <label for="{{ id }}" class="form-label">{{ label }}</label>
+    <input type="{{ type }}" id="{{ id }}" class="form-control"
+           {% if value %}value="{{ value }}"{% endif %}
+           {% if required %}required{% endif %}
+           {% if step is not none %}step="{{ step }}"{% endif %}
+           {% if min is not none %}min="{{ min }}"{% endif %}
+           {% if pattern is not none %}pattern="{{ pattern }}"{% endif %}
+           {% if title is not none %}title="{{ title }}"{% endif %}>
+</div>
+{%- endmacro %}
+
+{% macro quick_add_card(title, form_id, submit_label) -%}
+<div class="col-md-4">
+    <div class="card h-100">
+        <div class="card-body">
+            <h4 class="card-title">{{ title }}</h4>
+            <form id="{{ form_id }}">
+                {{ caller() }}
+                <div class="d-grid gap-2 mt-3">
+                    <button type="submit" class="btn btn-success">{{ submit_label }}</button>
+                    <button type="reset" class="btn btn-outline-secondary">Clear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{%- endmacro %}

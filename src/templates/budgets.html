@@ -3,7 +3,7 @@
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
-<li class="nav-item"><a class="nav-link active" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
+<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
 {% endblock %}
 {% block content %}
@@ -21,7 +21,7 @@
         <h3>Monthly Budgets — {{ year }}</h3>
 
         <!-- Add / edit budget form -->
-        <div class="card shadow-sm mb-4" style="max-width: 460px;">
+        <div class="card mb-4 card-narrow">
             <div class="card-body">
                 <h5 class="card-title">Add / Update Budget</h5>
                 <div class="mb-2">
@@ -32,14 +32,14 @@
                     <label class="form-label">Monthly Amount (SGD)</label>
                     <input type="number" id="b-amount" class="form-control" step="0.01" min="0" placeholder="500.00">
                 </div>
-                <div id="b-error" class="text-danger small mb-2" style="display:none;"></div>
+                <div id="b-error" class="text-danger small mb-2 d-none" role="alert"></div>
                 <button class="btn btn-success w-100" onclick="saveBudget()">Save Budget</button>
             </div>
         </div>
 
         <!-- Existing budgets table -->
         {% if budgets %}
-        <div class="table-responsive" style="max-width: 600px;">
+        <div class="table-responsive card-narrow-wide">
             <table class="table table-striped table-sm align-middle">
                 <thead class="table-success">
                     <tr>
@@ -75,10 +75,10 @@
             const category = document.getElementById('b-category').value.trim();
             const monthly_amount = document.getElementById('b-amount').value;
             const errEl = document.getElementById('b-error');
-            errEl.style.display = 'none';
+            errEl.classList.add('d-none');
             if (!category || !monthly_amount) {
                 errEl.textContent = 'Category and amount are required.';
-                errEl.style.display = '';
+                errEl.classList.remove('d-none');
                 return;
             }
             const resp = await fetch('/budgets', {
@@ -91,7 +91,7 @@
                 location.reload();
             } else {
                 errEl.textContent = data.error || 'Save failed.';
-                errEl.style.display = '';
+                errEl.classList.remove('d-none');
             }
         }
 
