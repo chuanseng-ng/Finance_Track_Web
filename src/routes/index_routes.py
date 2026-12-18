@@ -197,7 +197,7 @@ def index() -> ResponseReturnValue:
                 plot_bgcolor="rgba(0,0,0,0)",
                 height=300,
             )
-            category_chart_html = fig.to_html(full_html=False, include_plotlyjs="cdn")
+            category_chart_html = fig.to_html(full_html=False, include_plotlyjs=False)
         else:
             category_chart_html = None
 

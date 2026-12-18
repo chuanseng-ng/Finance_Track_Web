@@ -17,6 +17,9 @@ from setup.setup_db import get_db, get_multi_year_db
 
 plot_bp = Blueprint("plot", __name__)
 
+# Design-system accent (--ft-accent in static/css/app.css, light theme).
+ACCENT_COLOR = "#059669"
+
 
 @plot_bp.route("/plot_expenditure")
 def plot_expenditure() -> ResponseReturnValue:
@@ -51,7 +54,7 @@ def plot_expenditure() -> ResponseReturnValue:
                 y=month_expenses,
                 mode="lines+markers",
                 marker=dict(size=8),
-                line=dict(color="blue"),
+                line=dict(color=ACCENT_COLOR),
                 hovertemplate=(
                     "<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
                 ),
@@ -66,7 +69,9 @@ def plot_expenditure() -> ResponseReturnValue:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
         )
-        month_plot_html: str = month_fig.to_html(full_html=False)
+        month_plot_html: str = month_fig.to_html(
+            full_html=False, include_plotlyjs=False
+        )
 
         month_names = [
             "Jan",
@@ -92,7 +97,7 @@ def plot_expenditure() -> ResponseReturnValue:
                 y=year_expenses,
                 mode="lines+markers",
                 marker=dict(size=8),
-                line=dict(color="green"),
+                line=dict(color=ACCENT_COLOR),
                 hovertemplate=(
                     "<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
                 ),
@@ -106,7 +111,7 @@ def plot_expenditure() -> ResponseReturnValue:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
         )
-        year_plot_html: str = year_fig.to_html(full_html=False)
+        year_plot_html: str = year_fig.to_html(full_html=False, include_plotlyjs=False)
 
         return render_template(
             "graph_plot.html",
@@ -163,7 +168,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
                 y=expenses,
                 mode="lines+markers",
                 marker={"size": 8},
-                line={"color": "blue"},
+                line={"color": ACCENT_COLOR},
                 hovertemplate=(
                     "<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
                 ),
@@ -179,7 +184,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             plot_bgcolor="rgba(0,0,0,0)",
         )
 
-        plot_html: str = fig.to_html(full_html=False)
+        plot_html: str = fig.to_html(full_html=False, include_plotlyjs=False)
 
         return render_template(
             "custom_plot.html",
@@ -228,7 +233,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
                 plot_bgcolor="rgba(0,0,0,0)",
             )
 
-        plot_html = fig.to_html(full_html=False)
+        plot_html = fig.to_html(full_html=False, include_plotlyjs=False)
         return render_template(
             "category_breakdown.html",
             plot_html=plot_html,
