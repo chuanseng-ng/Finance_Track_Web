@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from datetime import datetime, timedelta
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -77,3 +80,28 @@ def test_delete_permanently_from_recently_deleted(logged_in_page: Page) -> None:
     expect(deleted).to_have_count(0)
     page.reload()
     expect(page.locator("tbody tr").filter(has_text="Balloon")).to_have_count(0)
+
+
+@pytest.mark.browser_context_args(timezone_id="Asia/Singapore")
+def test_recently_deleted_shows_local_time(logged_in_page: Page) -> None:
+    """deleted_at (stored UTC) is shown in the browser's zone (UTC+8 here)."""
+    page = logged_in_page
+    add_expense_via_dashboard(page, item="Compass", price="5.00", location="Store")
+    open_expenses(page)
+    expense_row(page, "Compass").get_by_role("button", name="Delete").click()
+    expect(expense_row(page, "Compass")).to_have_count(0)
+
+    page.goto("/deleted")
+    stamp = (
+        page.locator("tbody tr")
+        .filter(has_text="Compass @ Store")
+        .locator("time[data-ft-localtime]")
+    )
+    expect(stamp).to_have_class(re.compile(r"\bft-localized\b"))
+    iso = stamp.get_attribute("datetime")
+    assert iso and iso.endswith("Z")
+    utc = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+    local = (utc + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+    expect(stamp).to_have_text(f"{local} GMT+8")
+    # The raw UTC text survives only as the hover title.
+    assert stamp.get_attribute("title") == f"{utc:%Y-%m-%d %H:%M:%S} UTC"

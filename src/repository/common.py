@@ -41,6 +41,18 @@ def deleted_stamp(now: datetime | None = None) -> str:
     return moment.strftime(DELETED_AT_FORMAT)
 
 
+def deleted_at_iso(stamp: str | None) -> str | None:
+    """Return a ``deleted_at`` stamp as ISO-8601 UTC (``...Z``), or None if malformed.
+
+    Used for ``<time datetime>`` so the browser can show the viewer's local time.
+    """
+    try:
+        moment = datetime.strptime(stamp or "", DELETED_AT_FORMAT)
+    except ValueError:
+        return None
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 # A row is active in [range_start, range_end] when it started on/before the
 # range end and is open-ended ('') or ends on/after the range start. Shared by
 # recurring_expenses and salary, which both span years.

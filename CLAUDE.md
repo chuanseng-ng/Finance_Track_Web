@@ -309,7 +309,8 @@ the data dir and the process uid/gid if it cannot be written.
   `theme.js`) calls `Plotly.newPlot`.
 - Page scripts: `dashboard.js` (quick-add forms, custom range, budget notification),
   `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
-  (admin DataTables grid), `plots.js`, `theme.js`, `undo.js`.
+  (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,
+  `theme.js`, `undo.js`.
 - Tests: `tests/setup/test_security_headers.py` (nonce per request and matching the
   page, no unsafe sources, no inline handlers / un-nonced scripts on any page). The e2e
   `page` fixture (`tests/e2e/conftest.py:watch_csp`) fails a test on any console message
@@ -422,6 +423,9 @@ the data dir and the process uid/gid if it cannot be written.
   `base.html` for logged-in users) lists deleted rows of all three kinds, newest
   first; `POST /deleted/<kind>/<id>/purge` permanently deletes one soft-deleted row
   (`kind` is `expense` / `recurring` / `budget`; live rows are never purged).
+  The Deleted column renders `<time datetime="…Z" data-ft-localtime>` (ISO-8601 UTC via
+  `common.deleted_at_iso()`, with `YYYY-MM-DD HH:MM:SS UTC` text as the no-JS fallback
+  and title); `static/localtime.js` rewrites it in the viewer's local time zone.
 - **Retention**: `repository.trash.RETENTION_DAYS` (30). `trash.purge_expired(now)`
   hard-deletes rows with `deleted_at` older than the cutoff; it probes read-only
   first, so it is cheap when nothing is due. Triggered by

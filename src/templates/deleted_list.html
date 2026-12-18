@@ -25,7 +25,7 @@
                         <th>Category</th>
                         <th>Description</th>
                         <th>Amount</th>
-                        <th>Deleted (UTC)</th>
+                        <th>Deleted</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -38,7 +38,15 @@
                         <td class="cell-category">{{ item.category }}</td>
                         <td class="cell-description">{{ item.description }}</td>
                         <td class="cell-amount">{{ "%.2f"|format(item.amount) }} {{ item.currency }}</td>
-                        <td class="cell-deleted_at">{{ item.deleted_at }}</td>
+                        <td class="cell-deleted_at">
+                            {#- UTC text is the no-JS fallback; static/localtime.js
+                                rewrites it in the viewer's local time. -#}
+                            {%- if row.deleted_iso -%}
+                            <time datetime="{{ row.deleted_iso }}" data-ft-localtime title="{{ item.deleted_at }} UTC">{{ item.deleted_at }} UTC</time>
+                            {%- else -%}
+                            {{ item.deleted_at }}
+                            {%- endif -%}
+                        </td>
                         <td>
                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
                                     data-ft-restore="{{ row.restore_url }}">Restore</button>
@@ -52,4 +60,7 @@
             </table>
         </div>
     </main>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='localtime.js') }}"></script>
 {% endblock %}

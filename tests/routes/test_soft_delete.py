@@ -311,6 +311,37 @@ def test_deleted_page_lists_all_kinds(logged_in_client, tmp_db_dir, monkeypatch)
     assert "onclick" not in body
 
 
+def test_deleted_page_marks_up_utc_time_for_local_display(
+    logged_in_client, tmp_db_dir, monkeypatch
+):
+    """deleted_at is emitted as an ISO-8601 UTC <time> with a readable fallback."""
+    seed_expense(logged_in_client, date=_DAY1, item="Lunch")
+    row_id = _id(tmp_db_dir, "expenses")
+    _set_clock(monkeypatch, datetime(2026, 5, 1, 12, 34, 56, tzinfo=timezone.utc))
+    logged_in_client.post(f"/expense/{row_id}/delete", json={"year": _YEAR})
+
+    body = logged_in_client.get("/deleted").data.decode()
+    assert (
+        '<time datetime="2026-05-01T12:34:56Z" data-ft-localtime '
+        'title="2026-05-01 12:34:56 UTC">2026-05-01 12:34:56 UTC</time>'
+    ) in body
+    assert "<th>Deleted</th>" in body
+    assert '<script src="/static/localtime.js"></script>' in body
+
+
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [
+        ("2026-05-01 12:34:56", "2026-05-01T12:34:56Z"),
+        ("2026-05-01", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_deleted_at_iso(stamp, expected):
+    assert common.deleted_at_iso(stamp) == expected
+
+
 def test_deleted_page_empty(logged_in_client):
     body = logged_in_client.get("/deleted").data.decode()
     assert "Nothing has been deleted recently." in body
