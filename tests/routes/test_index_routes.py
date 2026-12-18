@@ -205,9 +205,8 @@ def test_upload_excel_imports_rows(admin_client):
 def test_upload_excel_passes_file_object_not_path(mock_update, admin_client):
     """The importer receives an in-memory file object, never a path string."""
     _upload(admin_client, _xlsx_bytes())
-    source, year = mock_update.call_args.args
+    (source,) = mock_update.call_args.args
     assert isinstance(source, io.BytesIO)
-    assert year == 2025
 
 
 @patch("routes.index_routes.update_database_from_excel")
@@ -313,14 +312,13 @@ def test_expenses_list_invalid_year(logged_in_client):
     assert response.status_code == 200
 
 
-def _insert_raw_expense(year_file, expense_date, cents, category="Food"):
-    """Insert directly into a year file, bypassing the routes (e.g. a misfiled
-    row from an Excel import or an old cross-year edit)."""
+def _insert_raw_expense(expense_date, cents, category="Food"):
+    """Insert directly into the DB, bypassing the routes."""
     from contextlib import closing
 
     from setup.setup_db import get_db
 
-    with closing(get_db(year_file)) as conn:
+    with closing(get_db()) as conn:
         conn.execute(
             "INSERT INTO expenses (date, category, item, location, price, "
             "currency, price_sgd) VALUES (?, ?, 'x', 'y', ?, 'SGD', ?)",
@@ -330,10 +328,10 @@ def _insert_raw_expense(year_file, expense_date, cents, category="Food"):
 
 
 def test_index_month_queries_filter_by_year(logged_in_client):
-    """A wrong-year row in the current year's file (same month number) must not
-    be counted in this month's spend (#145)."""
-    _insert_raw_expense(_YEAR, f"{_YEAR}-{_MONTH}-02", 1234)
-    _insert_raw_expense(_YEAR, f"{_YEAR - 1}-{_MONTH}-02", 999999, category="Ghost")
+    """Last year's row with the same month number must not be counted in this
+    month's spend (#145)."""
+    _insert_raw_expense(f"{_YEAR}-{_MONTH}-02", 1234)
+    _insert_raw_expense(f"{_YEAR - 1}-{_MONTH}-02", 999999, category="Ghost")
     response = logged_in_client.get("/")
     assert response.status_code == 200
     assert b'<span class="metric-unit">SGD</span>12.34' in response.data

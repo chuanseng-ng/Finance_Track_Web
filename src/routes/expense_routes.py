@@ -92,12 +92,12 @@ def add_expense() -> ResponseReturnValue:
 
 @expense_bp.route("/expense/<int:expense_id>/edit", methods=["POST"])
 def edit_expense(expense_id: int) -> ResponseReturnValue:
-    """Edit an expense, keeping price_sgd consistent and the row in the right file.
+    """Edit an expense, keeping price_sgd consistent.
 
     - Changing price or currency re-runs conversion and updates price, currency
       and price_sgd together.
-    - Changing the date into another year moves the row to that year's DB file.
-      The response carries the row's (possibly new) ``id`` and ``year``.
+    - Changing the date into another year keeps the row (and id); the response
+      carries its ``id``, new ``year`` and ``moved`` (the year changed).
 
     See :func:`repository.expenses.edit_expense`.
     """

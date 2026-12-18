@@ -1,4 +1,4 @@
-"""Tests for the cross-year repositories: recurring, salary, budgets, system."""
+"""Tests for rows that span years: recurring, salary, budgets, system."""
 
 import sqlite3
 from contextlib import closing
@@ -10,7 +10,6 @@ from repository import budgets as budget_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from repository.common import active_rows, year_of
-from setup.setup_db import db_exists
 
 
 def _recurring(start="2025-01-01", end="", ori=120, cur="SGD", monthly=10, **kw):
@@ -26,8 +25,12 @@ def _recurring(start="2025-01-01", end="", ori=120, cur="SGD", monthly=10, **kw)
     )
 
 
+def _db(tmp_db_dir):
+    return closing(sqlite3.connect(str(tmp_db_dir / "finance.db")))
+
+
 def test_year_of_validates():
-    """year_of routes a date to its (validated) year."""
+    """year_of returns a date's (validated) year."""
     assert year_of("2025-06-01") == 2025
     with pytest.raises(ValueError):
         year_of("1999-01-01")
@@ -37,13 +40,13 @@ def test_year_of_validates():
 
 def test_active_rows_filters_on_range_across_years(tmp_db_dir):
     """Active = started by range end and open-ended or ending after range start."""
+    assert active_rows("salary", ("amount",), "2025-01-01", "2025-01-31") == []
     _recurring(start="2024-06-01", end="", item="open")
     _recurring(start="2024-01-01", end="2024-12-31", item="ended")
     _recurring(start="2025-03-01", end="2025-12-31", item="current")
     _recurring(start="2025-09-01", end="", item="future")
     items = active_rows("recurring_expenses", ("item",), "2025-03-01", "2025-03-31")
     assert sorted(r[0] for r in items) == ["current", "open"]
-    assert active_rows("salary", ("amount",), "2025-01-01", "2025-01-31", []) == []
 
 
 def test_recurring_active_totals_sum_cents(tmp_db_dir):
@@ -61,6 +64,12 @@ def test_recurring_active_totals_sum_cents(tmp_db_dir):
 
 def test_recurring_crud(tmp_db_dir):
     """List (newest first, dollars), read start date, update and delete."""
+    assert recurring_repo.list_recurring() == []
+    assert recurring_repo.delete_recurring(2024, 1) is False
+    with pytest.raises(RecordNotFound):
+        recurring_repo.get_start_date(2024, 1)
+    assert not (tmp_db_dir / "finance.db").exists()
+
     _recurring(start="2024-02-01", item="old", ori=12.34)
     _recurring(start="2025-02-01", item="new")
     rows = recurring_repo.list_recurring()
@@ -73,72 +82,79 @@ def test_recurring_crud(tmp_db_dir):
     assert recurring_repo.update_recurring(
         2024, old_id, "2024-12-31", "Bills", "older", "Shop", 20, "SGD", 1.5
     )
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2024.db"))) as conn:
+    with _db(tmp_db_dir) as conn:
         assert conn.execute(
-            "SELECT end_date, item, ori_price, price_sgd FROM recurring_expenses"
+            "SELECT end_date, item, ori_price, price_sgd FROM recurring_expenses "
+            "WHERE id = ?",
+            (old_id,),
         ).fetchone() == ("2024-12-31", "older", 2000, 150)
     assert not recurring_repo.update_recurring(
         2024, 999, "", "a", "b", "c", 1, "SGD", 1
     )
+    # Ids are scoped to the start date's year (the year the list shows).
+    assert not recurring_repo.update_recurring(
+        2025, old_id, "", "a", "b", "c", 1, "SGD", 1
+    )
+    with pytest.raises(RecordNotFound):
+        recurring_repo.get_start_date(2025, old_id)
+    assert recurring_repo.delete_recurring(2025, old_id) is False
 
     assert recurring_repo.delete_recurring(2024, old_id) is True
     assert recurring_repo.delete_recurring(2024, old_id) is False
     with pytest.raises(RecordNotFound):
         recurring_repo.get_start_date(2024, old_id)
-    with pytest.raises(RecordNotFound):
-        recurring_repo.get_start_date(2019, 1)
-    assert recurring_repo.delete_recurring(2019, 1) is False
-    assert not db_exists(2019)
 
 
-def test_salary_add_closes_open_salary_in_other_years(tmp_db_dir):
-    """A new salary closes the open-ended one, even in another year's file."""
+def test_salary_add_closes_open_salary_from_earlier_years(tmp_db_dir):
+    """A new salary closes the open-ended one, whatever year it started in."""
     salary_repo.add_salary("2024-01-01", "2023-12-31", 5000, 5000, "SGD")
     salary_repo.add_salary("2025-04-01", "2025-03-31", 6000.5, 4500, "USD")
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2024.db"))) as conn:
-        assert conn.execute("SELECT end_date FROM salary").fetchone() == ("2025-03-31",)
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with _db(tmp_db_dir) as conn:
         assert conn.execute(
-            "SELECT end_date, amount, ori_amount, currency FROM salary"
-        ).fetchone() == ("", 600050, 450000, "USD")
+            "SELECT start_date, end_date, amount, ori_amount, currency FROM salary "
+            "ORDER BY id"
+        ).fetchall() == [
+            ("2024-01-01", "2025-03-31", 500000, 500000, "SGD"),
+            ("2025-04-01", "", 600050, 450000, "USD"),
+        ]
     assert salary_repo.active_total("2025-03-01", "2025-03-31") == 5000.0
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 6000.5
 
 
 def test_budgets_crud_and_ordering(tmp_db_dir):
-    """Upsert replaces by category; listing is in dollars, optionally ordered."""
+    """Upsert replaces by (year, category); listing is in dollars, per year."""
+    assert budget_repo.delete_budget(2025, 1) is False  # no database yet
     budget_repo.upsert_budget(2025, "Travel", 100)
     budget_repo.upsert_budget(2025, "Food", "250.75")
     budget_repo.upsert_budget(2025, "Travel", 150)
+    budget_repo.upsert_budget(2024, "Travel", 80)
     assert [b[1:] for b in budget_repo.list_budgets(2025)] == [
         ("Food", 250.75),
         ("Travel", 150.0),
     ]
+    assert [b[1:] for b in budget_repo.list_budgets(2024)] == [("Travel", 80.0)]
     assert [b[1] for b in budget_repo.list_budgets(2025, ordered=False)] == [
         "Travel",
         "Food",
     ]
     food_id = budget_repo.list_budgets(2025)[0][0]
+    assert budget_repo.delete_budget(2024, food_id) is False  # other year
     assert budget_repo.delete_budget(2025, food_id) is True
     assert budget_repo.delete_budget(2025, food_id) is False
-    assert budget_repo.delete_budget(2019, 1) is False
     assert budget_repo.list_budgets(2019) == []
-    assert not db_exists(2019)
 
 
 def test_budget_alert_log_dedupes_and_forgets(tmp_db_dir):
     """record_alerts returns only new categories; forget_alerts allows a retry."""
-    first = budget_repo.record_alerts(2025, "2025-05", 90, "t", ["Food", "Fun"])
+    first = budget_repo.record_alerts("2025-05", 90, "t", ["Food", "Fun"])
     assert first == ["Food", "Fun"]
-    assert budget_repo.record_alerts(2025, "2025-05", 90, "t", ["Food"]) == []
-    assert budget_repo.record_alerts(2025, "2025-06", 90, "t", ["Food"]) == ["Food"]
-    budget_repo.forget_alerts(2025, "2025-05", ["Food"])
-    assert budget_repo.record_alerts(2025, "2025-05", 90, "t", ["Food", "Fun"]) == [
-        "Food"
-    ]
+    assert budget_repo.record_alerts("2025-05", 90, "t", ["Food"]) == []
+    assert budget_repo.record_alerts("2025-06", 90, "t", ["Food"]) == ["Food"]
+    budget_repo.forget_alerts("2025-05", ["Food"])
+    assert budget_repo.record_alerts("2025-05", 90, "t", ["Food", "Fun"]) == ["Food"]
 
 
-def test_ping_creates_and_probes_year_file(tmp_db_dir):
-    """ping() opens (creating if needed) the year's DB and runs a query."""
-    system.ping(2025)
-    assert db_exists(2025)
+def test_ping_creates_and_probes_database(tmp_db_dir):
+    """ping() opens (creating if needed) the DB and runs a query."""
+    system.ping()
+    assert (tmp_db_dir / "finance.db").is_file()

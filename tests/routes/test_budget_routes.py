@@ -32,7 +32,7 @@ def test_upsert_budget_create(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"success": True}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute(
             "SELECT category, monthly_amount FROM budgets WHERE category='Food'"
         ).fetchone()
@@ -49,7 +49,7 @@ def test_upsert_budget_overwrite(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"success": True}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute(
             "SELECT monthly_amount FROM budgets WHERE category='Food'"
         ).fetchone()
@@ -72,7 +72,7 @@ def test_upsert_budget_no_body(logged_in_client):
 def test_delete_budget_success(logged_in_client, tmp_db_dir):
     """POST /budgets/<id>/delete removes the budget row."""
     seed_budget(logged_in_client, category="Food", monthly_amount=500.0, year=2025)
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM budgets WHERE category='Food'").fetchone()
     budget_id = row[0]
 
@@ -80,7 +80,7 @@ def test_delete_budget_success(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"success": True}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         count = conn.execute(
             "SELECT COUNT(*) FROM budgets WHERE id=?", (budget_id,)
         ).fetchone()[0]

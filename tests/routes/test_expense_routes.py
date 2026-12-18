@@ -14,7 +14,7 @@ def test_add_expense_success(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"message": "Expense added successfully"}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute(
             "SELECT category, item, price_sgd FROM expenses WHERE date='2025-05-01'"
         ).fetchone()
@@ -56,7 +56,7 @@ def test_add_expense_conversion_failure(logged_in_client, monkeypatch):
 def test_edit_expense_success(logged_in_client, tmp_db_dir):
     """POST /expense/<id>/edit updates the field in the DB."""
     seed_expense(logged_in_client)
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
     expense_id = row[0]
 
@@ -72,7 +72,7 @@ def test_edit_expense_success(logged_in_client, tmp_db_dir):
         "moved": False,
     }
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         updated = conn.execute(
             "SELECT item FROM expenses WHERE id=?", (expense_id,)
         ).fetchone()
@@ -110,7 +110,7 @@ def test_edit_expense_not_found(logged_in_client):
 def test_delete_expense_success(logged_in_client, tmp_db_dir):
     """POST /expense/<id>/delete removes the row from the DB."""
     seed_expense(logged_in_client)
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
     expense_id = row[0]
 
@@ -118,7 +118,7 @@ def test_delete_expense_success(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"success": True}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         count = conn.execute(
             "SELECT COUNT(*) FROM expenses WHERE id=?", (expense_id,)
         ).fetchone()[0]
@@ -145,7 +145,7 @@ def test_delete_expense_no_json(logged_in_client):
 
 
 def _row(tmp_db_dir, year, expense_id):
-    with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
             "SELECT date, item, price, currency, price_sgd FROM expenses WHERE id=?",
             (expense_id,),
@@ -256,44 +256,44 @@ def test_edit_date_same_year(logged_in_client, tmp_db_dir):
     assert _row(tmp_db_dir, 2025, 1)[0] == "2025-12-31"
 
 
-def test_edit_date_into_other_year_moves_row(logged_in_client, tmp_db_dir):
-    """Changing the year moves the row to that year's file instead of orphaning it."""
+def test_edit_date_into_other_year_keeps_row(logged_in_client, tmp_db_dir):
+    """Changing the year updates the row in place: same id, listed under the
+    new year (and no longer under the old one)."""
     seed_expense(logged_in_client, item="Moved", price=12.5)
     seed_expense(logged_in_client, date="2024-01-01", item="Existing")
     resp = _edit(logged_in_client, 1, 2025, date="2024-03-05", item="Moved!")
     assert resp.status_code == 200
-    body = resp.json
-    assert body["moved"] is True and body["year"] == 2024
-    new_id = body["id"]
+    assert resp.json == {"success": True, "id": 1, "year": 2024, "moved": True}
 
-    assert _row(tmp_db_dir, 2025, 1) is None
-    assert _row(tmp_db_dir, 2024, new_id) == ("2024-03-05", "Moved!", 1250, "SGD", 1250)
+    assert _row(tmp_db_dir, 2024, 1) == ("2024-03-05", "Moved!", 1250, "SGD", 1250)
     assert b"Moved!" in logged_in_client.get("/expenses?year=2024").data
     assert b"Moved!" not in logged_in_client.get("/expenses?year=2025").data
+    # Further edits/deletes address it under its new year.
+    assert _edit(logged_in_client, 1, 2025, item="x").status_code == 404
+    resp = logged_in_client.post("/expense/1/delete", json={"year": 2024})
+    assert resp.status_code == 200
+    assert _row(tmp_db_dir, 2024, 1) is None
 
 
-def test_edit_date_move_rolls_back_target_on_source_failure(
+def test_edit_date_db_failure_leaves_row_unchanged(
     logged_in_client, tmp_db_dir, monkeypatch
 ):
-    """If deleting from the source fails, the target insert is undone."""
+    """If the UPDATE cannot run, the edit fails (500) and the row is unchanged."""
     import repository.expenses as er
 
     seed_expense(logged_in_client)
     real_get_db = er.get_db
     calls = {"n": 0}
 
-    def flaky_get_db(year):
-        conn = real_get_db(year)
-        if year == 2025:
-            calls["n"] += 1
-            if calls["n"] == 2:  # 1st = read the row, 2nd = delete from source
-                conn.close()
-                raise sqlite3.OperationalError("database is locked")
+    def flaky_get_db():
+        conn = real_get_db()
+        calls["n"] += 1
+        if calls["n"] == 2:  # 1st = read the row, 2nd = the UPDATE
+            conn.close()
+            raise sqlite3.OperationalError("database is locked")
         return conn
 
     monkeypatch.setattr(er, "get_db", flaky_get_db)
     resp = _edit(logged_in_client, 1, 2025, date="2024-03-05")
     assert resp.status_code == 500
-    assert _row(tmp_db_dir, 2025, 1) is not None
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2024.db"))) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0] == 0
+    assert _row(tmp_db_dir, 2025, 1)[0] == "2025-05-01"

@@ -58,8 +58,8 @@ def index() -> ResponseReturnValue:
         cat_rows: list[Any] = summary.by_category
         budget_rows: list[Any] = budget_repo.list_budgets(current_year, ordered=False)
 
-        # Recurring expenses and salary span year boundaries, so they are read
-        # across all known year DBs.
+        # Recurring expenses and salary span year boundaries: they are matched
+        # on their active date range, not on a year.
         recurring = recurring_repo.active_totals(month_start, month_end)
         month_recur_spend: float = recurring.total_sgd
         recur_currency_rows: list[Any] = recurring.by_currency
@@ -209,7 +209,7 @@ def _send_budget_alert_emails(
     try:
         new_categories = set(
             budget_repo.record_alerts(
-                year, period, threshold, sent_at, [a["category"] for a in alerts]
+                period, threshold, sent_at, [a["category"] for a in alerts]
             )
         )
         new_alerts = [a for a in alerts if a["category"] in new_categories]
@@ -218,7 +218,7 @@ def _send_budget_alert_emails(
         if not send_budget_alert_email(new_alerts):
             # Email failed to send: roll back the log rows so the next
             # dashboard load can retry instead of silently dropping alerts.
-            budget_repo.forget_alerts(year, period, [a["category"] for a in new_alerts])
+            budget_repo.forget_alerts(period, [a["category"] for a in new_alerts])
     except sqlite3.DatabaseError:
         logger.exception("Failed to record/send budget alerts")
 
@@ -245,7 +245,7 @@ def request_too_large(_err: Exception) -> ResponseReturnValue:
 
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
 def upload_excel() -> ResponseReturnValue:
-    """Upload an .xlsx workbook (admin only) and import it into a year's DB."""
+    """Upload an .xlsx workbook (admin only) and import it into the DB."""
     if not session.get("admin_logged_in"):
         flash("Please log in as admin to import Excel data.", "warning")
         return redirect(url_for("admin.login"))
@@ -283,7 +283,8 @@ def upload_excel() -> ResponseReturnValue:
             return redirect(url_for("index.upload_excel"))
 
         try:
-            update_database_from_excel(io.BytesIO(content), year_int)
+            # Rows carry their own dates; the year is only validated.
+            update_database_from_excel(io.BytesIO(content))
         except (
             KeyError,
             ValueError,

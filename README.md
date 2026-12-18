@@ -10,7 +10,7 @@
 ## Code Coverage
 <!-- markdownlint-disable MD033 -->
 <!-- Pytest Coverage Comment:Begin -->
-<!-- pytest-coverage-comment --><p><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/README.md"><img alt="Coverage" src="https://img.shields.io/badge/Coverage-99%25-brightgreen.svg" /></a></p><details><summary>Coverage Report </summary><table><tr><th>File</th><th>Stmts</th><th>Miss</th><th>Cover</th><th>Missing</th></tr><tbody><tr><td colspan="5"><b>src/db_import</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py">db_import.py</a></td><td>97</td><td>2</td><td>98%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py#L62">62</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py#L104">104</a></td></tr><tr><td colspan="5"><b>src/routes</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/admin_routes.py">admin_routes.py</a></td><td>116</td><td>1</td><td>99%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/admin_routes.py#L128">128</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py">budget_routes.py</a></td><td>71</td><td>12</td><td>83%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L26-L28">26&ndash;28</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L37-L39">37&ndash;39</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L68-L70">68&ndash;70</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L78">78</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L90-L92">90&ndash;92</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py">expense_routes.py</a></td><td>99</td><td>7</td><td>93%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L88-L90">88&ndash;90</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L106">106</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L153-L155">153&ndash;155</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py">export_routes.py</a></td><td>62</td><td>4</td><td>94%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py#L59">59</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py#L103-L105">103&ndash;105</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py">index_routes.py</a></td><td>171</td><td>14</td><td>92%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L76">76</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L107">107</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L187-L189">187&ndash;189</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L221-L223">221&ndash;223</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L277">277</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L316-L317">316&ndash;317</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L357-L359">357&ndash;359</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/plot_routes.py">plot_routes.py</a></td><td>89</td><td>3</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/plot_routes.py#L219-L221">219&ndash;221</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py">recurring_routes.py</a></td><td>135</td><td>13</td><td>90%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L134">134</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L145-L146">145&ndash;146</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L161">161</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L174">174</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L178-L180">178&ndash;180</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L188">188</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L191">191</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L200-L202">200&ndash;202</a></td></tr><tr><td colspan="5"><b>src/setup</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/money.py">money.py</a></td><td>38</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/money.py#L46">46</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_db.py">setup_db.py</a></td><td>147</td><td>7</td><td>95%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_db.py#L217">217</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_db.py#L262-L263">262&ndash;263</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_db.py#L305-L309">305&ndash;309</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_stg.py">setup_stg.py</a></td><td>103</td><td>2</td><td>98%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_stg.py#L281-L282">281&ndash;282</a></td></tr><tr><td colspan="5"><b>tests</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/tests/test_entrypoint.py">test_entrypoint.py</a></td><td>85</td><td>1</td><td>99%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/tests/test_entrypoint.py#L89">89</a></td></tr><tr><td><b>TOTAL</b></td><td><b>4731</b></td><td><b>67</b></td><td><b>99%</b></td><td>&nbsp;</td></tr></tbody></table></details>
+<!-- pytest-coverage-comment --><p><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/README.md"><img alt="Coverage" src="https://img.shields.io/badge/Coverage-99%25-brightgreen.svg" /></a></p><details><summary>Coverage Report </summary><table><tr><th>File</th><th>Stmts</th><th>Miss</th><th>Cover</th><th>Missing</th></tr><tbody><tr><td colspan="5"><b>src/db_import</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py">db_import.py</a></td><td>97</td><td>2</td><td>98%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py#L62">62</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/db_import/db_import.py#L103">103</a></td></tr><tr><td colspan="5"><b>src/routes</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/admin_routes.py">admin_routes.py</a></td><td>116</td><td>1</td><td>99%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/admin_routes.py#L128">128</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py">budget_routes.py</a></td><td>71</td><td>12</td><td>83%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L26-L28">26&ndash;28</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L37-L39">37&ndash;39</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L68-L70">68&ndash;70</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L78">78</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/budget_routes.py#L90-L92">90&ndash;92</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py">expense_routes.py</a></td><td>99</td><td>7</td><td>93%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L88-L90">88&ndash;90</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L106">106</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/expense_routes.py#L153-L155">153&ndash;155</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py">export_routes.py</a></td><td>62</td><td>4</td><td>94%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py#L59">59</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/export_routes.py#L103-L105">103&ndash;105</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py">index_routes.py</a></td><td>171</td><td>14</td><td>92%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L76">76</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L107">107</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L187-L189">187&ndash;189</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L221-L223">221&ndash;223</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L277">277</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L317-L318">317&ndash;318</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/index_routes.py#L358-L360">358&ndash;360</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/plot_routes.py">plot_routes.py</a></td><td>89</td><td>3</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/plot_routes.py#L219-L221">219&ndash;221</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py">recurring_routes.py</a></td><td>135</td><td>13</td><td>90%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L134">134</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L145-L146">145&ndash;146</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L161">161</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L174">174</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L178-L180">178&ndash;180</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L188">188</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L191">191</a>, <a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/routes/recurring_routes.py#L200-L202">200&ndash;202</a></td></tr><tr><td colspan="5"><b>src/setup</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/money.py">money.py</a></td><td>38</td><td>1</td><td>97%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/money.py#L46">46</a></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_stg.py">setup_stg.py</a></td><td>103</td><td>2</td><td>98%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/src/setup/setup_stg.py#L281-L282">281&ndash;282</a></td></tr><tr><td colspan="5"><b>tests</b></td></tr><tr><td>&nbsp; &nbsp;<a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/tests/test_entrypoint.py">test_entrypoint.py</a></td><td>85</td><td>1</td><td>99%</td><td><a href="https://github.com/chuanseng-ng/Finance_Track_Web/blob/main/tests/test_entrypoint.py#L89">89</a></td></tr><tr><td><b>TOTAL</b></td><td><b>5247</b></td><td><b>60</b></td><td><b>99%</b></td><td>&nbsp;</td></tr></tbody></table></details>
 <!-- Pytest Coverage Comment:End -->
 
 ## Introduction
@@ -43,8 +43,8 @@ A simple web-based personal finance tracker built with Flask.
 - Per-category breakdown donut on the dashboard
 - Per-category monthly budgets with dashboard progress bars
 - CSV/XLSX export of the filtered expense table
-- Multi-year recurring/salary resolution on the dashboard (SQLite ATTACH)
-- Custom date-range plot spans multiple year DBs via ATTACH
+- Single SQLite database (`finance.db`) for all years; recurring/salary and custom
+  date-range plots span years with plain queries (one-time merge of older per-year files)
 - `/healthz` liveness endpoint with Docker `HEALTHCHECK`
 - Forward-only schema migration runner (no manual DB surgery needed)
 - Hot-reloadable config — API key and admin credentials re-read without restart
@@ -68,15 +68,15 @@ Finance_Track_Web/
 │   ├── main.py           # App factory (create_app) + entry point
 │   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, budget,
 │   │                     #   export, health, vendor (plotly.js), auth (login), admin
-│   ├── repository/       # Data access: all SQL, year-file routing, cents <-> dollars
-│   ├── setup/            # DB (setup_db.py), migrations, money (cents), config/currency (setup_stg.py),
+│   ├── repository/       # Data access: all SQL, year filters, cents <-> dollars
+│   ├── setup/            # DB (setup_db.py, legacy_merge.py), migrations, money (cents), config/currency (setup_stg.py),
 │   │                     #   env config (config.py), auth + login_security, email (notify.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
 │   ├── templates/        # Jinja2 templates (base.html, _macros.html, pages)
 │   ├── static/           # css/app.css design system, theme.js
 │   └── cfg/              # user_config.yaml (gitignored, sensitive)
 ├── tests/                # pytest suite mirroring src/ structure
-├── data/                 # Per-year SQLite files: expenses_{year}.db (gitignored)
+├── data/                 # SQLite database finance.db (gitignored)
 ├── docker/entrypoint.py  # Container entrypoint (data-dir chown, privilege drop)
 ├── Dockerfile
 ├── pyproject.toml
@@ -86,37 +86,69 @@ Finance_Track_Web/
 Modules import each other as top-level packages (`from routes...`, `from setup...`), so
 the app must run with `src/` as the working directory or on `sys.path`.
 
-Per-year DB files (`expenses_{year}.db`) are stored in `data/` by default. Override with
-the `FINANCE_DB_DIR` environment variable.
+All data lives in one SQLite file, `finance.db`, in `data/` by default. Override the
+directory with the `FINANCE_DB_DIR` environment variable.
+
+### Upgrading from per-year files (one-time merge)
+
+Versions before the single-database change stored one file per year
+(`expenses_2024.db`, `expenses_2025.db`, …). On the first start of this version, if
+`finance.db` does not exist and such files do, the app merges them into `finance.db`
+once, before serving any request:
+
+1. Every `expenses_YYYY.db` is copied with SQLite's online backup API into
+   `data/backup-premerge-<timestamp>/` (with a `README.txt`). The originals are only
+   read during the merge.
+2. Each copy is brought to the current schema (including the dollars-to-cents
+   migration and its safety checks) and its rows are copied into a new database.
+   Row ids are renumbered (they overlapped between files); budgets get an explicit
+   `year` column taken from the file they came from.
+3. Before switching, the merge checks, per year and table, the row counts, the sum of
+   every money column, and the rows themselves. If anything differs, or any file is
+   refused (e.g. the cents migration cannot tell its unit), the merge is abandoned,
+   nothing is changed, and the app **refuses to start** with the error in the log.
+4. The new file is renamed to `finance.db` in one atomic step, and each legacy file
+   is renamed to `expenses_YYYY.db.migrated` so it is never merged again.
+
+An expense that an old bug left in the wrong year's file shows up under the year of
+its date after the merge (the log counts them). A crash or power cut during the merge
+leaves the legacy files untouched and no `finance.db`, so the next start simply
+merges again. Stop every running copy of the old version before upgrading.
+
+**Rolling back** to the per-year version: stop the app, delete `data/finance.db` (and
+`finance.db-wal` / `finance.db-shm` if present), copy the `expenses_YYYY.db` files from
+`data/backup-premerge-<timestamp>/` back into `data/` (or rename the
+`expenses_YYYY.db.migrated` files back), then start the previous version. Anything
+entered after the merge exists only in `finance.db`, so export it first if you need
+it. Starting this version again with the per-year files back in place merges them
+again.
 
 ### Data safety
 
-- **Keep the data directory on a local volume.** The databases run in SQLite WAL
+- **Keep the data directory on a local volume.** The database runs in SQLite WAL
   mode, which relies on shared-memory locking that network file systems (SMB/CIFS,
   NFS) do not implement reliably; a data dir on a network share can corrupt the
-  databases. On a NAS, point `FINANCE_DB_DIR` (or the Docker `/app/data` volume)
+  database. On a NAS, point `FINANCE_DB_DIR` (or the Docker `/app/data` volume)
   at a folder on the NAS's own disks, not at a share mounted from another machine.
 - **Back up with SQLite's online backup, not a file copy.** While the app is
-  running, a plain copy of `expenses_YYYY.db` can miss recent writes still in
-  `expenses_YYYY.db-wal` or catch the file mid-write. Use:
+  running, a plain copy of `finance.db` can miss recent writes still in
+  `finance.db-wal` or catch the file mid-write. Use:
 
   ```sh
-  sqlite3 data/expenses_2025.db ".backup backups/expenses_2025.db"
+  sqlite3 data/finance.db ".backup backups/finance.db"
   ```
 
-  once per year file. A file copy is only safe while the app is stopped (copy the
-  `-wal` and `-shm` files too, if present).
-- **Restore whole files, and never hand-edit `user_version`.** Each file records
+  A file copy is only safe while the app is stopped (copy the `-wal` and `-shm`
+  files too, if present).
+- **Restore the whole file, and never hand-edit `user_version`.** The file records
   its schema version in SQLite's `PRAGMA user_version` header, and the app decides
-  which migrations to run from it (one of them converted money from dollars to
-  integer cents). Restore a backup by replacing the entire `expenses_YYYY.db` (with
-  the app stopped, deleting any stale `-wal`/`-shm` next to it) so the data and its
-  `user_version` stay consistent; never reset or edit `user_version`, or copy rows
-  between files of different versions. The cents migration inspects the data before
-  converting and skips files that are already cents, but if it cannot tell the unit
-  it refuses to start on that file (the request and `/healthz` fail, and the log
-  names the file and table) rather than risk a 100x error. Restore that file from a
-  backup.
+  which migrations to run from it. Restore a backup by replacing the entire
+  `finance.db` (with the app stopped, deleting any stale `-wal`/`-shm` next to it) so
+  the data and its `user_version` stay consistent; never reset or edit
+  `user_version`. Money is stored as integer cents and the file carries a
+  `schema_meta` `money_unit = cents` marker; if a migration ever finds data whose unit
+  it cannot tell, it refuses to run (requests and `/healthz` fail, and the log names
+  the file and table) rather than risk a 100x error. Restore the file from a backup.
 
 ## Configuration
 
@@ -276,8 +308,13 @@ docker run -d --name finance -p 7070:7070 \
 Single-quote the hash so the shell does not expand its `$`. App is available at
 [http://localhost:7070](http://localhost:7070).
 
-The `/app/data` volume persists the SQLite database files across container
-restarts. Set a fixed `FLASK_SECRET_KEY` (otherwise every restart logs everyone
+The `/app/data` volume persists the SQLite database (`finance.db`) across
+container restarts. Upgrading a container whose volume still holds per-year
+`expenses_YYYY.db` files merges them on the first start (see *Upgrading from
+per-year files* above); the backup folder is created inside the volume. Back up
+from the host with
+`docker exec finance python -c "import sqlite3; s=sqlite3.connect('/app/data/finance.db'); d=sqlite3.connect('/app/data/finance-backup.db'); s.backup(d)"`
+(the image has no `sqlite3` CLI), then copy `finance-backup.db` out of the volume. Set a fixed `FLASK_SECRET_KEY` (otherwise every restart logs everyone
 out). To keep the other settings (API key, SMTP) in a file instead, mount it
 read-only:
 `-v /path/to/user_config.yaml:/app/src/cfg/user_config.yaml:ro`.

@@ -27,18 +27,18 @@ def test_healthz_error(mock_get_db, client, caplog):
 
 
 def test_healthz_refused_migration_returns_503(client, tmp_db_dir, caplog):
-    """A refused cents migration on the current year's file fails /healthz."""
+    """A refused cents migration of a legacy file (merge aborted) fails /healthz."""
     from contextlib import closing
-    from datetime import date
 
-    from setup.setup_db import _create_schema, reset_init_cache
+    from setup.legacy_merge import create_legacy_schema
+    from setup.setup_db import reset_init_cache
 
-    path = tmp_db_dir / f"expenses_{date.today().year}.db"
-    for leftover in tmp_db_dir.glob(f"{path.name}*"):
+    for leftover in tmp_db_dir.glob("finance.db*"):
         leftover.unlink()
     reset_init_cache()
+    path = tmp_db_dir / "expenses_2025.db"
     with closing(sqlite3.connect(str(path))) as conn:
-        _create_schema(conn)
+        create_legacy_schema(conn)
         conn.execute("INSERT INTO budgets (category, monthly_amount) VALUES ('a', 'x')")
         conn.commit()
     with caplog.at_level(logging.ERROR, logger="routes.health_routes"):
@@ -46,3 +46,5 @@ def test_healthz_refused_migration_returns_503(client, tmp_db_dir, caplog):
     assert response.status_code == 503
     assert "refusing cents migration" in caplog.text
     assert "budgets" in caplog.text
+    assert "expenses_2025.db" in caplog.text
+    assert not (tmp_db_dir / "finance.db").exists()

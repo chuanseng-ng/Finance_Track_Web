@@ -1,4 +1,4 @@
-"""Recurring expenses: stored in the year file of their start_date.
+"""Recurring expenses. A row's year (for edit/delete URLs) is its start_date's.
 
 ``ori_price`` is the raw total entered (original currency) and ``price_sgd``
 the monthly-amortized SGD amount; both are dollars at this module's boundary.
@@ -13,7 +13,11 @@ from typing import Any
 from repository.common import Money, active_rows, year_of
 from repository.errors import RecordNotFound
 from setup.money import from_cents, rows_money_to_dollars, to_cents
-from setup.setup_db import db_exists, get_db, list_known_years, query_multi_year
+from setup.setup_db import database_exists, get_db, read_db
+
+# Id lookups are scoped to the year the client shows the row under: the
+# start date's year (the list renders ``start_date[:4]``).
+_IN_YEAR = "substr(start_date, 1, 4) = ?"
 
 LIST_COLUMNS = (
     "id",
@@ -47,8 +51,8 @@ def add_recurring(
     currency: str,
     monthly_sgd: Money,
 ) -> None:
-    """Insert a recurring expense into the year file of ``start_date``."""
-    year = year_of(start_date)
+    """Insert a recurring expense."""
+    year_of(start_date)  # validates the start date's year
     values = (
         start_date,
         end_date,
@@ -59,7 +63,7 @@ def add_recurring(
         currency,
         to_cents(monthly_sgd),
     )
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         conn.execute(
             "INSERT INTO recurring_expenses (start_date, end_date, category, "
             "item, location, ori_price, currency, price_sgd) "
@@ -70,26 +74,30 @@ def add_recurring(
 
 
 def list_recurring() -> list[list[Any]]:
-    """Return every recurring row across all year files, newest start first.
+    """Return every recurring row, newest start first.
 
     Columns are :data:`LIST_COLUMNS`; money is in dollars.
     """
     select = ", ".join(LIST_COLUMNS)
-    raw = query_multi_year(
-        list_known_years(),
-        lambda _year, schema: (f"SELECT {select} FROM {schema}.recurring_expenses", ()),
-    )
-    raw.sort(key=lambda r: r[1] or "", reverse=True)
+    with read_db() as conn:
+        raw = conn.execute(
+            f"SELECT {select} FROM recurring_expenses "
+            "ORDER BY COALESCE(start_date, '') DESC, id"
+        ).fetchall()
     return rows_money_to_dollars(raw, LIST_COLUMNS)
 
 
 def get_start_date(year: int, rec_id: int) -> str:
-    """Return the row's start_date; raise RecordNotFound if it does not exist."""
-    if not db_exists(year):
+    """Return the row's start_date; raise RecordNotFound if it does not exist.
+
+    ``year`` must be the start date's year (as the recurring list sends it).
+    """
+    if not database_exists():
         raise RecordNotFound(rec_id)
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         row = conn.execute(
-            "SELECT start_date FROM recurring_expenses WHERE id = ?", (rec_id,)
+            f"SELECT start_date FROM recurring_expenses WHERE id = ? AND {_IN_YEAR}",
+            (rec_id, str(year)),
         ).fetchone()
     if row is None:
         raise RecordNotFound(rec_id)
@@ -117,11 +125,13 @@ def update_recurring(
         currency,
         to_cents(monthly_sgd),
         rec_id,
+        str(year),
     )
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         cursor = conn.execute(
             "UPDATE recurring_expenses SET end_date = ?, category = ?, item = ?, "
-            "location = ?, ori_price = ?, currency = ?, price_sgd = ? WHERE id = ?",
+            "location = ?, ori_price = ?, currency = ?, price_sgd = ? "
+            f"WHERE id = ? AND {_IN_YEAR}",
             values,
         )
         conn.commit()
@@ -129,11 +139,14 @@ def update_recurring(
 
 
 def delete_recurring(year: int, rec_id: int) -> bool:
-    """Delete a recurring row; return False if it (or the year file) is missing."""
-    if not db_exists(year):
+    """Delete a recurring row; return False if there is no such row in ``year``."""
+    if not database_exists():
         return False
-    with closing(get_db(year)) as conn:
-        cursor = conn.execute("DELETE FROM recurring_expenses WHERE id = ?", (rec_id,))
+    with closing(get_db()) as conn:
+        cursor = conn.execute(
+            f"DELETE FROM recurring_expenses WHERE id = ? AND {_IN_YEAR}",
+            (rec_id, str(year)),
+        )
         if cursor.rowcount == 0:
             return False
         conn.commit()
@@ -141,7 +154,7 @@ def delete_recurring(year: int, rec_id: int) -> bool:
 
 
 def active_totals(range_start: str, range_end: str) -> ActiveTotals:
-    """Sum recurring spend active in the range across all year files.
+    """Sum recurring spend active in the range.
 
     Sums are taken in integer cents and converted to dollars once.
     """

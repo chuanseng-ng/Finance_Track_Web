@@ -160,7 +160,7 @@ def _edit_row(year: int) -> ResponseReturnValue:
 
     Accepts JSON ``{"id": ..., "fields": {...}}`` (one atomic edit per row) or
     the form fields ``id`` / ``column`` / ``value``. The column whitelist,
-    validation, re-conversion and cross-year moves are those of
+    validation, re-conversion and year changes are those of
     :func:`repository.expenses.edit_expense` (the same as ``/expense/<id>/edit``).
     """
     payload: Any = request.get_json(silent=True)

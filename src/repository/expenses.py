@@ -1,4 +1,4 @@
-"""One-off expenses: stored in the year file of their ``date``.
+"""One-off expenses. An expense belongs to the year of its ``date``.
 
 All reads return dollars; all writes take dollars. The single edit path,
 :func:`edit_expense`, is shared by the expense list (``/expense/<id>/edit``)
@@ -20,10 +20,9 @@ from repository.errors import ConversionFailed, InvalidEdit, RecordNotFound
 from setup import setup_stg
 from setup.money import from_cents, rows_money_to_dollars, to_cents, to_positive_cents
 from setup.setup_db import (
-    db_exists,
+    database_exists,
     get_db,
     month_filter,
-    query_multi_year,
     read_db,
     validate_year,
 )
@@ -38,6 +37,9 @@ EDITABLE_COLUMNS: frozenset[str] = frozenset(
 )
 _DERIVED_COLUMNS: frozenset[str] = frozenset({"price_sgd"})
 _TEXT_COLUMNS = ("category", "item", "location")
+
+# Id lookups are scoped to the year the client listed the row under.
+_IN_YEAR = "strftime('%Y', date) = ?"
 
 # Converts (amount in dollars, currency) to SGD dollars, or None on failure.
 Converter = Callable[[float, str], float | None]
@@ -60,7 +62,7 @@ class MonthSummary:
 
 @dataclass(frozen=True)
 class EditResult:
-    """Where an edited expense ended up (its id/year change if it moved)."""
+    """An edited expense's id and year; ``moved`` when its year changed."""
 
     id: int
     year: int
@@ -78,8 +80,8 @@ def filtered_expenses(
 ) -> tuple[list[list[Any]], list[str]]:
     """Return (rows, columns) for ``year`` with optional filters, newest first.
 
-    ``q`` matches item or location (LIKE, wildcards escaped). Read-only: a
-    missing year file yields no rows and is not created.
+    ``q`` matches item or location (LIKE, wildcards escaped). Read-only: with
+    no database yet this returns no rows and creates nothing.
     """
     if month:
         cond, value = month_filter(year, month)
@@ -97,9 +99,9 @@ def filtered_expenses(
         conditions.append("(item LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\')")
         params.extend([like_val, like_val])
     where = " AND ".join(conditions)
-    with read_db(year) as conn:
+    with read_db() as conn:
         cursor = conn.execute(
-            f"SELECT * FROM expenses WHERE {where} ORDER BY date DESC", params
+            f"SELECT * FROM expenses WHERE {where} ORDER BY date DESC, id", params
         )
         columns = [desc[0] for desc in cursor.description]
         rows = rows_money_to_dollars(cursor.fetchall(), columns)
@@ -110,10 +112,11 @@ def expenses_between(
     year: int, start_date: str, end_date: str
 ) -> tuple[list[list[Any]], list[str]]:
     """Return (rows, columns) of ``year``'s expenses dated in [start, end]."""
-    with read_db(year) as conn:
+    with read_db() as conn:
         cursor = conn.execute(
-            "SELECT * FROM expenses WHERE date BETWEEN ? AND ?",
-            (start_date, end_date),
+            f"SELECT * FROM expenses WHERE date BETWEEN ? AND ? AND {_IN_YEAR} "
+            "ORDER BY id",
+            (start_date, end_date, str(year)),
         )
         columns = [desc[0] for desc in cursor.description]
         rows = rows_money_to_dollars(cursor.fetchall(), columns)
@@ -122,7 +125,7 @@ def expenses_between(
 
 def categories(year: int) -> list[str]:
     """Return the distinct categories used by ``year``'s expenses, sorted."""
-    with read_db(year) as conn:
+    with read_db() as conn:
         return [
             r[0]
             for r in conn.execute(
@@ -136,7 +139,7 @@ def categories(year: int) -> list[str]:
 def month_summary(year: int, month: int | str) -> MonthSummary:
     """Aggregate one month's expenses (filtered on year *and* month)."""
     cond, key = month_filter(year, month)
-    with read_db(year) as conn:
+    with read_db() as conn:
         total = conn.execute(
             f"SELECT SUM(price_sgd) FROM expenses WHERE {cond}", (key,)
         ).fetchone()[0]
@@ -167,7 +170,7 @@ def month_summary(year: int, month: int | str) -> MonthSummary:
 def category_totals(year: int, month: int | str) -> list[tuple[str, float]]:
     """Return (category, SGD total) for one month, largest first."""
     cond, key = month_filter(year, month)
-    with read_db(year) as conn:
+    with read_db() as conn:
         return _category_totals(conn, cond, key)
 
 
@@ -185,7 +188,7 @@ def _category_totals(
 def daily_totals(year: int, month: int | str) -> list[tuple[int, float]]:
     """Return (day of month, SGD total) for each day with spending."""
     cond, key = month_filter(year, month)
-    with read_db(year) as conn:
+    with read_db() as conn:
         rows = conn.execute(
             "SELECT strftime('%d', date) AS day, SUM(price_sgd) "
             f"FROM expenses WHERE {cond} GROUP BY day",
@@ -196,7 +199,7 @@ def daily_totals(year: int, month: int | str) -> list[tuple[int, float]]:
 
 def monthly_totals(year: int) -> list[tuple[int, float]]:
     """Return (month number, SGD total) for each month of ``year`` with spending."""
-    with read_db(year) as conn:
+    with read_db() as conn:
         rows = conn.execute(
             "SELECT strftime('%m', date) AS month, SUM(price_sgd) "
             "FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
@@ -206,23 +209,14 @@ def monthly_totals(year: int) -> list[tuple[int, float]]:
 
 
 def range_daily_totals(start_date: str, end_date: str) -> list[tuple[str, float]]:
-    """Return (date, SGD total) per day in [start, end], across year files.
-
-    Reads each year file in the range read-only (missing files are skipped,
-    never created); sums are taken in cents.
-    """
-    start_year, end_year = int(start_date[:4]), int(end_date[:4])
-    raw = query_multi_year(
-        range(start_year, end_year + 1),
-        lambda year, schema: (
-            f"SELECT date, price_sgd FROM {schema}.expenses WHERE date BETWEEN ? AND ?",
-            (max(start_date, f"{year}-01-01"), min(end_date, f"{year}-12-31")),
-        ),
-    )
-    per_date: dict[str, int] = {}
-    for day, cents in raw:
-        per_date[day] = per_date.get(day, 0) + (cents or 0)
-    return [(day, from_cents(cents)) for day, cents in sorted(per_date.items())]
+    """Return (date, SGD total) per day in [start, end] (read-only, summed in cents)."""
+    with read_db() as conn:
+        rows = conn.execute(
+            "SELECT date, SUM(price_sgd) FROM expenses WHERE date BETWEEN ? AND ? "
+            "GROUP BY date ORDER BY date",
+            (start_date, end_date),
+        ).fetchall()
+    return [(day, from_cents(cents)) for day, cents in rows]
 
 
 # --- writes -------------------------------------------------------------
@@ -237,7 +231,7 @@ def add_expense(
     currency: str,
     price_sgd: Money,
 ) -> EditResult:
-    """Insert an expense into the year file of ``date``; return its id/year."""
+    """Insert an expense; return its id and year (the year of ``date``)."""
     year = year_of(date)
     values = (
         date,
@@ -248,18 +242,21 @@ def add_expense(
         currency,
         to_cents(price_sgd),
     )
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         new_id = _insert(conn, values)
         conn.commit()
     return EditResult(id=new_id, year=year, moved=False)
 
 
 def delete_expense(year: int, expense_id: int) -> bool:
-    """Delete an expense; return False if it (or the year file) does not exist."""
-    if not db_exists(year):
+    """Delete ``year``'s expense ``expense_id``; return False if there is none."""
+    if not database_exists():
         return False
-    with closing(get_db(year)) as conn:
-        cursor = conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    with closing(get_db()) as conn:
+        cursor = conn.execute(
+            f"DELETE FROM expenses WHERE id = ? AND {_IN_YEAR}",
+            (expense_id, str(year)),
+        )
         if cursor.rowcount == 0:
             return False
         conn.commit()
@@ -294,23 +291,24 @@ def edit_expense(
     fields: Mapping[str, Any],
     convert: Converter | None = None,
 ) -> EditResult:
-    """Apply ``fields`` to an expense, keeping it consistent and correctly filed.
+    """Apply ``fields`` to ``year``'s expense ``expense_id``, keeping it consistent.
 
     - Only :data:`EDITABLE_COLUMNS` may change; text is stripped, the date is
       normalised to YYYY-MM-DD, price must be > 0, currency must be ISO 4217.
     - Changing price or currency re-runs conversion (``convert``, default
       :func:`setup.setup_stg.to_sgd`) and updates price_sgd with them.
-    - Changing the date into another year moves the row to that year's file
-      (new id); see :func:`_move_expense`.
+    - Changing the date into another year is a plain UPDATE: the id stays,
+      and the result's ``year``/``moved`` tell the client where it now lists.
 
     Raises RecordNotFound, InvalidEdit or ConversionFailed.
     """
     fields = parse_edit_fields({"fields": dict(fields)})
-    if not db_exists(year):
+    if not database_exists():
         raise RecordNotFound(expense_id)
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         row = conn.execute(
-            f"SELECT {', '.join(COLUMNS)} FROM expenses WHERE id = ?", (expense_id,)
+            f"SELECT {', '.join(COLUMNS)} FROM expenses WHERE id = ? AND {_IN_YEAR}",
+            (expense_id, str(year)),
         ).fetchone()
     if row is None:
         raise RecordNotFound(expense_id)
@@ -341,18 +339,16 @@ def edit_expense(
         new["price_sgd"] = to_cents(price_sgd)
 
     values = tuple(new[c] for c in COLUMNS)
-    if target_year == year:
-        with closing(get_db(year)) as conn:
-            conn.execute(
-                f"UPDATE expenses SET {', '.join(f'{c} = ?' for c in COLUMNS)} "
-                "WHERE id = ?",
-                (*values, expense_id),
-            )
-            conn.commit()
-        return EditResult(id=expense_id, year=year, moved=False)
-
-    new_id = _move_expense(expense_id, year, target_year, values)
-    return EditResult(id=new_id, year=target_year, moved=True)
+    with closing(get_db()) as conn:
+        cursor = conn.execute(
+            f"UPDATE expenses SET {', '.join(f'{c} = ?' for c in COLUMNS)} "
+            "WHERE id = ?",
+            (*values, expense_id),
+        )
+        if cursor.rowcount == 0:  # deleted since it was read
+            raise RecordNotFound(expense_id)
+        conn.commit()
+    return EditResult(id=expense_id, year=target_year, moved=target_year != year)
 
 
 def _insert(conn: sqlite3.Connection, values: tuple[Any, ...]) -> int:
@@ -363,33 +359,6 @@ def _insert(conn: sqlite3.Connection, values: tuple[Any, ...]) -> int:
     )
     assert cursor.lastrowid is not None
     return cursor.lastrowid
-
-
-def _move_expense(
-    expense_id: int, source_year: int, target_year: int, values: tuple[Any, ...]
-) -> int:
-    """Move an expense into another year's DB file and return its new id.
-
-    SQLite cannot make one transaction atomic across two WAL-mode files (even
-    with ATTACH, each file commits independently), so the move is ordered to
-    fail safe: insert into the target and commit *first*, then delete from the
-    source. A crash between the two steps leaves a duplicate (visible, easy to
-    remove) rather than losing the expense. If the source delete fails, the
-    target insert is rolled back so the edit is all-or-nothing in practice.
-    """
-    with closing(get_db(target_year)) as target:
-        new_id = _insert(target, values)
-        target.commit()
-    try:
-        with closing(get_db(source_year)) as source:
-            source.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
-            source.commit()
-    except sqlite3.DatabaseError:
-        with closing(get_db(target_year)) as target:
-            target.execute("DELETE FROM expenses WHERE id = ?", (new_id,))
-            target.commit()
-        raise
-    return new_id
 
 
 def _parse_date(value: Any) -> datetime:

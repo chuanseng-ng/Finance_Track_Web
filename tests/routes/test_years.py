@@ -1,4 +1,4 @@
-"""Year validation, read-only GETs and many year files (issue #142)."""
+"""Year validation, read-only GETs and many years of data (issue #142)."""
 
 from datetime import date
 
@@ -8,12 +8,12 @@ _YEAR = date.today().year
 
 
 def _db_files(tmp_db_dir):
-    return sorted(p.name for p in tmp_db_dir.glob("expenses_*.db"))
+    return sorted(p.name for p in tmp_db_dir.glob("*.db"))
 
 
-def test_dashboard_with_fifteen_year_files(logged_in_client, tmp_db_dir):
-    """More than 10 year files (SQLite's ATTACH limit) must not 500 the dashboard,
-    and recurring rows from every file are counted."""
+def test_dashboard_with_fifteen_years(logged_in_client, tmp_db_dir):
+    """Recurring rows starting in 15 different years are all counted (this used
+    to need one file per year and hit SQLite's 10-ATTACH limit)."""
     years = list(range(_YEAR - 15, _YEAR))
     for year in years:
         resp = seed_recurring(
@@ -24,7 +24,7 @@ def test_dashboard_with_fifteen_year_files(logged_in_client, tmp_db_dir):
             price=1.0,
         )
         assert resp.status_code == 200
-    assert len(_db_files(tmp_db_dir)) == 16
+    assert _db_files(tmp_db_dir) == ["finance.db"]
 
     resp = logged_in_client.get("/")
     assert resp.status_code == 200
@@ -38,7 +38,7 @@ def test_dashboard_with_fifteen_year_files(logged_in_client, tmp_db_dir):
 
 
 def test_get_expenses_out_of_range_year_creates_no_file(logged_in_client, tmp_db_dir):
-    """GET /expenses?year=1500 is rejected and does not create expenses_1500.db."""
+    """GET /expenses?year=1500 is rejected and creates no file."""
     before = _db_files(tmp_db_dir)
     resp = logged_in_client.get("/expenses?year=1500")
     assert resp.status_code == 302
@@ -46,7 +46,7 @@ def test_get_expenses_out_of_range_year_creates_no_file(logged_in_client, tmp_db
 
 
 def test_get_expenses_missing_valid_year_creates_no_file(logged_in_client, tmp_db_dir):
-    """A valid year with no file renders empty and does not create one."""
+    """A valid year without data renders empty and creates no file."""
     before = _db_files(tmp_db_dir)
     resp = logged_in_client.get("/expenses?year=2019")
     assert resp.status_code == 200
@@ -103,7 +103,7 @@ def test_custom_plot_bad_ranges(logged_in_client):
 
 
 def test_custom_plot_spans_years_without_creating_files(logged_in_client, tmp_db_dir):
-    """A multi-year range sums across existing files and skips missing ones."""
+    """A multi-year range sums across years, including years without data."""
     seed_expense(logged_in_client, date="2022-12-31", price=5.0)
     seed_expense(logged_in_client, date="2024-01-01", price=7.0)
     before = _db_files(tmp_db_dir)
@@ -116,7 +116,7 @@ def test_custom_plot_spans_years_without_creating_files(logged_in_client, tmp_db
 
 
 def test_write_routes_reject_out_of_range_years(logged_in_client, tmp_db_dir):
-    """Edit/delete/add endpoints validate the year and never create odd files."""
+    """Edit/delete/add endpoints validate the year and never create files."""
     before = _db_files(tmp_db_dir)
     for url, body in [
         ("/expense/1/edit", {"column": "item", "value": "x", "year": 1500}),
@@ -134,8 +134,8 @@ def test_write_routes_reject_out_of_range_years(logged_in_client, tmp_db_dir):
     assert _db_files(tmp_db_dir) == before
 
 
-def test_write_routes_missing_year_file_is_404(logged_in_client, tmp_db_dir):
-    """Editing/deleting in a valid year without a file is 404, not file creation."""
+def test_write_routes_missing_rows_are_404(logged_in_client, tmp_db_dir):
+    """Editing/deleting a row that does not exist in that year is a 404."""
     before = _db_files(tmp_db_dir)
     for url, body in [
         ("/expense/1/edit", {"column": "item", "value": "x", "year": 2019}),

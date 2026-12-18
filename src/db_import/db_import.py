@@ -67,7 +67,7 @@ ExcelSource = str | os.PathLike[str] | IO[bytes]
 
 
 # pylint: disable=too-many-branches, too-many-locals, too-many-statements
-def update_database_from_excel(source: ExcelSource, db_year: int) -> None:
+def update_database_from_excel(source: ExcelSource) -> None:
     """
     Update the database with data from an Excel workbook.
 
@@ -81,13 +81,12 @@ def update_database_from_excel(source: ExcelSource, db_year: int) -> None:
 
     Args:
         source: An uploaded file object (preferred) or a path to the workbook.
-        db_year (int): Year of the database to update.
     """
     # Context managers close the workbook (a path is opened by pandas) and
     # the connection even when the import fails.
     with (
         pd.ExcelFile(source, engine="openpyxl") as excel_data,
-        closing(get_db(db_year)) as conn,
+        closing(get_db()) as conn,
     ):
         try:
             _import_sheets(conn.cursor(), excel_data)

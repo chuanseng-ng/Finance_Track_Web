@@ -1,12 +1,18 @@
 """Shared pytest configuration: put src/ on sys.path and provide shared fixtures."""
 
+import os
 import sys
-from datetime import date
+import tempfile
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+# Importing main runs create_app() at module level, which opens (and would
+# merge legacy files in) the data directory. Point it at a throwaway directory
+# so the test session never touches a developer's real data/ folder.
+os.environ.setdefault("FINANCE_DB_DIR", tempfile.mkdtemp(prefix="finance-tests-"))
 
 
 @pytest.fixture
@@ -27,7 +33,7 @@ def app(tmp_db_dir):
     flask_app.config["WTF_CSRF_ENABLED"] = False
 
     with flask_app.app_context():
-        get_db(date.today().year).close()
+        get_db().close()
 
     yield flask_app
 

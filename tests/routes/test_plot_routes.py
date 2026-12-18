@@ -53,10 +53,10 @@ def test_plot_custom_expenditure_missing_params(logged_in_client):
 
 
 @patch(
-    "repository.expenses.query_multi_year",
+    "repository.expenses.read_db",
     side_effect=sqlite3.DatabaseError("Mocked DB failure"),
 )
-def test_plot_custom_expenditure_error(mock_multi_db, logged_in_client):
+def test_plot_custom_expenditure_error(mock_read_db, logged_in_client):
     """GET /plot_custom_expenditure returns 500 when DB raises."""
     response = logged_in_client.get(
         "/plot_custom_expenditure?start_date=2025-03-01&end_date=2025-03-02"
@@ -84,8 +84,8 @@ def test_plot_expenditure_month_filters_by_year(logged_in_client):
     """The daily series ignores a wrong-year row with the same month (#145)."""
     from tests.routes.test_index_routes import _MONTH, _YEAR, _insert_raw_expense
 
-    _insert_raw_expense(_YEAR, f"{_YEAR}-{_MONTH}-02", 1234)
-    _insert_raw_expense(_YEAR, f"{_YEAR - 1}-{_MONTH}-03", 987654)
+    _insert_raw_expense(f"{_YEAR}-{_MONTH}-02", 1234)
+    _insert_raw_expense(f"{_YEAR - 1}-{_MONTH}-03", 987654)
     response = logged_in_client.get("/plot_expenditure")
     assert response.status_code == 200
     assert b"12.34" in response.data

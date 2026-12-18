@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Flask web app for personal finance tracking: daily expenses, monthly recurring
 expenses, salary-based remaining spending power, and Plotly expense graphs.
-Data is stored in per-year SQLite database files.
+Data is stored in a single SQLite database file, `finance.db`.
 
 ## Repository layout
 
@@ -75,50 +75,65 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   at top level (outside any block) so `base.html` emits the script tag. The endpoint
   is login-exempt.
 - **Repository layer** (`src/repository/`): the only place SQL is written for
-  routes. It owns **year routing** (which `expenses_{year}.db` a row lives in, from its
-  date via `common.year_of()` or an explicit year; missing files read as empty and are
-  never created by reads), **cross-year reads** (via `query_multi_year`, below), and the
+  routes. It owns **year scoping** (a row's year is its date's — `start_date` for
+  recurring, an explicit `year` column for budgets; id lookups for edit/delete are
+  scoped to the year the client sends, so a wrong year is a 404), and the
   **money boundary** (write functions take dollars and call `to_cents()`; reads return
   dollars). Modules: `expenses` (add/delete, filtered list, categories, `month_summary`,
   category/daily/monthly/range totals, admin date-range read, and the single edit path
   `edit_expense()` + `parse_edit_fields()` with one whitelist, `EDITABLE_COLUMNS`, used by
   both `POST /expense/<id>/edit` and `POST /admin/edit_table`; it re-converts on
-  price/currency change and moves a row across year files on a cross-year date edit),
+  price/currency change; a date edit into another year is a plain UPDATE that keeps
+  the id and returns the new `year` with `moved: true`),
   `recurring`, `salary`, `budgets` (incl. the `budget_alert_log` dedupe), `system`
   (health probe), and `common.active_rows()` (the one "active in date range" query
   shared by recurring and salary). Errors: `RecordNotFound` / `InvalidEdit` /
   `ConversionFailed` (in `repository/errors.py`), which routes map to 404 / 400 / 502.
   Routes validate input, call currency conversion and the repository, and render.
-  Tests that need to fail a DB call patch the repository module's `get_db` / `read_db` /
-  `query_multi_year` (e.g. `repository.expenses.read_db`).
-- **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
-  in `data/` (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py` has two paths:
-  - *Write*: `get_db(year)` (or the `db_connection(year)` context manager) creates the
-    file if absent, creates the `expenses`, `recurring_expenses`, `salary`, `budgets`,
-    and `budget_alert_log` tables, then calls `setup/migrations.py:apply_migrations(conn)`
-    to advance `PRAGMA user_version` to the schema head, and sets
+  Tests that need to fail a DB call patch the repository module's `get_db` / `read_db`
+  (e.g. `repository.expenses.read_db`).
+- **Data layer**: raw `sqlite3` (no ORM). One database file, `finance.db`, in `data/`
+  (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py` has two paths:
+  - *Write*: `get_db()` (or the `db_connection()` context manager) creates the file if
+    absent, creates the `expenses`, `recurring_expenses`, `salary`, `budgets` (with a
+    `year` column, `UNIQUE(year, category)`) and `budget_alert_log` tables plus indexes
+    on `expenses(date)`, `recurring_expenses(start_date, end_date)` and
+    `salary(start_date)` (money columns are `INTEGER` cents), then calls
+    `setup/migrations.py:apply_migrations(conn)` to advance `PRAGMA user_version` to the
+    schema head (which writes the `schema_meta` cents marker), and sets
     `PRAGMA journal_mode = WAL`. That setup runs **once per file per process**, cached
     by resolved path + file identity (dev, inode) and re-run if the file disappears or
     comes back at `user_version` 0 (`reset_init_cache()` clears it); every connection
     still gets `PRAGMA busy_timeout = 5000`. `apply_migrations()` reads `user_version`
     first and takes the `BEGIN IMMEDIATE` lock only when a migration is pending.
-  - *Read*: `read_db(year)` (context manager over `open_read_db`) opens the file
-    read-only (`mode=ro` URI) and **never creates a file**; a missing year yields an
-    empty in-memory DB with the full schema. An existing legacy file is migrated once
-    through the write path first. `query_multi_year(years, build)` ATTACHes existing
-    year files read-only as `y{year}` in batches of `ATTACH_BATCH_SIZE = 9` (SQLite
-    allows 10), runs each batch as one `UNION ALL`, and concatenates the rows, so any
-    aggregation happens in Python. `list_known_years()` scans the data dir for
-    `expenses_*.db`. Read-only handlers must use these, not `get_db()`.
+  - *Read*: `read_db()` (context manager over `open_read_db`) opens the file
+    read-only (`mode=ro` URI) and **never creates it**; with no `finance.db` yet reads
+    see an empty in-memory DB with the full schema. A file below the schema head is
+    migrated once through the write path first. Read-only handlers must use this, not
+    `get_db()`. `database_exists()` lets delete/edit paths return "not found" without
+    creating the file.
+  - *Legacy merge* (`setup/legacy_merge.py`): older versions kept one
+    `expenses_{year}.db` per year. `ensure_database()` (called from `create_app()`, and
+    lazily by `get_db()`/`read_db()`) merges them once when `finance.db` is missing:
+    under a lock (`finance.db.merge-lock`, an SQLite `BEGIN EXCLUSIVE`), each file is
+    copied with the backup API into `data/backup-premerge-<ts>/` (built as `.partial`),
+    a scratch copy is brought to head with the normal migrations (a
+    `MigrationSafetyError` aborts everything), rows are copied into
+    `finance.db.merging` with new ids (budgets get `year` from the file name; the alert
+    log is de-duplicated), verified per year/table (counts, money SUMs, `EXCEPT` both
+    ways, `integrity_check`), then `os.replace`d to `finance.db`; legacy files are
+    renamed `*.migrated`. Any failure leaves the legacy files untouched and no
+    `finance.db`, and `create_app()` raises (logged CRITICAL). `_before_publish` is the
+    test hook for crash simulation.
   - `validate_year(value)` accepts `MIN_YEAR` (2000) through next calendar year and
     raises `ValueError` otherwise; every route that takes a year (query string, JSON
-    body, or a date) goes through it, so user input can never name or create an
-    arbitrary DB file. `month_filter(year, month, column)` returns a
+    body, or a date) goes through it. `month_filter(year, month, column)` returns a
     `strftime('%Y-%m', col) = ?` condition plus its bind value.
 - **Data safety**: keep the data dir on a **local volume** — WAL mode on SMB/CIFS/NFS
   shares can corrupt the DB. Back up a running instance with
-  `sqlite3 expenses_YYYY.db ".backup out.db"` (per year file), not a file copy (which can
-  miss the `-wal` contents or catch a write mid-way). See README "Data safety".
+  `sqlite3 data/finance.db ".backup out.db"`, not a file copy (which can miss the
+  `-wal` contents or catch a write mid-way). See README "Data safety" and "Upgrading
+  from per-year files" (the merge, its backup folder, and how to roll back).
 - **Money model**: all money is stored as **integer cents** (not floats), so sums are
   exact. `setup/money.py` centralizes conversion: `to_cents()` (Decimal, `ROUND_HALF_UP`)
   on every write bind raises `ValueError` for non-numeric, empty, boolean, non-finite or
@@ -136,9 +151,13 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `MIGRATIONS[2]` / target_version 3, or integer-typed values), and raises
   `MigrationSafetyError` (a `sqlite3.DatabaseError`; rolled back, not cached by
   `get_db()`) when the units contradict. Note `typeof()` is `'real'` for *every*
-  number in the REAL-declared columns, cents included. Migration steps may be SQL
-  strings or callables taking the cursor. The frozen `CREATE TABLE` statements in `setup_db.py` stay `REAL` (the
-  schema is evolved by migrations, not by editing those statements).
+  number in the legacy per-year files' REAL-declared columns, cents included.
+  Migration steps may be SQL strings or callables taking the cursor. The frozen
+  per-year `CREATE TABLE` statements live on as `legacy_merge.create_legacy_schema()`
+  (used to bring legacy files to head before the merge); `finance.db` has its own
+  schema in `setup_db._create_schema()` (money columns `INTEGER`) and shares the same
+  migration list and head. Evolve it with new migrations, not by editing those
+  statements.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
   every write route: with no API URL (no key and `error_bypass` true) the amount passes
@@ -258,23 +277,24 @@ the data dir and the process uid/gid if it cannot be written.
 - `POST /expense/<id>/edit` — inline edit with column whitelist (`EDITABLE_COLUMNS` in
   `repository/expenses.py`); JSON body carries `year`. Changing `price` or `currency` re-runs
   `to_sgd()` and updates `price`, `currency`, `price_sgd` together; changing the date
-  into another year moves the row to that year's DB file (`repository.expenses`), and the
-  response returns the new `id`/`year` with `moved: true`.
+  into another year keeps the row (same `id`), and the response returns the new `year`
+  with `moved: true`.
 - `POST /expense/<id>/delete` — delete a single expense row.
 - `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 
 **Phase 2 changes (Data & Correctness):**
-- **Multi-year ATTACH**: dashboard recurring/salary lookups and the custom-range plot use
-  `query_multi_year(list_known_years(), build)` (see **Data layer**) instead of a Python
-  loop. Writes remain single-year. The custom-range plot rejects ranges spanning more
-  than `MAX_CUSTOM_RANGE_YEARS = 10` years.
+- **Multi-year reads**: dashboard recurring/salary lookups and the custom-range plot
+  query the single `finance.db` by date range (the per-year files and their ATTACH
+  batching are gone). The custom-range plot still rejects ranges spanning more than
+  `MAX_CUSTOM_RANGE_YEARS = 10` years.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
-  `MIGRATIONS` (current head: 2).
-- **`/healthz`**: `src/routes/health_routes.py` — probes the current year's DB and returns
+  `MIGRATIONS` (current head: 3).
+- **`/healthz`**: `src/routes/health_routes.py` — probes `finance.db` (creating it, or
+  running a pending legacy merge, if needed) and returns
   `{"status":"ok"}` / 200 or `{"status":"error"}` / 503 (logging the cause). Exempted from
   the login gate via `_EXEMPT_ENDPOINTS` in `setup/auth.py`. The Dockerfile adds a
   matching `HEALTHCHECK`.
@@ -313,9 +333,9 @@ the data dir and the process uid/gid if it cannot be written.
   `POST /add_salary` writes all three values.
 - **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`
   renders an "Active Recurring Expenses" panel (`templates/recurring_list.html`) listing
-  rows across all known years. `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
-  take `year` in the JSON body to locate the row's `expenses_{year}.db` file. `start_date`
-  is immutable (it pins the DB file); all other fields are editable. A recurring row stores
+  rows across all years. `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
+  take `year` in the JSON body (the start date's year, as the list shows it). `start_date`
+  is immutable; all other fields are editable. A recurring row stores
   `ori_price` (raw total entered) and `price_sgd` (monthly-amortized SGD = total ÷ inclusive
   month span, or the full total when open-ended), so editing the amount, currency, or
   end_date re-runs conversion and re-amortizes via the shared `_compute_monthly_sgd()`
