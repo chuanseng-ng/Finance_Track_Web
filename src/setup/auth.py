@@ -19,7 +19,15 @@ _EXEMPT_ENDPOINTS: frozenset[str] = frozenset(
 
 
 def load_allow_remote() -> bool:
-    """Return True if non-localhost access is explicitly permitted in config."""
+    """Return True if non-localhost access is explicitly permitted.
+
+    ``FINANCE_ALLOW_REMOTE`` (env) wins over ``allow_remote`` in the YAML.
+    """
+    from setup.config import ENV_ALLOW_REMOTE, env_bool  # pylint: disable=C0415
+
+    env_value = env_bool(ENV_ALLOW_REMOTE)
+    if env_value is not None:
+        return env_value
     try:
         with open(_CONFIG_PATH, "r", encoding="utf-8") as fh:
             config: dict[str, object] = yaml.safe_load(fh) or {}
@@ -54,7 +62,9 @@ def make_localhost_guard(
 
     def _guard() -> ResponseReturnValue | None:
         if not allow_remote and request.remote_addr not in {"127.0.0.1", "::1"}:
-            abort(403)
+            from setup.config import forbidden_response  # pylint: disable=C0415
+
+            abort(forbidden_response(request.remote_addr))
         return None
 
     return _guard

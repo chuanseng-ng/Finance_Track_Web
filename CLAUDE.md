@@ -84,8 +84,8 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
   an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
   inserts rows, deduplicating by `category` + `item` + `location`.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`). Credentials
-  come from `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()` (memoized;
-  `reload=True` re-reads YAML). `edit_table` whitelists updatable columns to prevent SQL
+  come from env vars or `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()`
+  (cached on the file's mtime/size, so YAML edits apply without a restart). `edit_table` whitelists updatable columns to prevent SQL
   injection.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
@@ -108,11 +108,23 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
 
 `src/cfg/user_config.yaml` holds the exchange-rate API key and admin
 username/password — treat it as sensitive. `user_config_copy.yaml` is the
-template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
-`allow_remote` (bool, default `false`), `budget_alert_threshold` (percent, default
+template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password_hash`
+(werkzeug hash; generate with `python -m setup.config` from `src/`),
+`admin_password` (deprecated plaintext fallback), `allow_remote` (bool, default `false`), `budget_alert_threshold` (percent, default
 `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
 `smtp_host` and `alert_email_to` are set).
+
+**Env overrides and startup checks** (`src/setup/config.py`): env vars win over the
+YAML — `FINANCE_ALLOW_REMOTE`, `FINANCE_ADMIN_USERNAME`, `FINANCE_ADMIN_PASSWORD_HASH`
+(preferred) / `FINANCE_ADMIN_PASSWORD` (plaintext, deprecated). `get_admin_credentials()`
+still returns `(username, password_hash)`; a plaintext password is hashed once and cached
+in `admin_routes._CREDENTIALS_CACHE`, keyed on the config file's `(mtime_ns, size)` plus
+the env vars, so YAML edits still apply without a restart. `create_app()` calls
+`log_startup_warnings()`: warns when `allow_remote` is false and `/.dockerenv` exists,
+when admin credentials are unset, and logs an error if `FINANCE_DB_DIR` isn't writable.
+`main.py` sets the `setup` logger to INFO because `routes/expense_routes.py` sets the root
+logger to ERROR on import.
 
 **Security layers (Phase 0 hardening):**
 - The app binds to localhost-only by default (`allow_remote: false`). Set
@@ -122,8 +134,15 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
   (`-p 7070:7070`) delivers host traffic from the Docker bridge gateway
   (`172.17.0.x`), so every route — including `/healthz` and `/login` — 403s
   from the host while the container still reports *healthy* (its `HEALTHCHECK`
-  probes from `127.0.0.1` inside the container). Enable `allow_remote: true` to
-  reach the app through a published port.
+  probes from `127.0.0.1` inside the container). Set `-e FINANCE_ALLOW_REMOTE=true`
+  (or `allow_remote: true`) to reach the app through a published port. The guard's
+  403 has a plain-text explanation and logs each rejected IP once.
+- **Docker image:** dependencies install from `uv.lock` (`uv export --locked` →
+  `pip install --require-hashes`); `user_config.yaml` is in `.dockerignore`, so config
+  is supplied at runtime (env vars or a read-only bind mount). The container starts as
+  root; `docker/entrypoint.py` chowns `/app/data` to `PUID:PGID` (default `appuser`
+  100:101) when needed, then drops privileges with `os.setuid` (no `su-exec`). Under
+  `docker run --user` it execs the command directly.
 - All routes (except `/login` and `/admin/login`) require an authenticated
   session (`session["logged_in"]`). The login gate at `/login` uses the same
   `admin_username` / `admin_password` credentials — no separate app user.
@@ -153,9 +172,9 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 - **`/healthz`**: `src/routes/health_routes.py` — probes the current year's DB and returns
   `{"status":"ok"}` / 200 or `{"status":"error"}` / 503. Exempted from the login gate via
   `_EXEMPT_ENDPOINTS` in `setup/auth.py`. The Dockerfile adds a matching `HEALTHCHECK`.
-- **Hot-reloadable config**: `setup_stg.get_api_url(reload=True)` and
-  `admin_routes.get_admin_credentials(reload=True)` re-read `user_config.yaml` without a
-  process restart. Tests should patch these accessors, not the old module-level constants.
+- **Hot-reloadable config**: `setup_stg.get_api_url(reload=True)` re-reads
+  `user_config.yaml` without a process restart; `admin_routes.get_admin_credentials()`
+  re-reads it whenever the file's mtime/size changes. Tests should patch these accessors, not the old module-level constants.
 
 **Phase 3 changes (Engineering / CI):**
 - **Dependency manifests**: `pyproject.toml` is the sole source of truth.
@@ -220,9 +239,11 @@ template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password`,
 
 ## CI
 
-GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12; `ruff check`
+GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10–3.13; `ruff check`
 + `ruff format --check` + `mypy src` + `pre-commit run --all-files` + `pytest`
-with coverage) and a `coverage-publish` job (coverage comment on PRs, Codacy
+with coverage), a `docker-smoke` job (builds the image, runs it with
+`FINANCE_ALLOW_REMOTE=true` and probes `/healthz` and `/login` from the host), and a
+`coverage-publish` job (coverage comment on PRs, Codacy
 upload + README badge commit on `main`). The old `pylint.yml`,
 `python-package-conda.yml`, and `python-code-cov.yml` workflows were merged into
 `ci.yml` in Phase 3 PR1.

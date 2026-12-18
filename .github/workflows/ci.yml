@@ -13,7 +13,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +46,43 @@ jobs:
       - name: Test with pytest
         run: |
           pytest tests -v --cov --cov-report=xml
+
+  docker-smoke:
+    # Build the shipped image and probe it from the host through a published
+    # port, the way users reach it (catches e.g. the localhost-guard 403).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t finance-track-web:ci .
+
+      - name: Run container
+        run: |
+          docker run -d --name ftw-smoke -p 7070:7070 \
+            -e FINANCE_ALLOW_REMOTE=true \
+            -e FINANCE_ADMIN_USERNAME=ci \
+            -e FINANCE_ADMIN_PASSWORD_HASH="$(docker run --rm --entrypoint python \
+              finance-track-web:ci -c 'from werkzeug.security import generate_password_hash as g; print(g("ci-password"))')" \
+            -e FLASK_SECRET_KEY=ci-secret \
+            finance-track-web:ci
+
+      - name: Probe /healthz and /login from the host
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:7070/healthz && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null -w "/healthz %{http_code}\n" http://127.0.0.1:7070/healthz
+          curl -fsS -o /dev/null -w "/login %{http_code}\n" http://127.0.0.1:7070/login
+
+      - name: Container logs
+        if: always()
+        run: docker logs ftw-smoke || true
 
   coverage-publish:
     needs: test
