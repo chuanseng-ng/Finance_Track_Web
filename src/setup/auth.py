@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 from collections.abc import Callable
 
@@ -42,9 +43,15 @@ def verify_credentials(username: str, password: str) -> bool:
     admin_username, admin_password_hash = _admin.get_admin_credentials()
     if admin_username is None or admin_password_hash is None:
         return False
-    return username == admin_username and check_password_hash(
-        admin_password_hash, password
-    )
+    # Evaluate both checks unconditionally so timing does not reveal which failed.
+    username_ok = usernames_match(username, admin_username)
+    password_ok = check_password_hash(admin_password_hash, password)
+    return username_ok and password_ok
+
+
+def usernames_match(supplied: str, expected: str) -> bool:
+    """Constant-time username comparison (UTF-8 bytes, so non-ASCII is safe)."""
+    return hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
 
 
 def make_localhost_guard(
