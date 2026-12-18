@@ -216,27 +216,25 @@ def cfg_setup() -> tuple[str | None, bool]:
     """Function to map yaml file's user-config to parameters"""
     config = _load_config()
     if not config:
-        print("user_config.yaml not found: defaulting to SGD (no currency conversion)")
+        logger.info(
+            "user_config.yaml not found: defaulting to SGD (no currency conversion)"
+        )
         return None, True
 
     error_bypass = bool(config["error_bypass"])
     api_key_raw = config["api_key"]
     api_key = str(api_key_raw) if api_key_raw else None
 
-    if not api_key:
-        # TODO: Move messages to pop-up # pylint: disable=fixme
-        print(
-            "Create personal API key at exchangerate-api.com"
-            " and input to user_config.yaml"
-        )
-        print("Do not upload personal API key!")
-        if error_bypass:
-            print("Error Bypass enabled: Defaulting to using SGD")
-            return None, error_bypass
-        else:
-            raise ValueError("API Key is empty in user_config.yaml!")
-    else:
+    if api_key:
         return api_key, error_bypass
+    if error_bypass:
+        logger.warning(
+            "No exchange-rate API key in user_config.yaml (create one at "
+            "exchangerate-api.com; never commit it). error_bypass is enabled: "
+            "amounts are stored as SGD without conversion."
+        )
+        return None, error_bypass
+    raise ValueError("API Key is empty in user_config.yaml!")
 
 
 def get_api_url(reload: bool = False) -> str | None:

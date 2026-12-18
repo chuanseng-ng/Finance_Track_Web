@@ -17,6 +17,8 @@ from setup.setup_db import get_db, list_known_years, validate_year
 
 salary_bp = Blueprint("salary", __name__)
 
+logger = logging.getLogger(__name__)
+
 _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
 
 
@@ -84,5 +86,5 @@ def add_salary() -> ResponseReturnValue:
         return jsonify({"message": "Salary added successfully"})
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

@@ -15,6 +15,8 @@ from setup.setup_db import db_exists, get_db, read_db, validate_year
 
 budget_bp = Blueprint("budget", __name__)
 
+logger = logging.getLogger(__name__)
+
 
 @budget_bp.route("/budgets", methods=["GET"])
 def budgets_list() -> ResponseReturnValue:
@@ -40,7 +42,7 @@ def budgets_list() -> ResponseReturnValue:
             ]
         return render_template("budgets.html", budgets=budgets, year=year_int)
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -79,7 +81,7 @@ def upsert_budget() -> ResponseReturnValue:
             conn.commit()
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -107,5 +109,5 @@ def delete_budget(budget_id: int) -> ResponseReturnValue:
             conn.commit()
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

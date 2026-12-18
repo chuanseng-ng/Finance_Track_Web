@@ -91,3 +91,39 @@ def test_secret_key_set_logs_no_warning(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         create_app()
     assert "FLASK_SECRET_KEY is not set" not in caplog.text
+
+
+def test_importing_app_modules_does_not_configure_logging():
+    """No module configures the root logger at import time."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parent.parent / "src"
+    code = (
+        "import logging, routes, setup.setup_stg, db_import.db_import;"
+        "root = logging.getLogger();"
+        "print(len(root.handlers), root.level)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=src,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert out == ["0", str(30)]  # no handlers, default WARNING level
+
+
+def test_configure_logging_sets_app_logger_levels(monkeypatch):
+    """configure_logging() gives the app's own loggers INFO, once."""
+    import logging
+
+    from main import configure_logging
+
+    setup_logger = logging.getLogger("setup")
+    monkeypatch.setattr(setup_logger, "level", logging.NOTSET)
+    with patch.object(logging, "basicConfig") as mock_basic:
+        configure_logging()
+    mock_basic.assert_called_once()
+    assert setup_logger.level == logging.INFO

@@ -42,6 +42,8 @@ from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
 
 index_bp = Blueprint("index", __name__)
 
+logger = logging.getLogger(__name__)
+
 
 @index_bp.route("/")
 def index() -> ResponseReturnValue:
@@ -256,7 +258,7 @@ def index() -> ResponseReturnValue:
         )
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -301,7 +303,7 @@ def _send_budget_alert_emails(
                 )
                 conn.commit()
     except sqlite3.DatabaseError:
-        logging.error("Failed to record/send budget alerts", exc_info=True)
+        logger.exception("Failed to record/send budget alerts")
 
 
 # Upper bound for an uploaded workbook; also enforced app-wide via
@@ -373,7 +375,7 @@ def upload_excel() -> ResponseReturnValue:
             zipfile.BadZipFile,
             sqlite3.DatabaseError,
         ):
-            logging.error("Excel import failed", exc_info=True)
+            logger.exception("Excel import failed")
             flash(
                 "Import failed: the workbook could not be read. No rows were imported.",
                 "danger",
@@ -444,5 +446,5 @@ def expenses_list() -> ResponseReturnValue:
             categories=categories,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

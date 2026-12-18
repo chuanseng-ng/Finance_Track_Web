@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 from contextlib import closing
 
 from flask import (
     Blueprint,
-    current_app,
     flash,
     jsonify,
     redirect,
@@ -33,6 +33,8 @@ from setup.money import rows_money_to_dollars
 from setup.setup_db import get_db
 
 admin_bp = Blueprint("admin", __name__)
+
+logger = logging.getLogger(__name__)
 
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
@@ -156,8 +158,8 @@ def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-stat
                     cursor.execute(sql_query, (value, record_id))
                     conn.commit()
                     return jsonify({"success": True})
-                except sqlite3.Error as e:
-                    current_app.logger.error(f"Database error: {str(e)}")
+                except sqlite3.Error:
+                    logger.exception("Database error editing expense %s", record_id)
                     return jsonify(
                         {"success": False, "error": "An internal error occurred."}
                     )

@@ -10,6 +10,8 @@ from typing import Any
 
 from setup.setup_stg import get_smtp_config
 
+logger = logging.getLogger(__name__)
+
 # Implicit-TLS SMTP port (SMTPS); every other port must upgrade via STARTTLS.
 SMTPS_PORT = 465
 # Keep short: the send runs inside the dashboard request.
@@ -91,5 +93,5 @@ def send_budget_alert_email(alerts: list[dict[str, Any]]) -> bool:
             server.send_message(message)
         return True
     except (OSError, smtplib.SMTPException):
-        logging.error("Failed to send budget alert email", exc_info=True)
+        logger.exception("Failed to send budget alert email")
         return False

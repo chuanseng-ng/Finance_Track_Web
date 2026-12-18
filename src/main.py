@@ -16,14 +16,11 @@ from routes.index_routes import MAX_UPLOAD_BYTES
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 from setup.config import log_startup_warnings
 
-# Make startup/config warnings visible under waitress / flask run, which do not
-# configure the root logger themselves. basicConfig is a no-op if logging is
-# already set up (routes.expense_routes sets the root level to ERROR on import),
-# so also give the setup.* loggers an explicit level.
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-)
-logging.getLogger("setup").setLevel(logging.INFO)
+logger = logging.getLogger(__name__)
+
+# The app's own top-level packages; their INFO messages (startup diagnostics,
+# config notices) are shown, while third-party libraries stay at WARNING.
+_APP_LOGGERS = ("main", "setup", "routes", "repository", "db_import")
 
 SESSION_LIFETIME = timedelta(hours=12)
 
@@ -33,12 +30,32 @@ def _env_flag(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def configure_logging() -> None:
+    """Send log records to stderr unless the host already configured logging.
+
+    Called from create_app() (not at import time), so importing a module never
+    changes global logging. waitress / ``flask run`` do not configure the root
+    logger themselves; basicConfig is a no-op when handlers already exist
+    (e.g. under pytest or a host app), and only the app's own loggers get an
+    explicit INFO level.
+    """
+    logging.basicConfig(
+        level=logging.WARNING,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    for name in _APP_LOGGERS:
+        app_logger = logging.getLogger(name)
+        if app_logger.level == logging.NOTSET:
+            app_logger.setLevel(logging.INFO)
+
+
 def create_app() -> Flask:
     """Create and configure the Flask app."""
+    configure_logging()
     app = Flask(__name__)  # pylint: disable=redefined-outer-name
     secret = os.environ.get("FLASK_SECRET_KEY")
     if not secret:
-        logging.warning(
+        logger.warning(
             "FLASK_SECRET_KEY is not set; using a random key. Sessions and CSRF "
             "tokens will be invalidated on every restart."
         )

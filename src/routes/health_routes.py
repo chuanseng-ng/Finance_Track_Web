@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 from contextlib import closing
 from datetime import datetime
 
@@ -22,7 +23,7 @@ def healthz() -> ResponseReturnValue:
     try:
         with closing(get_db(datetime.now().year)) as conn:
             conn.execute("SELECT 1").fetchone()
-    except Exception:  # pylint: disable=broad-except
+    except (sqlite3.Error, OSError):
         logger.exception("Health check failed: database probe raised")
         return jsonify({"status": "error"}), 503
     return jsonify({"status": "ok"})

@@ -23,6 +23,8 @@ from setup.setup_db import (
 
 recurring_bp = Blueprint("recurring", __name__)
 
+logger = logging.getLogger(__name__)
+
 _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
 
 # Fields editable on an existing recurring expense. start_date is immutable because
@@ -130,7 +132,7 @@ def add_recurring() -> ResponseReturnValue:
             conn.commit()
         return jsonify({"message": "Recurring expense added successfully"})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -226,7 +228,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
             conn.commit()
         return jsonify({"success": True})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -254,5 +256,5 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
             conn.commit()
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

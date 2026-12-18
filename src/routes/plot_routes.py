@@ -16,6 +16,8 @@ from setup.setup_db import month_filter, query_multi_year, read_db, validate_yea
 
 plot_bp = Blueprint("plot", __name__)
 
+logger = logging.getLogger(__name__)
+
 # Longest custom range, in calendar years spanned (inclusive), to bound work.
 MAX_CUSTOM_RANGE_YEARS = 10
 
@@ -122,7 +124,7 @@ def plot_expenditure() -> ResponseReturnValue:
             year_plot_html=year_plot_html,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -199,7 +201,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             end_date=end_date,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -251,5 +253,5 @@ def plot_category_breakdown() -> ResponseReturnValue:
             month=month_str,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

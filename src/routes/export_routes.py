@@ -18,6 +18,8 @@ from routes.expense_routes import _query_filtered_expenses
 
 export_bp = Blueprint("export", __name__)
 
+logger = logging.getLogger(__name__)
+
 _SUPPORTED_FORMATS: frozenset[str] = frozenset({"csv", "xlsx"})
 
 # Leading characters that make spreadsheet apps treat a cell as a formula.
@@ -99,5 +101,5 @@ def export_expenses() -> ResponseReturnValue:
         )
 
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return Response("An internal error has occurred.", status=500)

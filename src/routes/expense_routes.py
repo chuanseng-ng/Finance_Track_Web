@@ -17,7 +17,7 @@ from setup.setup_db import db_exists, get_db, month_filter, read_db, validate_ye
 
 expense_bp = Blueprint("expense", __name__)
 
-logging.basicConfig(level=logging.ERROR)
+logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["date", "category", "item", "location", "price", "currency"]
 
@@ -152,7 +152,7 @@ def add_expense() -> ResponseReturnValue:
             conn.commit()
         return jsonify({"message": "Expense added successfully"})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -271,7 +271,7 @@ def edit_expense(expense_id: int) -> ResponseReturnValue:
             {"success": True, "id": new_id, "year": target_year, "moved": True}
         )
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -345,5 +345,5 @@ def delete_expense(expense_id: int) -> ResponseReturnValue:
             conn.commit()
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
