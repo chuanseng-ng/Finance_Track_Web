@@ -56,7 +56,7 @@ A simple web-based personal finance tracker built with Flask.
 - Pre-commit hooks (`ruff`, `ruff-format`, whitespace/EOF/yaml/toml checks)
 - Real-SQLite integration tests for the route + DB layer (no `get_db` mocks)
 - Plotly.js served locally from the installed `plotly` package (works offline, no CDN)
-- Strict Content-Security-Policy: per-request nonce, `script-src` limited to this origin and the exact CDN origins, no `'unsafe-inline'`/`'unsafe-eval'`, inline event handlers blocked (`script-src-attr 'none'`)
+- Strict Content-Security-Policy: per-request nonce, `script-src` limited to this origin and the exact CDN origins, no `'unsafe-inline'`/`'unsafe-eval'`, inline event handlers blocked (`script-src-attr 'none'`); `style-src` equally strict, with inline `style=` attributes blocked (`style-src-attr 'none'`)
 - Login hardening: hashed admin password, per-IP rate limit (5 failures / 5 min → 429), open-redirect guard, session reset on login, `SameSite=Lax` cookies with a 12h lifetime
 - Admin-only `.xlsx` upload (10 MB cap); CSV/XLSX export escapes spreadsheet formulas; SMTP alerts are TLS-only
 - Env-var configuration for Docker (`FINANCE_*`), lock-file-pinned image, `PUID`/`PGID` data-dir ownership
@@ -270,7 +270,9 @@ Every response carries a strict CSP (`src/setup/security_headers.py`):
 ```
 frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
 script-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net;
-script-src-attr 'none'
+script-src-attr 'none';
+style-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://cdn.datatables.net https://fonts.googleapis.com;
+style-src-attr 'none'
 ```
 
 When adding JavaScript to a template:
@@ -288,8 +290,13 @@ When adding JavaScript to a template:
   and set `{% set needs_plotly = true %}` in the template; `static/plots.js` draws them.
 - A script from a new CDN needs its origin in `SCRIPT_CDN_ORIGINS`.
 
-`style-src` is not restricted (templates and plotly.js use inline styles). The e2e
-suite fails any test that triggers a CSP violation.
+When adding styles: use a class in `src/static/css/app.css`. `style="..."`
+attributes and `<style>` elements without the nonce are blocked. For a value known
+only at render time (a percentage, a size), put it in a `data-*` attribute and set
+it from the page's static script (`el.style.width = ...` is allowed). A stylesheet
+from a new CDN needs its origin in `STYLE_CDN_ORIGINS`.
+
+The e2e suite fails any test that triggers a CSP violation.
 
 ## Tests & Lint
 

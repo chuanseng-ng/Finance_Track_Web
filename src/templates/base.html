@@ -28,6 +28,15 @@
         deferred scripts run in document order after parsing, so the order is
         plotly.js -> plots.js -> theme.js (which recolours the charts). -#}
     {% if needs_plotly %}
+    {#- plotly.js creates two <style> elements unless elements with these ids
+        already exist; one it made itself would be blocked by style-src.
+        "plotly.js-style-global" receives plotly's CSS rules via insertRule
+        (allowed: the element carries the nonce). The 9f215... id is plotly's
+        bundled MapLibre CSS, only needed by map traces, so it stays empty.
+        tests/setup/test_security_headers.py checks these ids against the
+        installed plotly.js, so a plotly upgrade that changes them fails CI. -#}
+    <style id="plotly.js-style-global" nonce="{{ csp_nonce() }}"></style>
+    <style id="9f215cf04c5486422605d13261cb87401f4e7763b6296af81e98efbc0130da53" nonce="{{ csp_nonce() }}"></style>
     <script src="{{ plotly_js_url }}" defer></script>
     {% endif %}
     {% block head_extra %}{% endblock %}

@@ -4,8 +4,10 @@
 which the strict Content-Security-Policy (see :mod:`setup.security_headers`)
 blocks. :func:`figure_html` instead renders the chart ``<div>`` plus the figure
 as a non-executable ``<script type="application/json">`` data block;
-``static/plots.js`` finds each ``[data-ft-plot]`` div and calls
-``Plotly.newPlot`` with that JSON.
+``static/plots.js`` finds each ``[data-ft-plot]`` div, sizes it from its
+``data-ft-width``/``data-ft-height`` attributes (a ``style=`` attribute would be
+blocked by ``style-src-attr 'none'``) and calls ``Plotly.newPlot`` with that
+JSON.
 """
 
 from __future__ import annotations
@@ -58,6 +60,6 @@ def figure_html(fig: go.Figure) -> Markup:
     ).translate(_SCRIPT_SAFE)
     return Markup(
         '<div id="{id}" class="plotly-graph-div" data-ft-plot="{id}-data"'
-        ' style="height:{h}; width:{w};"></div>'
+        ' data-ft-height="{h}" data-ft-width="{w}"></div>'
         '<script type="application/json" id="{id}-data">{payload}</script>'
     ).format(id=div_id, h=height, w=width, payload=Markup(payload))

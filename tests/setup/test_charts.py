@@ -45,9 +45,9 @@ def test_user_text_cannot_break_out_of_the_data_block():
 
 def test_div_size_follows_layout_like_to_html():
     sized = str(figure_html(go.Figure(layout={"height": 300})))
-    assert 'style="height:300px; width:100%;"' in sized
+    assert 'data-ft-height="300px" data-ft-width="100%"' in sized
     default = str(figure_html(go.Figure()))
-    assert 'style="height:100%; width:100%;"' in default
+    assert 'data-ft-height="100%" data-ft-width="100%"' in default
 
 
 def test_div_ids_are_unique():

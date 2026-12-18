@@ -136,3 +136,65 @@ def test_csp_blocks_inline_script_and_handler(
     assert "script-src-elem" in joined or "script-src" in joined, violations
     assert "script-src-attr" in joined, violations
     page.close()
+
+
+def test_csp_blocks_inline_styles(context: BrowserContext, live_server: str) -> None:
+    """style-src is enforced: un-nonced <style> and style="" are blocked."""
+    page = context.new_page()
+    violations = watch_csp(page)
+    page.goto(f"{live_server}/login")
+
+    applied = page.evaluate(
+        """() => {
+            const s = document.createElement('style');
+            s.textContent = 'body { outline: 7px solid rgb(1, 2, 3); }';
+            document.head.appendChild(s);
+            const d = document.createElement('div');
+            d.setAttribute('style', 'outline: 9px solid rgb(4, 5, 6);');
+            document.body.appendChild(d);
+            return {
+                element: getComputedStyle(document.body).outlineWidth === '7px',
+                attribute: getComputedStyle(d).outlineWidth === '9px',
+            };
+        }"""
+    )
+    assert applied == {"element": False, "attribute": False}
+    page.wait_for_timeout(200)
+    joined = "\n".join(violations)
+    assert "style-src-elem" in joined or "style-src" in joined, violations
+    assert "style-src-attr" in joined, violations
+    page.close()
+
+
+def test_progress_bars_and_charts_are_sized_without_style_attributes(
+    logged_in_page: Page,
+) -> None:
+    """Widths/heights moved from style="" to data-* + CSSOM still apply."""
+    page = logged_in_page
+    page.goto("/budgets")
+    page.locator("#b-category").fill("CspSnacks")
+    page.locator("#b-amount").fill("200")
+    with page.expect_navigation():
+        page.get_by_role("button", name="Save Budget").click()
+    add_expense_via_dashboard(page, item="Chips", price="50", category="CspSnacks")
+
+    page.goto("/")
+    # The live server is shared across tests: pick this test's own budget.
+    bar = page.locator(".mb-2", has_text="CspSnacks").locator(".progress-bar[data-pct]")
+    expect(bar).to_have_attribute("data-pct", "25.0")
+    ratio = bar.evaluate(
+        "b => b.getBoundingClientRect().width"
+        " / b.parentElement.getBoundingClientRect().width"
+    )
+    assert abs(ratio - 0.25) < 0.02, ratio
+
+    chart = page.locator("[data-ft-plot]").first
+    expect(chart.locator(".main-svg").first).to_be_visible()
+    box = chart.bounding_box()
+    assert box is not None and box["height"] > 100 and box["width"] > 100, box
+    # plotly's own CSS (injected into the pre-created, nonced <style>) applied:
+    # the modebar is hidden until hover.
+    rules = page.evaluate(
+        "() => document.getElementById('plotly.js-style-global').sheet.cssRules.length"
+    )
+    assert rules > 0

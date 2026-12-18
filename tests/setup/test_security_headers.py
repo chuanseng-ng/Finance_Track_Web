@@ -1,10 +1,19 @@
 """Tests for the baseline security headers and the nonce-based CSP."""
 
 import re
+from pathlib import Path
 
 import pytest
+from plotly.offline import get_plotlyjs
 
-from setup.security_headers import BASE_DIRECTIVES, SCRIPT_CDN_ORIGINS, build_csp
+from setup.security_headers import (
+    BASE_DIRECTIVES,
+    SCRIPT_CDN_ORIGINS,
+    STYLE_CDN_ORIGINS,
+    build_csp,
+)
+
+_BASE_HTML = Path(__file__).resolve().parents[2] / "src" / "templates" / "base.html"
 
 _NONCE_RE = re.compile(r"'nonce-([A-Za-z0-9_-]+)'")
 
@@ -87,6 +96,51 @@ def test_script_src_is_strict(client):
     assert directives["object-src"] == ["'none'"]
 
 
+# --- strict style-src --------------------------------------------------------
+
+
+def test_style_src_is_strict(client):
+    directives = _directives(client.get("/login"))
+    style_src = directives["style-src"]
+    assert style_src[0] == "'self'"
+    assert style_src[1].startswith("'nonce-")
+    assert style_src[2:] == list(STYLE_CDN_ORIGINS)
+    assert "'unsafe-inline'" not in style_src
+    assert "'unsafe-hashes'" not in style_src
+    assert directives["style-src-attr"] == ["'none'"]
+
+
+def test_script_and_style_share_the_request_nonce(client):
+    directives = _directives(client.get("/login"))
+    assert directives["script-src"][1] == directives["style-src"][1]
+
+
+def test_plotly_style_elements_are_precreated():
+    """Every <style> plotly.js would create itself is pre-created with the nonce.
+
+    plotly.js only creates a <style> when no element with its id exists; one it
+    creates is blocked by style-src. A plotly upgrade that adds or renames such
+    an id fails here instead of in the browser.
+    """
+    bundle = get_plotlyjs()
+    assert bundle.count('createElement("style")') == 2, "plotly style creation changed"
+    ids = {"plotly.js-style-global"}
+    ids |= set(
+        re.findall(
+            r'getElementById\("([0-9a-f]{64})"\)\)\{'
+            r'var \w+=document\.createElement\("style"\)',
+            bundle,
+        )
+    )
+    assert len(ids) == 2, ids
+    assert '"plotly.js-style-"+' in bundle
+    base = _BASE_HTML.read_text(encoding="utf-8")
+    for style_id in ids:
+        assert (
+            f'<style id="{style_id}" nonce="{{{{ csp_nonce() }}}}"></style>' in base
+        ), style_id
+
+
 def test_nonce_differs_per_request(client):
     nonces = {_header_nonce(client.get("/login")) for _ in range(5)}
     assert len(nonces) == 5
@@ -101,7 +155,7 @@ def test_page_nonce_matches_header(logged_in_client, path):
     response = logged_in_client.get(path)
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    page_nonces = set(re.findall(r'<script[^>]*\snonce="([^"]+)"', html))
+    page_nonces = set(re.findall(r'<(?:script|style)[^>]*\snonce="([^"]+)"', html))
     assert page_nonces == {_header_nonce(response)}
 
 
@@ -158,6 +212,11 @@ def _assert_page_csp_clean(response):
             or 'type="application/json"' in tag
         )
         assert allowed, f"script would be blocked by CSP: {tag}"
+    assert not re.search(r"<[^>]+\sstyle\s*=", html), "inline style attribute"
+    for tag in re.findall(r"<style\b[^>]*>", html):
+        assert f'nonce="{nonce}"' in tag, (
+            f"style element would be blocked by CSP: {tag}"
+        )
 
 
 def test_route_set_csp_is_not_overridden(app):
