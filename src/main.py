@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import os
+from datetime import timedelta
 
 from flask import Flask
 from flask_wtf import CSRFProtect
@@ -12,12 +14,31 @@ from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 
+SESSION_LIFETIME = timedelta(hours=12)
+
+
+def _env_flag(name: str) -> bool:
+    """Return True if env var *name* is set to a truthy value."""
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
 
 def create_app() -> Flask:
     """Create and configure the Flask app."""
     app = Flask(__name__)  # pylint: disable=redefined-outer-name
     secret = os.environ.get("FLASK_SECRET_KEY")
+    if not secret:
+        logging.warning(
+            "FLASK_SECRET_KEY is not set; using a random key. Sessions and CSRF "
+            "tokens will be invalidated on every restart."
+        )
     app.secret_key = secret.encode() if secret else os.urandom(24)
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        # Off by default: the app is usually served over plain http on a LAN.
+        SESSION_COOKIE_SECURE=_env_flag("FINANCE_SECURE_COOKIES"),
+        PERMANENT_SESSION_LIFETIME=SESSION_LIFETIME,
+    )
 
     CSRFProtect(app)
 

@@ -59,3 +59,35 @@ def test_app_secret_key_from_env(monkeypatch):
     monkeypatch.setenv("FLASK_SECRET_KEY", "testsecret")
     app = create_app()
     assert app.secret_key == b"testsecret"
+
+
+def test_session_cookie_hardening_defaults(monkeypatch):
+    """Session cookie is SameSite=Lax with a 12h lifetime; Secure is opt-in."""
+    monkeypatch.delenv("FINANCE_SECURE_COOKIES", raising=False)
+    app = create_app()
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SECURE"] is False
+    assert app.config["PERMANENT_SESSION_LIFETIME"].total_seconds() == 12 * 3600
+
+
+def test_secure_cookies_env_flag(monkeypatch):
+    """FINANCE_SECURE_COOKIES=1 turns on the Secure cookie flag."""
+    monkeypatch.setenv("FINANCE_SECURE_COOKIES", "1")
+    assert create_app().config["SESSION_COOKIE_SECURE"] is True
+
+
+def test_missing_secret_key_logs_warning(monkeypatch, caplog):
+    """A missing FLASK_SECRET_KEY is reported with a warning."""
+    monkeypatch.delenv("FLASK_SECRET_KEY", raising=False)
+    with caplog.at_level("WARNING"):
+        create_app()
+    assert "FLASK_SECRET_KEY is not set" in caplog.text
+
+
+def test_secret_key_set_logs_no_warning(monkeypatch, caplog):
+    """No warning when FLASK_SECRET_KEY is provided."""
+    monkeypatch.setenv("FLASK_SECRET_KEY", "stable-test-key")
+    with caplog.at_level("WARNING"):
+        create_app()
+    assert "FLASK_SECRET_KEY is not set" not in caplog.text

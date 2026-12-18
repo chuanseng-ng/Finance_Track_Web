@@ -173,6 +173,111 @@ def test_login_page_does_not_echo_unsafe_next(client):
 
 
 # ---------------------------------------------------------------------------
+# Brute-force throttling, session fixation, constant-time compare (#137)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("login_url", ["/login", "/admin/login"])
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_rate_limited_after_repeated_failures(mock_creds, client, login_url):
+    """Five failures from one IP lock out further attempts with 429."""
+    for _ in range(5):
+        response = client.post(
+            login_url, data={"username": _TEST_USER, "password": "wrong"}
+        )
+        assert response.status_code == 200
+    # Even the correct password is refused while locked out.
+    response = client.post(
+        login_url, data={"username": _TEST_USER, "password": _TEST_PASS}
+    )
+    assert response.status_code == 429
+    assert b"Too many failed login attempts" in response.data
+    with client.session_transaction() as sess:
+        assert not sess.get("logged_in")
+
+
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_limiter_shared_between_login_views(mock_creds, client):
+    """Failures on /login and /admin/login count against the same budget."""
+    for url in ["/login", "/admin/login", "/login", "/admin/login", "/login"]:
+        client.post(url, data={"username": _TEST_USER, "password": "wrong"})
+    response = client.post(
+        "/admin/login", data={"username": _TEST_USER, "password": _TEST_PASS}
+    )
+    assert response.status_code == 429
+
+
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_success_resets_failure_count(mock_creds, client):
+    """A successful login clears earlier failures for that IP."""
+    for _ in range(4):
+        client.post("/login", data={"username": _TEST_USER, "password": "wrong"})
+    response = client.post(
+        "/login", data={"username": _TEST_USER, "password": _TEST_PASS}
+    )
+    assert response.status_code == 302
+    for _ in range(4):
+        response = client.post(
+            "/login", data={"username": _TEST_USER, "password": "wrong"}
+        )
+        assert response.status_code == 200
+
+
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_rate_limit_is_per_ip(mock_creds, client):
+    """A locked-out IP does not block other clients."""
+    for _ in range(5):
+        client.post("/login", data={"username": _TEST_USER, "password": "wrong"})
+    response = client.post(
+        "/login",
+        data={"username": _TEST_USER, "password": _TEST_PASS},
+        environ_overrides={"REMOTE_ADDR": "::1"},
+    )
+    assert response.status_code == 302
+
+
+@pytest.mark.parametrize("login_url", ["/login", "/admin/login"])
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_clears_preexisting_session(mock_creds, client, login_url):
+    """Login starts a fresh, permanent session (no fixation of planted keys)."""
+    with client.session_transaction() as sess:
+        sess["planted"] = "attacker-value"
+    response = client.post(
+        login_url, data={"username": _TEST_USER, "password": _TEST_PASS}
+    )
+    assert response.status_code == 302
+    with client.session_transaction() as sess:
+        assert "planted" not in sess
+        assert sess.get("logged_in") is True
+        assert sess.permanent is True
+    cookie = response.headers.get("Set-Cookie", "")
+    assert "SameSite=Lax" in cookie
+    assert "Expires=" in cookie
+
+
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_non_ascii_username_rejected_cleanly(mock_creds, client):
+    """compare_digest on bytes: a non-ASCII username fails without a 500."""
+    response = client.post(
+        "/login", data={"username": "us\u00e9r", "password": _TEST_PASS}
+    )
+    assert response.status_code == 200
+    assert b"Invalid username or password" in response.data
+
+
+# ---------------------------------------------------------------------------
 # Logout
 # ---------------------------------------------------------------------------
 

@@ -22,6 +22,8 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from setup.auth import usernames_match
+from setup.login_security import client_key, get_login_limiter
 from setup.money import rows_money_to_dollars
 from setup.setup_db import get_db
 
@@ -54,6 +56,12 @@ def get_admin_credentials() -> tuple[str | None, str | None]:
 def login() -> ResponseReturnValue:
     """Admin login page."""
     if request.method == "POST":
+        limiter = get_login_limiter()
+        key = client_key()
+        if limiter.is_blocked(key):
+            flash("Too many failed login attempts. Try again later.", "danger")
+            return render_template("admin_login.html"), 429
+
         admin_username, admin_password_hash = get_admin_credentials()
         if admin_username is None or admin_password_hash is None:
             flash("Admin credentials are not configured in user_config.yaml.", "danger")
@@ -63,14 +71,19 @@ def login() -> ResponseReturnValue:
         password = request.form.get("password", "")
 
         # pylint: disable=no-else-return
-        if username == admin_username and check_password_hash(
-            admin_password_hash, password
-        ):
+        username_ok = usernames_match(username, admin_username)
+        password_ok = check_password_hash(admin_password_hash, password)
+        if username_ok and password_ok:
+            limiter.reset(key)
+            # Fresh session on login: drops any pre-login (possibly planted) state.
+            session.clear()
+            session.permanent = True
             session["admin_logged_in"] = True
             session["logged_in"] = True
             flash("Login successful!", "success")
             return redirect(url_for("admin.dashboard"))
         else:
+            limiter.record_failure(key)
             flash("Invalid username or password.", "danger")
 
     return render_template("admin_login.html")
