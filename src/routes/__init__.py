@@ -12,6 +12,7 @@ from .index_routes import index_bp
 from .plot_routes import plot_bp
 from .recurring_routes import recurring_bp
 from .salary_routes import salary_bp
+from .vendor_routes import vendor_bp
 
 
 def register_blueprints(app: Flask) -> None:
@@ -24,3 +25,4 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(budget_bp)
     app.register_blueprint(export_bp)
     app.register_blueprint(health_bp)
+    app.register_blueprint(vendor_bp)
