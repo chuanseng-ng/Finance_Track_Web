@@ -385,6 +385,22 @@ h3 {
 }
 
 /* ----------------------------------------------------------------------------
+ * Toasts (delete -> Undo, static/undo.js)
+ * ------------------------------------------------------------------------- */
+.toast-container {
+    z-index: 1090;
+}
+
+.ft-toast {
+    --bs-toast-bg: var(--ft-surface);
+    --bs-toast-color: var(--ft-text);
+    --bs-toast-border-color: var(--ft-border);
+    --bs-toast-border-radius: var(--ft-radius-sm);
+    --bs-toast-box-shadow: var(--ft-shadow-lg);
+    border-left: 4px solid var(--ft-accent);
+}
+
+/* ----------------------------------------------------------------------------
  * Small layout utilities (replacing scattered inline styles)
  * ------------------------------------------------------------------------- */
 .card-narrow {

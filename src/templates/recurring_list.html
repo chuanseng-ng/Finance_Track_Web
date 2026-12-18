@@ -55,7 +55,11 @@
                         </td>
                         <td>
                             <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(this.closest('tr'))">Edit</button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteRecurring(this.closest('tr'))">Delete</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-ft-delete="{{ url_for('recurring.delete_recurring', rec_id=rid) }}"
+                                    data-ft-year="{{ ryear }}"
+                                    data-ft-confirm="Delete this recurring expense?"
+                                    data-ft-label="Recurring expense">Delete</button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -170,21 +174,6 @@
             }
             // Reload to reflect the recomputed monthly SGD amount.
             window.location.reload();
-        }
-
-        async function deleteRecurring(row) {
-            if (!confirm('Delete this recurring expense?')) return;
-            const resp = await fetch(`/recurring/${row.dataset.id}/delete`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                body: JSON.stringify({year: parseInt(row.dataset.year)})
-            });
-            const data = await resp.json();
-            if (data.success) {
-                row.remove();
-            } else {
-                alert(data.error || 'Delete failed.');
-            }
         }
     </script>
 {% endblock %}

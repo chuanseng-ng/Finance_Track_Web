@@ -317,6 +317,12 @@ def test_deleted_page_empty(logged_in_client):
     assert 'id="ft-deleted-table" class="table-responsive d-none"' in body
 
 
+def test_navbar_links_recently_deleted(logged_in_client):
+    body = logged_in_client.get("/").data.decode()
+    assert 'href="/deleted"' in body
+    assert "/static/undo.js" in body
+
+
 def test_purge_one_item(logged_in_client, tmp_db_dir):
     seed_expense(logged_in_client, date=_DAY1)
     row_id = _id(tmp_db_dir, "expenses")
