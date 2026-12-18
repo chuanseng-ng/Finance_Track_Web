@@ -116,4 +116,15 @@
             });
         }
     })();
+
+    // Budget progress bars: the width comes from data-pct because the CSP's
+    // style-src-attr 'none' blocks style="width: ..." in markup. Setting it
+    // through the CSSOM is not governed by CSP.
+    Array.prototype.forEach.call(
+        document.querySelectorAll('.progress-bar[data-pct]'),
+        function (bar) {
+            var pct = parseFloat(bar.getAttribute('data-pct'));
+            if (!isNaN(pct)) bar.style.width = Math.max(0, Math.min(pct, 100)) + '%';
+        }
+    );
 })();

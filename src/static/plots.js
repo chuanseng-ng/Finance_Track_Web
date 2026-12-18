@@ -8,6 +8,10 @@
 // all with `defer`, so they run in that order once the document is parsed:
 // the figure divs exist, Plotly is defined, and the charts exist when
 // theme.js recolours them for the active theme.
+//
+// The div's size comes from data-ft-width / data-ft-height rather than a
+// style="" attribute, which the CSP's style-src-attr 'none' blocks; setting
+// it through the CSSOM here is not governed by CSP.
 (function () {
     'use strict';
 
@@ -15,6 +19,8 @@
     document.querySelectorAll('[data-ft-plot]').forEach(function (div) {
         var dataEl = document.getElementById(div.getAttribute('data-ft-plot'));
         if (!dataEl) return;
+        div.style.width = div.getAttribute('data-ft-width') || '100%';
+        div.style.height = div.getAttribute('data-ft-height') || '100%';
         var fig;
         try {
             fig = JSON.parse(dataEl.textContent);

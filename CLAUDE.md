@@ -215,7 +215,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   existing utility classes inherit the brand with no markup churn. Palette: slate/ink
   base with a single emerald accent (`#059669` light / `#34d399` dark); Space Grotesk
   display + Inter body; tabular-figure hero metrics (`.metric-label` / `.metric-value`).
-  Prefer extending tokens/components here over adding inline `style=` attributes.
+  Add classes/tokens here: inline `style=` attributes are blocked by the CSP
+  (`style-src-attr 'none'`).
 
 ## Configuration
 
@@ -291,16 +292,26 @@ the data dir and the process uid/gid if it cannot be written.
 - `/export` neutralizes spreadsheet formulas: string cells starting with `=`, `+`, `-`,
   `@`, tab or CR get a leading `'` (`export_routes.neutralize_formula`).
 
-**Content-Security-Policy (strict `script-src`):**
+**Content-Security-Policy (strict `script-src` and `style-src`):**
 - `setup/security_headers.py` sets (via `setdefault`, so a route's own CSP wins)
   `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
-  script-src 'self' 'nonce-<n>' <SCRIPT_CDN_ORIGINS>; script-src-attr 'none'`.
+  script-src 'self' 'nonce-<n>' <SCRIPT_CDN_ORIGINS>; script-src-attr 'none';
+  style-src 'self' 'nonce-<n>' <STYLE_CDN_ORIGINS>; style-src-attr 'none'`.
   `csp_nonce()` makes one `secrets.token_urlsafe(16)` per request (on `flask.g`) and is
   a Jinja global; `build_csp(nonce)` builds the header. `SCRIPT_CDN_ORIGINS` is exactly
   `cdn.jsdelivr.net` (Bootstrap), `code.jquery.com`, `cdn.datatables.net` (admin grid);
   plotly.js is same-origin (`/vendor/plotly.min.js`). No `'unsafe-inline'`, no
   `'unsafe-eval'` (plotly.js draws scatter/pie charts without eval — verified by e2e).
-  `style-src` is intentionally unset (inline `style=` and plotly.js injected styles).
+  `STYLE_CDN_ORIGINS` is `cdn.jsdelivr.net`, `cdn.datatables.net`, `fonts.googleapis.com`.
+- **Adding styles**: classes in `static/css/app.css`, never `style=` attributes or
+  un-nonced `<style>` (both blocked). A value known only at render time goes in a
+  `data-*` attribute and is applied by the page's static JS through the CSSOM
+  (`el.style.width = ...`, which CSP does not govern): budget progress bars use
+  `data-pct` (`dashboard.js`), chart divs `data-ft-width`/`data-ft-height`
+  (`plots.js`). plotly.js would create two `<style>` elements; `base.html`
+  pre-creates them (`plotly.js-style-global`, and plotly's MapLibre CSS id) with the
+  nonce so plotly fills them via `insertRule`. `test_plotly_style_elements_are_precreated`
+  checks those ids against the installed plotly.js.
 - **Adding scripts**: page logic goes in `src/static/<page>.js` loaded with
   `<script src>`; bind events with `addEventListener` + `id`/`data-*` attributes
   (delegation for repeated rows, e.g. `data-ft-edit`, `data-ft-delete`). Never add

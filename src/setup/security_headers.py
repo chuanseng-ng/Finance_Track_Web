@@ -15,9 +15,22 @@ Adding a script to a template:
   ``base.html``) carries ``nonce="{{ csp_nonce() }}"``;
 - a new CDN needs its origin added to :data:`SCRIPT_CDN_ORIGINS`.
 
-``style-src`` is deliberately not set: Bootstrap utilities, templates
-(progress-bar widths) and plotly.js all rely on inline ``style`` attributes and
-injected ``<style>`` elements.
+``style-src`` is equally strict: stylesheets load only from this origin, the
+CDN origins in :data:`STYLE_CDN_ORIGINS`, or a ``<style>`` element carrying the
+nonce, and ``style-src-attr 'none'`` blocks ``style="..."`` attributes in markup.
+Setting styles from JavaScript through the CSSOM (``el.style.width = ...``,
+jQuery ``.css()``, d3 ``.style()``) is not governed by CSP and keeps working.
+
+Adding styles:
+
+- put them in ``static/css/app.css`` (a class), never a ``style=`` attribute;
+- a value only known at render time goes in a ``data-*`` attribute and is
+  applied by the page's static script (e.g. ``data-pct`` progress bars in
+  ``dashboard.js``);
+- plotly.js injects its rules into ``<style id="plotly.js-style-global">``;
+  ``base.html`` pre-creates that element with the nonce, so plotly fills it
+  through ``insertRule`` instead of creating a blocked one;
+- a new stylesheet CDN needs its origin added to :data:`STYLE_CDN_ORIGINS`.
 """
 
 from __future__ import annotations
@@ -33,6 +46,15 @@ SCRIPT_CDN_ORIGINS: tuple[str, ...] = (
     "https://cdn.jsdelivr.net",
     "https://code.jquery.com",
     "https://cdn.datatables.net",
+)
+
+# Origins of the third-party stylesheets: Bootstrap (base.html), DataTables
+# (edit_table.html) and the Google Fonts CSS (base.html). Font files come from
+# fonts.gstatic.com under font-src, which is not restricted.
+STYLE_CDN_ORIGINS: tuple[str, ...] = (
+    "https://cdn.jsdelivr.net",
+    "https://cdn.datatables.net",
+    "https://fonts.googleapis.com",
 )
 
 # Directives that do not depend on the request. frame-ancestors and
@@ -64,7 +86,11 @@ def csp_nonce() -> str:
 def build_csp(nonce: str) -> str:
     """Return the full Content-Security-Policy value for *nonce*."""
     script_src = " ".join(("'self'", f"'nonce-{nonce}'", *SCRIPT_CDN_ORIGINS))
-    return f"{BASE_DIRECTIVES}; script-src {script_src}; script-src-attr 'none'"
+    style_src = " ".join(("'self'", f"'nonce-{nonce}'", *STYLE_CDN_ORIGINS))
+    return (
+        f"{BASE_DIRECTIVES}; script-src {script_src}; script-src-attr 'none'; "
+        f"style-src {style_src}; style-src-attr 'none'"
+    )
 
 
 def add_security_headers(response: Response) -> Response:
