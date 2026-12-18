@@ -1,14 +1,20 @@
 """This module contains tests for the setup_stg module."""
 
-from unittest.mock import mock_open, patch
+import logging
+from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
+import requests
 
 from setup.setup_stg import (
+    RATE_CACHE_TTL_SECONDS,
     cfg_setup,
+    clear_rate_cache,
+    convert_to_sgd,
     get_api_url,
     get_budget_alert_threshold,
     get_smtp_config,
+    to_sgd,
 )
 
 
@@ -54,7 +60,7 @@ def test_cfg_setup_with_missing_api_key_and_no_error_bypass(mock_safe_load, mock
 def test_get_api_url_with_key(mock_safe_load, mock_file):
     """Test get_api_url returns a URL when an API key is configured."""
     mock_safe_load.return_value = {"error_bypass": False, "api_key": "testkey"}
-    url = get_api_url()
+    url = get_api_url(reload=True)
     assert url == "https://v6.exchangerate-api.com/v6/testkey/latest/"
 
 
@@ -63,7 +69,7 @@ def test_get_api_url_with_key(mock_safe_load, mock_file):
 def test_get_api_url_without_key(mock_safe_load, mock_file):
     """Test get_api_url returns None when no API key is configured."""
     mock_safe_load.return_value = {"error_bypass": True, "api_key": ""}
-    url = get_api_url()
+    url = get_api_url(reload=True)
     assert url is None
 
 
@@ -144,3 +150,127 @@ def test_get_smtp_config_from_addr_fallback(mock_safe_load, mock_file):
     cfg = get_smtp_config()
     assert cfg is not None
     assert cfg["from_addr"] == "user@example.com"
+
+
+@patch("builtins.open", new_callable=mock_open)
+@patch("setup.setup_stg.yaml.safe_load")
+def test_get_api_url_is_memoized(mock_safe_load, mock_file):
+    """get_api_url caches the YAML read; reload=True re-reads it."""
+    mock_safe_load.return_value = {"error_bypass": False, "api_key": "first"}
+    assert get_api_url(reload=True).endswith("/first/latest/")
+    mock_safe_load.return_value = {"error_bypass": False, "api_key": "second"}
+    assert get_api_url().endswith("/first/latest/")
+    assert get_api_url(reload=True).endswith("/second/latest/")
+
+
+# --- convert_to_sgd (exchange-rate API, mocked) ---------------------------
+
+_API = "https://v6.exchangerate-api.com/v6/SECRETKEY/latest/"
+
+
+@pytest.fixture
+def fresh_rate_cache():
+    """Start and end each conversion test with an empty rate cache."""
+    clear_rate_cache()
+    yield
+    clear_rate_cache()
+
+
+def _response(status=200, payload=None):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.json.return_value = payload if payload is not None else {}
+    return resp
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_success(mock_get, fresh_rate_cache):
+    """A 200 with an SGD rate converts and uses the short (3, 7) timeout."""
+    mock_get.return_value = _response(payload={"conversion_rates": {"SGD": 1.5}})
+    assert convert_to_sgd(_API, 10, "EUR") == pytest.approx(15.0)
+    mock_get.assert_called_once_with(_API + "EUR", timeout=(3, 7))
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_sgd_passthrough(mock_get, fresh_rate_cache):
+    """SGD never hits the network."""
+    assert convert_to_sgd(_API, "12.5", "SGD") == 12.5
+    mock_get.assert_not_called()
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_non_200(mock_get, fresh_rate_cache):
+    """A non-200 response yields None and is not cached."""
+    mock_get.return_value = _response(status=500)
+    assert convert_to_sgd(_API, 10, "EUR") is None
+    assert convert_to_sgd(_API, 10, "EUR") is None
+    assert mock_get.call_count == 2
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_timeout_logs_class_only(mock_get, fresh_rate_cache, caplog):
+    """A timeout returns None and the log never contains the URL / API key."""
+    mock_get.side_effect = requests.Timeout(f"timed out: {_API}EUR")
+    with caplog.at_level(logging.DEBUG, logger="setup.setup_stg"):
+        assert convert_to_sgd(_API, 10, "EUR") is None
+    assert "Timeout" in caplog.text
+    assert "SECRETKEY" not in caplog.text
+    assert all(r.exc_info is None for r in caplog.records)
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_connection_error(mock_get, fresh_rate_cache):
+    """Any RequestException is handled, not raised."""
+    mock_get.side_effect = requests.ConnectionError("boom")
+    assert convert_to_sgd(_API, 10, "USD") is None
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_missing_sgd_rate(mock_get, fresh_rate_cache):
+    """A 200 without an SGD rate yields None."""
+    mock_get.return_value = _response(payload={"conversion_rates": {"USD": 1.0}})
+    assert convert_to_sgd(_API, 10, "EUR") is None
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_bad_json(mock_get, fresh_rate_cache):
+    """A malformed body or a non-positive rate yields None."""
+    mock_get.return_value = _response()
+    mock_get.return_value.json.side_effect = ValueError("not json")
+    assert convert_to_sgd(_API, 10, "EUR") is None
+    mock_get.return_value = _response(payload={"conversion_rates": {"SGD": 0}})
+    assert convert_to_sgd(_API, 10, "EUR") is None
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_cache_hit(mock_get, fresh_rate_cache):
+    """A second conversion within the TTL reuses the cached rate."""
+    mock_get.return_value = _response(payload={"conversion_rates": {"SGD": 2.0}})
+    assert convert_to_sgd(_API, 1, "usd") == pytest.approx(2.0)
+    assert convert_to_sgd(_API, 3, "USD") == pytest.approx(6.0)
+    assert mock_get.call_count == 1
+
+
+@patch("setup.setup_stg.requests.get")
+def test_convert_to_sgd_cache_expires(mock_get, fresh_rate_cache, monkeypatch):
+    """After the TTL the rate is fetched again."""
+    mock_get.return_value = _response(payload={"conversion_rates": {"SGD": 2.0}})
+    clock = [1000.0]
+    monkeypatch.setattr("setup.setup_stg.time.monotonic", lambda: clock[0])
+    convert_to_sgd(_API, 1, "USD")
+    clock[0] += RATE_CACHE_TTL_SECONDS + 1
+    convert_to_sgd(_API, 1, "USD")
+    assert mock_get.call_count == 2
+
+
+def test_to_sgd_without_api_key(monkeypatch):
+    """With no API key configured the amount is treated as SGD."""
+    monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: None)
+    assert to_sgd("7.25", "EUR") == 7.25
+
+
+def test_to_sgd_with_api_key(monkeypatch):
+    """With an API key, to_sgd delegates to convert_to_sgd."""
+    monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: _API)
+    monkeypatch.setattr("setup.setup_stg.convert_to_sgd", lambda u, c, cur: 99.0)
+    assert to_sgd(1, "EUR") == 99.0

@@ -2,11 +2,28 @@
 
 from __future__ import annotations
 
+import logging
+import math
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
 import requests
 import yaml
+
+logger = logging.getLogger(__name__)
+
+# (connect, read) timeouts for the exchange-rate API, in seconds.
+_HTTP_TIMEOUT = (3, 7)
+
+# Per-currency SGD rate cache: currency -> (rate, monotonic expiry).
+RATE_CACHE_TTL_SECONDS = 6 * 60 * 60
+_RATE_CACHE: dict[str, tuple[float, float]] = {}
+_RATE_CACHE_LOCK = threading.Lock()
+
+# Memoized result of get_api_url(); a 1-tuple so a cached None is distinguishable.
+_API_URL_CACHE: tuple[str | None] | None = None
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yaml"
 
@@ -222,12 +239,20 @@ def cfg_setup() -> tuple[str | None, bool]:
         return api_key, error_bypass
 
 
-def get_api_url() -> str | None:
-    """Return the exchangerate-api base URL or None if no API key is configured."""
-    api_key, _ = cfg_setup()
-    if api_key:
-        return f"https://v6.exchangerate-api.com/v6/{api_key}/latest/"
-    return None
+def get_api_url(reload: bool = False) -> str | None:
+    """Return the exchangerate-api base URL or None if no API key is configured.
+
+    Memoized so write routes do not re-read the YAML on every request; pass
+    ``reload=True`` to pick up an edited user_config.yaml without a restart.
+    """
+    global _API_URL_CACHE  # pylint: disable=global-statement
+    if _API_URL_CACHE is None or reload:
+        api_key, _ = cfg_setup()
+        url = (
+            f"https://v6.exchangerate-api.com/v6/{api_key}/latest/" if api_key else None
+        )
+        _API_URL_CACHE = (url,)
+    return _API_URL_CACHE[0]
 
 
 def get_budget_alert_threshold() -> float:
@@ -270,20 +295,75 @@ def get_smtp_config() -> dict[str, Any] | None:
 
 
 # Use exchangerate-api.com for exchange rate data
-def convert_to_sgd(
-    api_url: str, cost: float, currency: str
-) -> float | None:  # pragma: no cover
-    """Function to convert other currencies to SGD"""
+def _get_sgd_rate(api_url: str, currency: str) -> float | None:
+    """Return the cached or freshly fetched ``currency`` -> SGD rate, or None.
 
+    Network failures are logged by exception class only: the API key is part
+    of the URL path, so the URL (and any traceback quoting it) is never logged.
+    """
+    now = time.monotonic()
+    with _RATE_CACHE_LOCK:
+        cached = _RATE_CACHE.get(currency)
+        if cached is not None and cached[1] > now:
+            return cached[0]
+
+    try:
+        response = requests.get(api_url + currency, timeout=_HTTP_TIMEOUT)
+    except requests.RequestException as exc:
+        logger.warning("Currency conversion request failed: %s", type(exc).__name__)
+        return None
+    if response.status_code != 200:
+        logger.warning(
+            "Currency conversion returned HTTP %s for %s",
+            response.status_code,
+            currency,
+        )
+        return None
+    try:
+        rates = response.json().get("conversion_rates", {})
+        sgd_rate = float(rates["SGD"])
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        logger.warning("Currency conversion response unusable: %s", type(exc).__name__)
+        return None
+    if not math.isfinite(sgd_rate) or sgd_rate <= 0:
+        logger.warning("Currency conversion returned an invalid SGD rate")
+        return None
+
+    with _RATE_CACHE_LOCK:
+        _RATE_CACHE[currency] = (sgd_rate, time.monotonic() + RATE_CACHE_TTL_SECONDS)
+    return sgd_rate
+
+
+def clear_rate_cache() -> None:
+    """Drop all cached exchange rates (used by tests)."""
+    with _RATE_CACHE_LOCK:
+        _RATE_CACHE.clear()
+
+
+def convert_to_sgd(
+    api_url: str, cost: float | int | str, currency: str
+) -> float | None:
+    """Convert ``cost`` in ``currency`` to SGD, or return None if conversion fails.
+
+    Rates are cached per currency for ``RATE_CACHE_TTL_SECONDS``.
+    """
+    currency = currency.upper()
     if currency == "SGD":
         return float(cost)
+    sgd_rate = _get_sgd_rate(api_url, currency)
+    if sgd_rate is None:
+        return None
+    return float(cost) * sgd_rate
 
-    curr_url = api_url + currency
-    response = requests.get(curr_url, timeout=100)
-    if response.status_code == 200:
-        rates: dict[str, float] = response.json().get("conversion_rates", {})
-        sgd_rate = rates.get("SGD")
-        if sgd_rate:
-            return float(cost) * sgd_rate
 
-    return None
+def to_sgd(cost: float | int | str, currency: str) -> float | None:
+    """Convert ``cost`` to SGD using the configured API, or pass it through.
+
+    The single conversion path for every write route. Without an API key the
+    amount is treated as SGD (``error_bypass``). Returns None when a configured
+    conversion fails; routes map that to a 502.
+    """
+    api_url = get_api_url()
+    if not api_url:
+        return float(cost)
+    return convert_to_sgd(api_url, cost, currency)
