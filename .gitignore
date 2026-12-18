@@ -178,8 +178,10 @@ test.ipynb
 temp/
 data/
 
-# Claude Code project files
-.claude/
+# Claude Code project files (the shared settings.json is committed; local
+# overrides and everything else stay untracked)
+.claude/*
+!.claude/settings.json
 
 # MCP
 .playwright-mcp/

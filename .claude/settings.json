@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./src/cfg/user_config.yaml)",
+      "Read(**/cfg/user_config.yaml)",
+      "Edit(./src/cfg/user_config.yaml)",
+      "Edit(**/cfg/user_config.yaml)"
+    ]
+  }
+}

@@ -229,6 +229,12 @@ default `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
 `smtp_host` and `alert_email_to` are set).
 
+The committed `.claude/settings.json` denies Claude Code's `Read`/`Edit` tools on
+`user_config.yaml`, so credentials stay out of agent sessions. This is a tool-level
+guard, not a sandbox: do not work around it with shell commands (`cat`, `grep`, ...).
+Use `user_config_copy.yaml` for the key layout; ask the user if a real value matters.
+Personal overrides belong in the untracked `.claude/settings.local.json`.
+
 **Environment variables** (`src/setup/config.py`; env wins over the YAML):
 - `FINANCE_ALLOW_REMOTE` (`true`/`false`) → `allow_remote`
 - `FINANCE_ADMIN_USERNAME` → `admin_username`
