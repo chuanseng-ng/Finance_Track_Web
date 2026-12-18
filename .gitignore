@@ -183,3 +183,4 @@ data/
 
 # MCP
 .playwright-mcp/
+test-results/

@@ -25,6 +25,7 @@ dev = [
     "types-requests",
     "pandas-stubs",
     "openpyxl-stubs",
+    "pytest-playwright",
 ]
 
 [tool.mypy]
@@ -49,6 +50,15 @@ select = ["E", "F", "W", "I"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+# Browser end-to-end tests (tests/e2e) need Playwright's Chromium, so they are
+# deselected by default; run them with `pytest -m e2e tests/e2e` (`make e2e`).
+markers = ["e2e: end-to-end browser tests (Playwright); run with -m e2e"]
+addopts = "-m 'not e2e'"
+
+[tool.coverage.run]
+# The e2e suite is deselected in the default run, so measuring its files would
+# only drag the coverage badge down with code that never executes there.
+omit = ["tests/e2e/*"]
 
 [tool.coverage.report]
 exclude_also = [
