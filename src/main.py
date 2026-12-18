@@ -15,6 +15,7 @@ from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 from setup.config import log_startup_warnings
+from setup.security_headers import init_security_headers
 
 # Make startup/config warnings visible under waitress / flask run, which do not
 # configure the root logger themselves. basicConfig is a no-op if logging is
@@ -54,6 +55,7 @@ def create_app() -> Flask:
     )
 
     CSRFProtect(app)
+    init_security_headers(app)
 
     register_blueprints(app)
     app.register_blueprint(admin_bp, url_prefix="/admin")
