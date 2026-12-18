@@ -78,7 +78,7 @@ def test_edit_expense_price_and_move_to_previous_year(logged_in_page: Page) -> N
     expect(row.locator(".cell-price")).to_have_text("6.25")
     expect(row.locator(".cell-price_sgd")).to_have_text("6.25")
 
-    # Changing the date into the previous year moves the row to that year's DB.
+    # Changing the date into the previous year lists the row under that year.
     prev_year = today().year - 1
     moved_date = f"{prev_year}-06-15"
     row.get_by_role("button", name="Edit").click()
