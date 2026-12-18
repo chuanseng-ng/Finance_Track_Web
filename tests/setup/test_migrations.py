@@ -1,11 +1,14 @@
 """Real-SQLite integration tests for the migration runner."""
 
+import logging
 import sqlite3
 from unittest.mock import patch
 
 import pytest
 
-from setup.migrations import apply_migrations
+from setup.migrations import MIGRATIONS, MigrationSafetyError, apply_migrations
+
+HEAD = MIGRATIONS[-1][0]
 
 
 @pytest.fixture()
@@ -113,7 +116,7 @@ def test_migration_v2_converts_money_to_cents(fresh_conn):
 
     apply_migrations(fresh_conn)
 
-    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
     assert fresh_conn.execute("SELECT price, price_sgd FROM expenses").fetchone() == (
         1234,
         1234,
@@ -187,3 +190,230 @@ def test_apply_migrations_multi_statement_sql(fresh_conn):
     }
     assert "_a" in tables
     assert "_b" in tables
+
+
+# --- cents-migration safety guard (v2) -----------------------------------
+
+
+def _money_snapshot(conn):
+    return {
+        "expenses": conn.execute(
+            "SELECT price, typeof(price), price_sgd FROM expenses ORDER BY id"
+        ).fetchall(),
+        "recurring": conn.execute(
+            "SELECT ori_price, price_sgd FROM recurring_expenses ORDER BY id"
+        ).fetchall(),
+        "salary": conn.execute(
+            "SELECT amount, ori_amount FROM salary ORDER BY id"
+        ).fetchall(),
+        "budgets": conn.execute(
+            "SELECT monthly_amount FROM budgets ORDER BY id"
+        ).fetchall(),
+    }
+
+
+def _seed_v1_dollars(conn):
+    """A v1 (pre-cents) DB: REAL dollar money, salary currency columns present."""
+    _create_base_tables(conn)
+    conn.execute("ALTER TABLE salary ADD COLUMN ori_amount REAL")
+    conn.execute("ALTER TABLE salary ADD COLUMN currency TEXT")
+    conn.execute("PRAGMA user_version = 1")
+    conn.execute(
+        "INSERT INTO expenses (date, price, currency, price_sgd) VALUES (?, ?, ?, ?)",
+        ("2025-05-01", 30, "SGD", 30),
+    )
+    conn.execute(
+        "INSERT INTO budgets (category, monthly_amount) VALUES (?, ?)", ("Food", 500)
+    )
+    conn.commit()
+
+
+def test_real_columns_store_integers_as_real(fresh_conn):
+    """Premise of the guard: REAL affinity makes typeof() 'real' for any number.
+
+    So cents written by the current code are indistinguishable by typeof()
+    from whole-dollar legacy values; the guard must not rely on it alone.
+    """
+    _create_base_tables(fresh_conn)
+    fresh_conn.execute(
+        "INSERT INTO expenses (price, price_sgd) VALUES (?, ?)", (30, 1234)
+    )
+    row = fresh_conn.execute(
+        "SELECT typeof(price), typeof(price_sgd) FROM expenses"
+    ).fetchone()
+    assert row == ("real", "real")
+
+
+def test_whole_dollar_legacy_values_are_converted(fresh_conn):
+    """Integral REAL legacy dollars (30.0, no marker) are still converted x100."""
+    _seed_v1_dollars(fresh_conn)
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute("SELECT price, price_sgd FROM expenses").fetchone() == (
+        3000,
+        3000,
+    )
+    assert fresh_conn.execute("SELECT monthly_amount FROM budgets").fetchone() == (
+        50000,
+    )
+
+
+def test_head_writes_cents_marker(fresh_conn):
+    """Reaching head records money_unit = cents as table data."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute(
+        "SELECT value FROM schema_meta WHERE key = 'money_unit'"
+    ).fetchone() == ("cents",)
+
+
+@pytest.mark.parametrize("reset_to", [0, 1])
+def test_reset_user_version_on_cents_db_skips_conversion(fresh_conn, caplog, reset_to):
+    """A cents DB whose user_version was reset is not multiplied again."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)  # at head, marker written
+    fresh_conn.execute(
+        "INSERT INTO expenses (date, price, price_sgd) "
+        "VALUES ('2025-01-01', 1234, 1234)"
+    )
+    fresh_conn.execute(
+        "INSERT INTO salary (start_date, amount, ori_amount) "
+        "VALUES ('2025-01-01', 500000, 400000)"
+    )
+    fresh_conn.execute(f"PRAGMA user_version = {reset_to}")
+    fresh_conn.commit()
+
+    with caplog.at_level(logging.WARNING, logger="setup.migrations"):
+        apply_migrations(fresh_conn)
+
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+    assert fresh_conn.execute("SELECT price, price_sgd FROM expenses").fetchone() == (
+        1234,
+        1234,
+    )
+    assert fresh_conn.execute("SELECT amount, ori_amount FROM salary").fetchone() == (
+        500000,
+        400000,
+    )
+    assert "skipping the x100 conversion" in caplog.text
+
+
+def test_integer_typed_money_is_treated_as_cents(fresh_conn, caplog):
+    """Integer-typed values (a table rebuilt without REAL affinity) are cents."""
+    _seed_v1_dollars(fresh_conn)
+    fresh_conn.execute("DELETE FROM expenses")
+    fresh_conn.execute("DELETE FROM budgets")
+    fresh_conn.execute("DROP TABLE budgets")
+    fresh_conn.execute(
+        "CREATE TABLE budgets (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "category TEXT UNIQUE NOT NULL, monthly_amount INTEGER NOT NULL)"
+    )
+    fresh_conn.execute(
+        "INSERT INTO budgets (category, monthly_amount) VALUES ('Food', 50000)"
+    )
+    fresh_conn.commit()
+
+    with caplog.at_level(logging.WARNING, logger="setup.migrations"):
+        apply_migrations(fresh_conn)
+
+    assert fresh_conn.execute("SELECT monthly_amount FROM budgets").fetchone() == (
+        50000,
+    )
+    assert "tables budgets" in caplog.text
+
+
+def _assert_refused_untouched(conn, match):
+    before = _money_snapshot(conn)
+    with pytest.raises(MigrationSafetyError, match=match) as excinfo:
+        apply_migrations(conn)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert _money_snapshot(conn) == before
+    return excinfo.value
+
+
+def test_integer_and_real_mix_refuses_and_leaves_data(fresh_conn):
+    """Integer-typed cents next to REAL money: refuse, roll back, name the table."""
+    _seed_v1_dollars(fresh_conn)
+    fresh_conn.execute("DROP TABLE budgets")
+    fresh_conn.execute(
+        "CREATE TABLE budgets (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "category TEXT UNIQUE NOT NULL, monthly_amount NOT NULL)"
+    )
+    fresh_conn.execute(
+        "INSERT INTO budgets (category, monthly_amount) "
+        "VALUES ('Food', 50000), ('Fun', 12.5)"
+    )
+    fresh_conn.commit()
+    err = _assert_refused_untouched(fresh_conn, "integer-typed money")
+    assert "budgets" in str(err)
+    assert "test.db" in str(err)
+    assert isinstance(err, sqlite3.DatabaseError)
+
+
+def test_fractional_values_with_cents_marker_refuses(fresh_conn):
+    """Dollar-looking values in a file marked as cents: refuse, data untouched."""
+    _seed_v1_dollars(fresh_conn)
+    fresh_conn.execute(
+        "CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    )
+    fresh_conn.execute("INSERT INTO schema_meta VALUES ('money_unit', 'cents')")
+    fresh_conn.execute(
+        "INSERT INTO expenses (date, price, price_sgd) "
+        "VALUES ('2025-02-01', 12.34, 12.34)"
+    )
+    fresh_conn.commit()
+    err = _assert_refused_untouched(fresh_conn, "contradict")
+    assert "expenses" in str(err)
+
+
+def test_non_numeric_money_refuses(fresh_conn):
+    """Text in a money column is neither unit: refuse."""
+    _seed_v1_dollars(fresh_conn)
+    fresh_conn.execute(
+        "INSERT INTO salary (start_date, amount) VALUES ('2025-01-01', 'lots')"
+    )
+    fresh_conn.commit()
+    err = _assert_refused_untouched(fresh_conn, "non-numeric")
+    assert "salary" in str(err)
+
+
+def test_refusal_rolls_back_earlier_steps(fresh_conn):
+    """A refusal at v2 also undoes v1 from the same run (user_version stays 0)."""
+    _create_base_tables(fresh_conn)
+    fresh_conn.execute(
+        "INSERT INTO salary (start_date, amount) VALUES ('2025-01-01', 'lots')"
+    )
+    fresh_conn.commit()
+    with pytest.raises(MigrationSafetyError):
+        apply_migrations(fresh_conn)
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == 0
+    columns = {r[1] for r in fresh_conn.execute("PRAGMA table_info(salary)")}
+    assert "currency" not in columns
+
+
+def test_empty_tables_migrate_to_head(fresh_conn):
+    """A fresh DB with no rows migrates straight to head."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+
+
+def test_at_head_does_not_scan(fresh_conn):
+    """At head, apply_migrations returns before any data inspection or lock."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)
+    statements = []
+    fresh_conn.set_trace_callback(statements.append)
+    with patch("setup.migrations._profile_money") as profile:
+        apply_migrations(fresh_conn)
+    fresh_conn.set_trace_callback(None)
+    profile.assert_not_called()
+    assert statements == ["PRAGMA user_version"]
+
+
+def test_missing_money_table_is_skipped(fresh_conn):
+    """A DB lacking one money table still converts the tables it has."""
+    _seed_v1_dollars(fresh_conn)
+    fresh_conn.execute("DROP TABLE budgets")
+    fresh_conn.commit()
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute("SELECT price FROM expenses").fetchone() == (3000,)
