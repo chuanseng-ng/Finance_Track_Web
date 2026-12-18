@@ -1,9 +1,23 @@
 """This module contains tests for the setup_db module."""
 
+import sqlite3
 from contextlib import closing
+from datetime import date
 from unittest.mock import MagicMock, call, patch
 
-from setup.setup_db import _db_dir, get_db
+import pytest
+
+from setup.migrations import MIGRATIONS
+from setup.setup_db import (
+    _create_schema,
+    _db_dir,
+    db_exists,
+    get_db,
+    month_filter,
+    query_multi_year,
+    read_db,
+    validate_year,
+)
 
 
 def test_db_dir_uses_env(monkeypatch, tmp_path):
@@ -91,3 +105,93 @@ def test_get_db_creates_budget_alert_log(monkeypatch, tmp_path):
             "WHERE type = 'table' AND name = 'budget_alert_log'"
         ).fetchone()
         assert row is not None
+
+
+# --- validate_year / month_filter ----------------------------------------
+
+
+@pytest.mark.parametrize("value", [2000, "2025", " 2024 ", date.today().year + 1])
+def test_validate_year_accepts_range(value):
+    """Years from MIN_YEAR to next year are accepted (ints or numeric strings)."""
+    assert validate_year(value) == int(str(value).strip())
+
+
+@pytest.mark.parametrize(
+    "value", [1999, 1500, date.today().year + 2, 99999999, "abc", "", None, True, "2.5"]
+)
+def test_validate_year_rejects(value):
+    """Out-of-range or non-integer years raise ValueError."""
+    with pytest.raises(ValueError):
+        validate_year(value)
+
+
+def test_month_filter_includes_year():
+    """month_filter matches on year *and* month."""
+    assert month_filter(2025, "3") == ("strftime('%Y-%m', date) = ?", "2025-03")
+    assert month_filter(2025, 12, column="start_date")[0].startswith(
+        "strftime('%Y-%m', start_date)"
+    )
+    for bad in (0, 13, "x", None):
+        with pytest.raises(ValueError):
+            month_filter(2025, bad)
+
+
+# --- read-only access ----------------------------------------------------
+
+
+def test_read_db_missing_file_is_empty_and_not_created(monkeypatch, tmp_path):
+    """Reading a year with no DB file returns empty results and creates nothing."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with read_db(2019) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0] == 0
+        assert conn.execute("SELECT * FROM budgets").fetchall() == []
+    assert list(tmp_path.iterdir()) == []
+    assert not db_exists(2019)
+
+
+def test_read_db_is_read_only(monkeypatch, tmp_path):
+    """An existing file is opened read-only."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with closing(get_db(2024)) as conn:
+        conn.execute("INSERT INTO expenses (date, price_sgd) VALUES ('2024-01-01', 5)")
+        conn.commit()
+    with read_db(2024) as conn:
+        assert conn.execute("SELECT price_sgd FROM expenses").fetchone() == (5,)
+        with pytest.raises(sqlite3.OperationalError):
+            conn.execute("DELETE FROM expenses")
+
+
+def test_read_db_migrates_legacy_file(monkeypatch, tmp_path):
+    """A legacy (user_version 0) file is migrated before the read-only open."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with closing(sqlite3.connect(str(tmp_path / "expenses_2023.db"))) as conn:
+        _create_schema(conn)  # pre-migration schema, user_version 0
+        conn.execute(
+            "INSERT INTO expenses (date, price_sgd) VALUES ('2023-01-01', 1.5)"
+        )
+        conn.commit()
+    with read_db(2023) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        price = conn.execute("SELECT price_sgd FROM expenses").fetchone()[0]
+    assert version == MIGRATIONS[-1][0]
+    assert price == 150  # legacy REAL dollars were converted to cents
+
+
+def test_query_multi_year_handles_more_than_ten_files(monkeypatch, tmp_path):
+    """15 year files exceed SQLite's 10-ATTACH limit; batching still reads all."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    years = list(range(2010, 2025))
+    for year in years:
+        with closing(get_db(year)) as conn:
+            conn.execute(
+                "INSERT INTO salary (start_date, end_date, amount) VALUES (?, '', ?)",
+                (f"{year}-01-01", year),
+            )
+            conn.commit()
+    rows = query_multi_year(
+        years + [2026],  # 2026 has no file: skipped, not created
+        lambda _y, schema: (f"SELECT amount FROM {schema}.salary", ()),
+    )
+    assert sorted(r[0] for r in rows) == years
+    assert not db_exists(2026)
+    assert query_multi_year([], lambda _y, s: ("", ())) == []

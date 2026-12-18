@@ -26,7 +26,7 @@ def test_plot_expenditure_no_data(logged_in_client):
 
 
 @patch(
-    "routes.plot_routes.get_db", side_effect=sqlite3.DatabaseError("Mocked DB failure")
+    "routes.plot_routes.read_db", side_effect=sqlite3.DatabaseError("Mocked DB failure")
 )
 def test_plot_expenditure_error(mock_get_db, logged_in_client):
     """GET /plot_expenditure returns 500 when DB raises."""
@@ -52,7 +52,7 @@ def test_plot_custom_expenditure_missing_params(logged_in_client):
 
 
 @patch(
-    "routes.plot_routes.get_multi_year_db",
+    "routes.plot_routes.query_multi_year",
     side_effect=sqlite3.DatabaseError("Mocked DB failure"),
 )
 def test_plot_custom_expenditure_error(mock_multi_db, logged_in_client):
@@ -77,3 +77,15 @@ def test_plot_category_breakdown_empty(logged_in_client):
     response = logged_in_client.get("/plot_category_breakdown")
     assert response.status_code == 200
     assert b"Category Breakdown" in response.data
+
+
+def test_plot_expenditure_month_filters_by_year(logged_in_client):
+    """The daily series ignores a wrong-year row with the same month (#145)."""
+    from tests.routes.test_index_routes import _MONTH, _YEAR, _insert_raw_expense
+
+    _insert_raw_expense(_YEAR, f"{_YEAR}-{_MONTH}-02", 1234)
+    _insert_raw_expense(_YEAR, f"{_YEAR - 1}-{_MONTH}-03", 987654)
+    response = logged_in_client.get("/plot_expenditure")
+    assert response.status_code == 200
+    assert b"12.34" in response.data
+    assert b"9876.54" not in response.data

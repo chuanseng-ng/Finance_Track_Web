@@ -10,8 +10,8 @@ from typing import Any
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
-from setup.money import from_cents, to_cents
-from setup.setup_db import get_db
+from setup.money import from_cents, to_positive_cents
+from setup.setup_db import db_exists, get_db, read_db, validate_year
 
 budget_bp = Blueprint("budget", __name__)
 
@@ -25,14 +25,12 @@ def budgets_list() -> ResponseReturnValue:
 
         year = str(datetime.now().year)
     try:
-        year_int = int(year)
-        if year_int < 1000 or year_int > 9999:
-            raise ValueError
-    except (TypeError, ValueError):
+        year_int = validate_year(year)
+    except ValueError:
         flash("Invalid year.", "danger")
         return redirect(url_for("budget.budgets_list"))
     try:
-        with closing(get_db(year_int)) as conn:
+        with read_db(year_int) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT id, category, monthly_amount FROM budgets ORDER BY category"
@@ -60,17 +58,23 @@ def upsert_budget() -> ResponseReturnValue:
             {"error": "Missing required fields: category, monthly_amount, year"}
         ), 400
     try:
-        amount_float = float(monthly_amount)
-        year_int = int(year)
-        if year_int < 1000 or year_int > 9999:
-            raise ValueError
+        amount_cents = to_positive_cents(monthly_amount)
+    except ValueError:
+        return jsonify(
+            {"error": "monthly_amount must be a number greater than zero."}
+        ), 400
+    try:
+        year_int = validate_year(year)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
         with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO budgets (category, monthly_amount) VALUES (?, ?) "
                 "ON CONFLICT(category) DO UPDATE "
                 "SET monthly_amount = excluded.monthly_amount",
-                (category, to_cents(amount_float)),
+                (category, amount_cents),
             )
             conn.commit()
         return jsonify({"success": True})
@@ -89,7 +93,12 @@ def delete_budget(budget_id: int) -> ResponseReturnValue:
     if not year:
         return jsonify({"error": "Missing year."}), 400
     try:
-        year_int = int(year)
+        year_int = validate_year(year)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if not db_exists(year_int):
+        return jsonify({"error": "Budget not found."}), 404
+    try:
         with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM budgets WHERE id = ?", (budget_id,))

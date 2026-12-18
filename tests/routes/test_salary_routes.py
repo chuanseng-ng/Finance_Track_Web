@@ -1,6 +1,7 @@
 """Integration tests for salary routes against a real SQLite DB."""
 
 import sqlite3
+from contextlib import closing
 
 from tests.routes.conftest import seed_salary
 
@@ -11,7 +12,7 @@ def test_add_salary_success(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"message": "Salary added successfully"}
 
-    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
         row = conn.execute(
             "SELECT amount, ori_amount, currency FROM salary "
             "WHERE start_date='2025-01-01'"
@@ -31,7 +32,7 @@ def test_add_salary_persists_original_currency(logged_in_client, tmp_db_dir):
     )
     assert resp.status_code == 200
 
-    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
         row = conn.execute(
             "SELECT ori_amount, currency FROM salary WHERE start_date='2025-02-01'"
         ).fetchone()
@@ -43,7 +44,7 @@ def test_add_salary_closes_previous_open_ended(logged_in_client, tmp_db_dir):
     seed_salary(logged_in_client, start_date="2025-01-01", amount=4000.0)
     seed_salary(logged_in_client, start_date="2025-06-01", amount=5000.0)
 
-    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
         first = conn.execute(
             "SELECT end_date FROM salary WHERE start_date='2025-01-01'"
         ).fetchone()
