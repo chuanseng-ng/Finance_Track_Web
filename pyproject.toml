@@ -55,6 +55,11 @@ pythonpath = ["src"]
 markers = ["e2e: end-to-end browser tests (Playwright); run with -m e2e"]
 addopts = "-m 'not e2e'"
 
+[tool.coverage.run]
+# The e2e suite is deselected in the default run, so measuring its files would
+# only drag the coverage badge down with code that never executes there.
+omit = ["tests/e2e/*"]
+
 [tool.coverage.report]
 exclude_also = [
     'def __repr__',
