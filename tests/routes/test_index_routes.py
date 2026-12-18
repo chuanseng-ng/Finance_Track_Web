@@ -251,9 +251,18 @@ def test_upload_excel_corrupt_workbook_is_reported(admin_client):
 def test_upload_excel_too_large_returns_friendly_413(app, admin_client):
     """Bodies over MAX_CONTENT_LENGTH get a 413 page, not a crash."""
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
-    response = _upload(admin_client, b"PK\x03\x04" + b"0" * (2 * 1024 * 1024))
-    assert response.status_code == 413
-    assert b"The file is too large" in response.data
+    body = b"PK\x03\x04" + b"0" * (2 * 1024 * 1024)
+    # The test client spools a >500 KB request body to a temp file and only
+    # closes it with the response when follow_redirects=True (the 413 is not
+    # a redirect, so the final response is this one).
+    with admin_client.post(
+        "/upload_excel",
+        data={"excel_file": (io.BytesIO(body), "book.xlsx"), "year": "2025"},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    ) as response:
+        assert response.status_code == 413
+        assert b"The file is too large" in response.data
 
 
 def test_max_content_length_configured(app):

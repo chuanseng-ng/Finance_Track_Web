@@ -195,3 +195,58 @@ def test_query_multi_year_handles_more_than_ten_files(monkeypatch, tmp_path):
     assert sorted(r[0] for r in rows) == years
     assert not db_exists(2026)
     assert query_multi_year([], lambda _y, s: ("", ())) == []
+
+
+# --- one-time per-file setup cache ----------------------------------------
+
+
+def test_get_db_sets_up_each_file_once(monkeypatch, tmp_path):
+    """Schema/WAL/migration setup runs on the first open of a file only."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    with patch(
+        "setup.setup_db._create_schema", side_effect=_create_schema
+    ) as mock_schema:
+        get_db(2021).close()
+        get_db(2021).close()
+        assert mock_schema.call_count == 1
+        get_db(2022).close()  # a different file is set up on its own
+        assert mock_schema.call_count == 2
+
+
+def test_get_db_keeps_busy_timeout_per_connection(monkeypatch, tmp_path):
+    """busy_timeout is set on every connection, cached or not."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    get_db(2021).close()
+    with closing(get_db(2021)) as conn:
+        assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_get_db_sets_up_again_after_file_disappears(monkeypatch, tmp_path):
+    """A deleted DB file is recreated with its full schema on the next open."""
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    get_db(2021).close()
+    for leftover in tmp_path.glob("expenses_2021.db*"):
+        leftover.unlink()
+    with closing(get_db(2021)) as conn:
+        tables = {
+            r[0]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    assert {"expenses", "recurring_expenses", "salary", "budgets"} <= tables
+    assert version == MIGRATIONS[-1][0]
+
+
+def test_reset_init_cache_forces_setup(monkeypatch, tmp_path):
+    """reset_init_cache() makes the next open run the setup again."""
+    from setup.setup_db import reset_init_cache
+
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    get_db(2021).close()
+    reset_init_cache()
+    with patch(
+        "setup.setup_db._create_schema", side_effect=_create_schema
+    ) as mock_schema:
+        get_db(2021).close()
+    assert mock_schema.call_count == 1

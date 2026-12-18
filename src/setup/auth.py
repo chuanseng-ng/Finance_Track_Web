@@ -6,7 +6,6 @@ import hmac
 import os
 from collections.abc import Callable
 
-import yaml
 from flask import abort, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash
@@ -23,17 +22,16 @@ def load_allow_remote() -> bool:
 
     ``FINANCE_ALLOW_REMOTE`` (env) wins over ``allow_remote`` in the YAML.
     """
-    from setup.config import ENV_ALLOW_REMOTE, env_bool  # pylint: disable=C0415
+    from setup.config import (  # pylint: disable=C0415
+        ENV_ALLOW_REMOTE,
+        env_bool,
+        load_yaml_config,
+    )
 
     env_value = env_bool(ENV_ALLOW_REMOTE)
     if env_value is not None:
         return env_value
-    try:
-        with open(_CONFIG_PATH, "r", encoding="utf-8") as fh:
-            config: dict[str, object] = yaml.safe_load(fh) or {}
-        return bool(config.get("allow_remote", False))
-    except FileNotFoundError:
-        return False
+    return bool(load_yaml_config(_CONFIG_PATH).get("allow_remote", False))
 
 
 def verify_credentials(username: str, password: str) -> bool:

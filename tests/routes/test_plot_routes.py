@@ -26,7 +26,8 @@ def test_plot_expenditure_no_data(logged_in_client):
 
 
 @patch(
-    "routes.plot_routes.read_db", side_effect=sqlite3.DatabaseError("Mocked DB failure")
+    "repository.expenses.read_db",
+    side_effect=sqlite3.DatabaseError("Mocked DB failure"),
 )
 def test_plot_expenditure_error(mock_get_db, logged_in_client):
     """GET /plot_expenditure returns 500 when DB raises."""
@@ -52,7 +53,7 @@ def test_plot_custom_expenditure_missing_params(logged_in_client):
 
 
 @patch(
-    "routes.plot_routes.query_multi_year",
+    "repository.expenses.query_multi_year",
     side_effect=sqlite3.DatabaseError("Mocked DB failure"),
 )
 def test_plot_custom_expenditure_error(mock_multi_db, logged_in_client):

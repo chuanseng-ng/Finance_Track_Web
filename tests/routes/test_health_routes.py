@@ -13,7 +13,7 @@ def test_healthz_ok(client):
 
 
 @patch(
-    "routes.health_routes.get_db",
+    "repository.system.get_db",
     side_effect=sqlite3.DatabaseError("Mocked DB failure"),
 )
 def test_healthz_error(mock_get_db, client, caplog):

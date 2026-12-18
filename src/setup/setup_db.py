@@ -18,8 +18,13 @@ MIN_YEAR = 2000
 # SQLite's default SQLITE_MAX_ATTACHED is 10; stay below it.
 ATTACH_BATCH_SIZE = 9
 
-# Resolved paths already checked to be at the migration head this process.
-_MIGRATED_PATHS: set[str] = set()
+# Resolved path -> (st_dev, st_ino) of files whose schema, WAL mode and
+# migrations get_db() has already set up in this process. Keyed on the file's
+# identity so a deleted (or replaced) file is set up again on its next open.
+_INITIALISED: dict[str, tuple[int, int]] = {}
+
+# Same, for files the read path has checked to be at the migration head.
+_MIGRATED: dict[str, tuple[int, int]] = {}
 
 
 def _db_dir() -> Path:
@@ -121,21 +126,68 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _file_identity(path: Path) -> tuple[int, int] | None:
+    """Return (st_dev, st_ino) of ``path``, or None when it does not exist."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    return (stat.st_dev, stat.st_ino)
+
+
+def reset_init_cache() -> None:
+    """Forget which DB files have been set up (tests / external file swaps)."""
+    _INITIALISED.clear()
+    _MIGRATED.clear()
+
+
+def _schema_head() -> int:
+    return MIGRATIONS[-1][0] if MIGRATIONS else 0
+
+
+def _is_set_up(
+    conn: sqlite3.Connection, key: str, identity: tuple[int, int] | None
+) -> bool:
+    """Return True if this file was already set up by get_db() in this process.
+
+    Besides the cached (dev, inode), the file must still report the head
+    ``user_version``: a file that was deleted and recreated can reuse the old
+    inode, but a fresh file is at version 0 and so is set up again.
+    """
+    if identity is None or _INITIALISED.get(key) != identity:
+        return False
+    version: int = conn.execute("PRAGMA user_version").fetchone()[0]
+    return version >= _schema_head()
+
+
 def get_db(year: int) -> sqlite3.Connection:
     """Open expenses_{year}.db from the configured data directory and create tables.
 
     This is the *write* path: it creates the file if absent. Read-only handlers
     must use :func:`read_db` / :func:`query_multi_year` instead.
+
+    The one-time setup (``CREATE TABLE IF NOT EXISTS``, WAL mode, migration
+    check) runs once per DB file per process; later opens only set the
+    per-connection ``busy_timeout`` and read ``user_version``. The cache is
+    keyed on the file's resolved path and identity, so a file that disappears
+    (or is replaced) is set up again.
     """
     db_path = _db_path(year)
+    key = str(db_path.resolve())
     conn = sqlite3.connect(str(db_path))
     try:
-        # Wait (up to 5s) for a busy DB instead of raising "database is locked"
-        # immediately, and use WAL for better read/write concurrency.
+        # Per connection: wait (up to 5s) for a busy DB instead of raising
+        # "database is locked" immediately.
         conn.execute("PRAGMA busy_timeout = 5000")
-        conn.execute("PRAGMA journal_mode = WAL")
-        _create_schema(conn)
-        apply_migrations(conn)
+        identity = _file_identity(db_path)
+        if not _is_set_up(conn, key, identity):
+            # journal_mode=WAL is persistent in the file, so once is enough.
+            conn.execute("PRAGMA journal_mode = WAL")
+            _create_schema(conn)
+            apply_migrations(conn)
+            identity = _file_identity(db_path)
+            if identity is not None:
+                _INITIALISED[key] = identity
     except BaseException:
         conn.close()
         raise
@@ -160,14 +212,16 @@ def _ensure_migrated(year: int) -> None:
     """
     path = _db_path(year)
     key = str(path.resolve())
-    if key in _MIGRATED_PATHS or not path.is_file():
+    identity = _file_identity(path)
+    if identity is None:
+        return
+    if identity in (_INITIALISED.get(key), _MIGRATED.get(key)):
         return
     with closing(sqlite3.connect(_ro_uri(path), uri=True)) as ro:
         version = ro.execute("PRAGMA user_version").fetchone()[0]
-    head = MIGRATIONS[-1][0] if MIGRATIONS else 0
-    if version < head:
+    if version < _schema_head():
         get_db(year).close()
-    _MIGRATED_PATHS.add(key)
+    _MIGRATED[key] = identity
 
 
 def open_read_db(year: int) -> sqlite3.Connection:

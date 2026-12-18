@@ -14,9 +14,11 @@ import pandas as pd
 from flask import Blueprint, Response, request
 from flask.typing import ResponseReturnValue
 
-from routes.expense_routes import _query_filtered_expenses
+from repository import expenses as expense_repo
 
 export_bp = Blueprint("export", __name__)
+
+logger = logging.getLogger(__name__)
 
 _SUPPORTED_FORMATS: frozenset[str] = frozenset({"csv", "xlsx"})
 
@@ -65,7 +67,7 @@ def export_expenses() -> ResponseReturnValue:
             return Response("Invalid month parameter.", status=400)
 
     try:
-        rows, columns = _query_filtered_expenses(
+        rows, columns = expense_repo.filtered_expenses(
             year_int,
             month=f"{month_int:02d}" if month_int is not None else None,
             category=category or None,
@@ -99,5 +101,5 @@ def export_expenses() -> ResponseReturnValue:
         )
 
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return Response("An internal error has occurred.", status=500)

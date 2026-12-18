@@ -4,18 +4,20 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from contextlib import closing
 from datetime import datetime, timedelta
 from typing import Any
 
 from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
+from repository import salary as salary_repo
 from setup import setup_stg
-from setup.money import to_cents, to_positive_cents
-from setup.setup_db import get_db, list_known_years, validate_year
+from setup.money import to_positive_cents
+from setup.setup_db import validate_year
 
 salary_bp = Blueprint("salary", __name__)
+
+logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
 
@@ -38,11 +40,11 @@ def add_salary() -> ResponseReturnValue:
     except ValueError:
         return jsonify({"error": "Invalid date; expected YYYY-MM-DD."}), 400
     try:
-        start_year = validate_year(start.year)
+        validate_year(start.year)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     try:
-        amount_cents = to_positive_cents(data["amount"])
+        to_positive_cents(data["amount"])
     except ValueError:
         return jsonify({"error": "Amount must be a number greater than zero."}), 400
 
@@ -57,32 +59,16 @@ def add_salary() -> ResponseReturnValue:
                     )
                 }
             ), 502
-        # Close any open-ended salary across all year DBs before inserting the new one.
-        close_date = (start - timedelta(days=1)).strftime("%Y-%m-%d")
-        for yr in list_known_years():
-            with closing(get_db(yr)) as yr_conn:
-                yr_conn.execute(
-                    "UPDATE salary SET end_date = ? WHERE end_date = ''",
-                    (close_date,),
-                )
-                yr_conn.commit()
-
-        with closing(get_db(start_year)) as conn:
-            conn.execute(
-                "INSERT INTO salary "
-                "(start_date, end_date, amount, ori_amount, currency) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (
-                    start.strftime("%Y-%m-%d"),
-                    "",
-                    to_cents(amount_sgd),
-                    amount_cents,
-                    data["currency"],
-                ),
-            )
-            conn.commit()
+        # Closes any open-ended salary across all year DBs, then inserts.
+        salary_repo.add_salary(
+            start_date=start.strftime("%Y-%m-%d"),
+            close_date=(start - timedelta(days=1)).strftime("%Y-%m-%d"),
+            amount_sgd=amount_sgd,
+            ori_amount=data["amount"],
+            currency=data["currency"],
+        )
         return jsonify({"message": "Salary added successfully"})
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

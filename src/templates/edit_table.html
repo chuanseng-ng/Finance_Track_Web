@@ -31,7 +31,12 @@
                                     {% for row in rows %}
                                     <tr>
                                         {% for cell in row %}
-                                        <td contenteditable="true" data-id="{{ row[0] }}" data-column="{{ columns[loop.index0] }}">{{ cell }}</td>
+                                        {% set column = columns[loop.index0] %}
+                                        {% if column in editable_columns %}
+                                        <td contenteditable="true" data-id="{{ row[0] }}" data-column="{{ column }}">{{ cell if cell is not none else '' }}</td>
+                                        {% else %}
+                                        <td class="text-body-secondary" data-column="{{ column }}">{{ cell if cell is not none else '' }}</td>
+                                        {% endif %}
                                         {% endfor %}
                                         <td>
                                             <button class="btn btn-success btn-sm save-btn" data-id="{{ row[0] }}">Save</button>
@@ -64,26 +69,31 @@
             $('.save-btn').on('click', function () {
                 const rowId = $(this).data('id');
                 const row = $(this).closest('tr');
-                const updates = [];
+                const fields = {};
 
                 row.find('td[contenteditable="true"]').each(function () {
-                    const column = $(this).data('column');
-                    const value = $(this).text();
-                    updates.push({ column, value });
+                    fields[$(this).data('column')] = $(this).text().trim();
                 });
 
-                updates.forEach(update => {
-                    $.post('/admin/edit_table', {
-                        id: rowId,
-                        column: update.column,
-                        value: update.value
-                    }, function (response) {
-                        if (response.success) {
-                            alert('Update successful!');
-                        } else {
-                            alert('Error: ' + response.error);
-                        }
-                    });
+                // One atomic edit per row, posted to this page's URL so the
+                // year query parameter is kept.
+                $.ajax({
+                    url: window.location.pathname + window.location.search,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ id: rowId, fields: fields }),
+                }).done(function (response) {
+                    if (response.success) {
+                        alert(response.moved
+                            ? 'Update successful! The expense moved to ' + response.year + '.'
+                            : 'Update successful!');
+                        if (response.moved) { row.remove(); }
+                    } else {
+                        alert('Error: ' + response.error);
+                    }
+                }).fail(function (xhr) {
+                    const error = xhr.responseJSON && xhr.responseJSON.error;
+                    alert('Error: ' + (error || xhr.statusText));
                 });
             });
         });

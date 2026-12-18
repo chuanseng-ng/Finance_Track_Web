@@ -4,24 +4,21 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from contextlib import closing
 from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
+from repository import ConversionFailed, RecordNotFound
+from repository import recurring as recurring_repo
 from setup import setup_stg
-from setup.money import rows_money_to_dollars, to_cents, to_positive_cents
-from setup.setup_db import (
-    db_exists,
-    get_db,
-    list_known_years,
-    query_multi_year,
-    validate_year,
-)
+from setup.money import to_positive_cents
+from setup.setup_db import validate_year
 
 recurring_bp = Blueprint("recurring", __name__)
+
+logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
 
@@ -29,10 +26,6 @@ _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "curr
 # it determines which expenses_{year}.db file the row lives in.
 _EDIT_FIELDS = ["category", "item", "location", "price", "currency"]
 
-_CONVERSION_ERROR = (
-    "Currency conversion failed for '{currency}'. "
-    "Check the currency code or try again later."
-)
 _PRICE_ERROR = "Price must be a number greater than zero."
 
 
@@ -95,68 +88,38 @@ def add_recurring() -> ResponseReturnValue:
     start_date = _normalize_date(data["start_date"])
     end_date = _normalize_date(end_date)
     try:
-        start_year = validate_year(start_date[:4])
+        validate_year(start_date[:4])
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     try:
-        price_cents = to_positive_cents(data["price"])
+        to_positive_cents(data["price"])
     except ValueError:
         return jsonify({"error": _PRICE_ERROR}), 400
 
     try:
         price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
         if price_sgd is None:
-            return jsonify(
-                {"error": _CONVERSION_ERROR.format(currency=data["currency"])}
-            ), 502
-        with closing(get_db(start_year)) as conn:
-            cursor = conn.cursor()
-            monthly_price = _compute_monthly_sgd(float(price_sgd), start_date, end_date)
-            cursor.execute(
-                """INSERT INTO recurring_expenses (start_date, end_date, category,
-                    item, location, ori_price, currency, price_sgd)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    start_date,
-                    end_date,
-                    data["category"],
-                    data["item"],
-                    data["location"],
-                    price_cents,
-                    data["currency"],
-                    to_cents(monthly_price),
-                ),
-            )
-            conn.commit()
+            return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
+        recurring_repo.add_recurring(
+            start_date=start_date,
+            end_date=end_date,
+            category=data["category"],
+            item=data["item"],
+            location=data["location"],
+            ori_price=data["price"],
+            currency=data["currency"],
+            monthly_sgd=_compute_monthly_sgd(float(price_sgd), start_date, end_date),
+        )
         return jsonify({"message": "Recurring expense added successfully"})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
 @recurring_bp.route("/recurring", methods=["GET"])
 def recurring_list() -> ResponseReturnValue:
     """Render the Active Recurring Expenses management page across all known years."""
-    columns = [
-        "id",
-        "start_date",
-        "end_date",
-        "category",
-        "item",
-        "location",
-        "ori_price",
-        "currency",
-        "price_sgd",
-    ]
-    raw = query_multi_year(
-        list_known_years(),
-        lambda _year, schema: (
-            f"SELECT {', '.join(columns)} FROM {schema}.recurring_expenses",
-            (),
-        ),
-    )
-    raw.sort(key=lambda r: r[1] or "", reverse=True)
-    rows: list[Any] = rows_money_to_dollars(raw, columns)
+    rows: list[Any] = recurring_repo.list_recurring()
     return render_template("recurring_list.html", rows=rows)
 
 
@@ -182,51 +145,38 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     try:
-        price_cents = to_positive_cents(data["price"])
+        to_positive_cents(data["price"])
     except ValueError:
         return jsonify({"error": _PRICE_ERROR}), 400
-    if not db_exists(year_int):
-        return jsonify({"error": "Record not found."}), 404
 
     try:
-        with closing(get_db(year_int)) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT start_date FROM recurring_expenses WHERE id = ?", (rec_id,)
-            )
-            existing = cursor.fetchone()
-            if existing is None:
-                return jsonify({"error": "Record not found."}), 404
-            start_date = existing[0]
-            date_error = _validate_dates(start_date, end_date)
-            if date_error:
-                return jsonify({"error": date_error}), 400
-            end_date = _normalize_date(end_date)
-            price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
-            if price_sgd is None:
-                return jsonify(
-                    {"error": _CONVERSION_ERROR.format(currency=data["currency"])}
-                ), 502
-            monthly_price = _compute_monthly_sgd(float(price_sgd), start_date, end_date)
-            cursor.execute(
-                """UPDATE recurring_expenses SET end_date = ?, category = ?, item = ?,
-                    location = ?, ori_price = ?, currency = ?, price_sgd = ?
-                    WHERE id = ?""",
-                (
-                    end_date,
-                    data["category"],
-                    data["item"],
-                    data["location"],
-                    price_cents,
-                    data["currency"],
-                    to_cents(monthly_price),
-                    rec_id,
-                ),
-            )
-            conn.commit()
+        # start_date is immutable: it pins the row's year file.
+        start_date = recurring_repo.get_start_date(year_int, rec_id)
+        date_error = _validate_dates(start_date, end_date)
+        if date_error:
+            return jsonify({"error": date_error}), 400
+        end_date = _normalize_date(end_date)
+        price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
+        if price_sgd is None:
+            return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
+        updated = recurring_repo.update_recurring(
+            year_int,
+            rec_id,
+            end_date=end_date,
+            category=data["category"],
+            item=data["item"],
+            location=data["location"],
+            ori_price=data["price"],
+            currency=data["currency"],
+            monthly_sgd=_compute_monthly_sgd(float(price_sgd), start_date, end_date),
+        )
+        if not updated:
+            return jsonify({"error": "Record not found."}), 404
         return jsonify({"success": True})
+    except RecordNotFound:
+        return jsonify({"error": "Record not found."}), 404
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
 
 
@@ -243,16 +193,10 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
         year_int = validate_year(year)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    if not db_exists(year_int):
-        return jsonify({"error": "Record not found."}), 404
     try:
-        with closing(get_db(year_int)) as conn:
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM recurring_expenses WHERE id = ?", (rec_id,))
-            if cursor.rowcount == 0:
-                return jsonify({"error": "Record not found."}), 404
-            conn.commit()
+        if not recurring_repo.delete_recurring(year_int, rec_id):
+            return jsonify({"error": "Record not found."}), 404
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
-        logging.error("Exception occurred", exc_info=True)
+        logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
