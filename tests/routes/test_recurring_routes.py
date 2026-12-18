@@ -8,7 +8,7 @@ from tests.routes.conftest import seed_recurring
 
 def _recurring_row(tmp_db_dir, year=2025):
     """Return (id, end_date, ori_price, currency, price_sgd) for the single row."""
-    with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
             "SELECT id, end_date, ori_price, currency, price_sgd"
             " FROM recurring_expenses"
@@ -21,7 +21,7 @@ def test_add_recurring_success(logged_in_client, tmp_db_dir):
     assert resp.status_code == 200
     assert resp.json == {"message": "Recurring expense added successfully"}
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute(
             "SELECT category, item FROM recurring_expenses"
             " WHERE start_date='2025-01-01'"
@@ -34,7 +34,7 @@ def test_add_recurring_missing_end_date(logged_in_client, tmp_db_dir):
     resp = seed_recurring(logged_in_client, end_date=None)
     assert resp.status_code == 200
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute(
             "SELECT end_date FROM recurring_expenses WHERE start_date='2025-01-01'"
         ).fetchone()

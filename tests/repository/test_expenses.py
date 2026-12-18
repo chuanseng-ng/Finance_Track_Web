@@ -1,4 +1,4 @@
-"""Unit tests for repository.expenses against real per-year SQLite files."""
+"""Unit tests for repository.expenses against a real finance.db."""
 
 import sqlite3
 from contextlib import closing
@@ -7,7 +7,6 @@ import pytest
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
 from repository import expenses as repo
-from setup.setup_db import db_exists
 
 
 def _add(date="2025-05-01", price=10.0, currency="SGD", price_sgd=None, **kw):
@@ -22,8 +21,8 @@ def _add(date="2025-05-01", price=10.0, currency="SGD", price_sgd=None, **kw):
     )
 
 
-def _raw(tmp_db_dir, year, expense_id):
-    with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
+def _raw(tmp_db_dir, expense_id):
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
             "SELECT date, item, price, currency, price_sgd FROM expenses WHERE id = ?",
             (expense_id,),
@@ -31,21 +30,21 @@ def _raw(tmp_db_dir, year, expense_id):
 
 
 def test_add_expense_routes_by_date_and_stores_cents(tmp_db_dir):
-    """The row lands in its date's year file; money is stored as cents."""
+    """The row's year is its date's; money is stored as cents."""
     result = _add(date="2024-02-29", price="12.345", currency="USD", price_sgd=16.6)
     assert (result.year, result.moved) == (2024, False)
-    assert _raw(tmp_db_dir, 2024, result.id) == (
+    assert _raw(tmp_db_dir, result.id) == (
         "2024-02-29",
         "Lunch",
         1235,
         "USD",
         1660,
     )
-    assert not db_exists(2025)
+    assert sorted(p.name for p in tmp_db_dir.glob("*.db")) == ["finance.db"]
 
 
 def test_add_expense_rejects_out_of_range_year(tmp_db_dir):
-    """A date outside the accepted years never names (or creates) a file."""
+    """A date outside the accepted years is rejected before any DB access."""
     with pytest.raises(ValueError):
         _add(date="1999-01-01")
     assert list(tmp_db_dir.iterdir()) == []
@@ -77,8 +76,8 @@ def test_filtered_expenses_returns_dollars_and_filters(tmp_db_dir):
     assert len(rows) == 1
 
 
-def test_reads_on_missing_year_are_empty_and_create_nothing(tmp_db_dir):
-    """Every read helper treats a missing year file as empty."""
+def test_reads_without_database_are_empty_and_create_nothing(tmp_db_dir):
+    """Every read helper treats a missing finance.db as empty (and creates none)."""
     assert repo.filtered_expenses(2020) == ([], repo.filtered_expenses(2020)[1])
     assert repo.categories(2020) == []
     assert repo.category_totals(2020, 1) == []
@@ -121,8 +120,8 @@ def test_daily_monthly_and_category_lists(tmp_db_dir):
     assert "price_sgd" in columns
 
 
-def test_range_daily_totals_spans_year_files(tmp_db_dir):
-    """A range across years reads each year's file and sums per day."""
+def test_range_daily_totals_spans_years(tmp_db_dir):
+    """A range across years sums per day."""
     _add(date="2024-12-31", price=1.1)
     _add(date="2025-01-01", price=2.2)
     _add(date="2025-01-01", price=3.3)
@@ -131,16 +130,16 @@ def test_range_daily_totals_spans_year_files(tmp_db_dir):
         ("2024-12-31", 1.1),
         ("2025-01-01", 5.5),
     ]
-    assert not db_exists(2023)
 
 
 def test_delete_expense(tmp_db_dir):
-    """delete_expense reports whether a row was removed."""
+    """delete_expense reports whether a row was removed (scoped to its year)."""
+    assert repo.delete_expense(2025, 1) is False  # no database yet
+    assert not (tmp_db_dir / "finance.db").exists()
     result = _add()
+    assert repo.delete_expense(2024, result.id) is False  # wrong year
     assert repo.delete_expense(2025, result.id) is True
     assert repo.delete_expense(2025, result.id) is False
-    assert repo.delete_expense(2019, 1) is False
-    assert not db_exists(2019)
 
 
 # --- the shared edit path ---------------------------------------------------
@@ -188,7 +187,7 @@ def test_edit_expense_text_fields_strip_and_keep_price(tmp_db_dir):
 
     out = repo.edit_expense(2025, result.id, {"item": "  Brunch  "}, convert=boom)
     assert out == repo.EditResult(id=result.id, year=2025, moved=False)
-    assert _raw(tmp_db_dir, 2025, result.id) == (
+    assert _raw(tmp_db_dir, result.id) == (
         "2025-05-01",
         "Brunch",
         1000,
@@ -208,7 +207,7 @@ def test_edit_expense_price_change_reconverts(tmp_db_dir):
 
     repo.edit_expense(2025, result.id, {"price": "12.50"}, convert=convert)
     assert calls == [(12.5, "USD")]
-    assert _raw(tmp_db_dir, 2025, result.id)[2:] == (1250, "USD", 2500)
+    assert _raw(tmp_db_dir, result.id)[2:] == (1250, "USD", 2500)
 
 
 def test_edit_expense_conversion_failure(tmp_db_dir):
@@ -216,7 +215,7 @@ def test_edit_expense_conversion_failure(tmp_db_dir):
     result = _add()
     with pytest.raises(ConversionFailed, match="'EUR'"):
         repo.edit_expense(2025, result.id, {"currency": "EUR"}, convert=lambda *_: None)
-    assert _raw(tmp_db_dir, 2025, result.id)[3] == "SGD"
+    assert _raw(tmp_db_dir, result.id)[3] == "SGD"
 
 
 @pytest.mark.parametrize(
@@ -237,19 +236,41 @@ def test_edit_expense_invalid_values(tmp_db_dir, fields, message):
 
 
 def test_edit_expense_not_found(tmp_db_dir):
-    """Missing rows and missing year files raise RecordNotFound."""
-    _add()
+    """Missing rows, rows of another year and a missing DB raise RecordNotFound."""
+    with pytest.raises(RecordNotFound):
+        repo.edit_expense(2025, 1, {"item": "x"})
+    assert not (tmp_db_dir / "finance.db").exists()
+    result = _add()
     with pytest.raises(RecordNotFound):
         repo.edit_expense(2025, 999, {"item": "x"})
     with pytest.raises(RecordNotFound):
-        repo.edit_expense(2019, 1, {"item": "x"})
-    assert not db_exists(2019)
+        repo.edit_expense(2019, result.id, {"item": "x"})
 
 
-def test_edit_expense_date_into_other_year_moves_row(tmp_db_dir):
-    """A cross-year date edit moves the row to the target year's file."""
+def test_edit_expense_date_into_other_year_keeps_row(tmp_db_dir):
+    """A cross-year date edit is an UPDATE: same id, now listed under the new year."""
     result = _add(item="Trip")
     out = repo.edit_expense(2025, result.id, {"date": "2024-3-5"})
-    assert out.moved and out.year == 2024
-    assert _raw(tmp_db_dir, 2025, result.id) is None
-    assert _raw(tmp_db_dir, 2024, out.id) == ("2024-03-05", "Trip", 1000, "SGD", 1000)
+    assert out == repo.EditResult(id=result.id, year=2024, moved=True)
+    assert _raw(tmp_db_dir, result.id) == ("2024-03-05", "Trip", 1000, "SGD", 1000)
+    assert repo.filtered_expenses(2025)[0] == []
+    assert [r[0] for r in repo.filtered_expenses(2024)[0]] == [result.id]
+    # The row is now addressed by its new year.
+    with pytest.raises(RecordNotFound):
+        repo.edit_expense(2025, result.id, {"item": "x"})
+    repo.edit_expense(2024, result.id, {"item": "Trip 2"})
+    assert _raw(tmp_db_dir, result.id)[1] == "Trip 2"
+
+
+def test_edit_expense_row_deleted_concurrently(tmp_db_dir, monkeypatch):
+    """If the row vanishes between the read and the UPDATE, it is not found."""
+    result = _add()
+    real_parse = repo._parse_price
+
+    def parse_then_delete(value):
+        repo.delete_expense(2025, result.id)
+        return real_parse(value)
+
+    monkeypatch.setattr(repo, "_parse_price", parse_then_delete)
+    with pytest.raises(RecordNotFound):
+        repo.edit_expense(2025, result.id, {"price": 5}, convert=lambda a, _c: a)

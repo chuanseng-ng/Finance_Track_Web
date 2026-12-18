@@ -69,7 +69,7 @@ def test_root_chowns_and_drops_to_puid(monkeypatch, fake_os, tmp_path):
     monkeypatch.setenv("PGID", "100")
     data = tmp_path / "data"
     data.mkdir()
-    (data / "expenses_2026.db").touch()
+    (data / "finance.db").touch()
     with pytest.raises(_Exec):
         entrypoint.main(["waitress-serve"])
     assert fake_os == [

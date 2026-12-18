@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import datetime
 
 from flask import Blueprint, jsonify
 from flask.typing import ResponseReturnValue
@@ -20,7 +19,7 @@ logger = logging.getLogger(__name__)
 def healthz() -> ResponseReturnValue:
     """Return 200 {"status": "ok"} when the DB is reachable, 503 otherwise."""
     try:
-        system.ping(datetime.now().year)
+        system.ping()
     except (sqlite3.Error, OSError):
         logger.exception("Health check failed: database probe raised")
         return jsonify({"status": "error"}), 503

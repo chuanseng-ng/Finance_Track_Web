@@ -1,6 +1,5 @@
 """Tests for app-wide auth: login gate, localhost guard, and CSRF integration."""
 
-from datetime import date
 from unittest.mock import patch
 
 import pytest
@@ -29,7 +28,7 @@ def client_allow_remote(tmp_db_dir, monkeypatch):
     flask_app.config["TESTING"] = True
     flask_app.config["WTF_CSRF_ENABLED"] = False
     with flask_app.app_context():
-        get_db(date.today().year).close()
+        get_db().close()
     with flask_app.test_client() as c:
         with flask_app.app_context():
             yield c

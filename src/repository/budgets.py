@@ -1,4 +1,4 @@
-"""Per-category monthly budgets and the budget-alert email log."""
+"""Per-category monthly budgets (per year) and the budget-alert email log."""
 
 from __future__ import annotations
 
@@ -7,41 +7,44 @@ from contextlib import closing
 
 from repository.common import Money
 from setup.money import from_cents, to_cents
-from setup.setup_db import db_exists, get_db, read_db
+from setup.setup_db import database_exists, get_db, read_db
 
 
 def list_budgets(year: int, ordered: bool = True) -> list[tuple[int, str, float]]:
     """Return ``(id, category, monthly_amount)`` rows (dollars) for ``year``.
 
-    ``ordered`` sorts by category; otherwise rows come in storage order.
-    Read-only: a missing year file yields no rows.
+    ``ordered`` sorts by category; otherwise rows come in insertion order.
+    Read-only: with no database yet this returns no rows.
     """
-    sql = "SELECT id, category, monthly_amount FROM budgets"
-    if ordered:
-        sql += " ORDER BY category"
-    with read_db(year) as conn:
-        return [(bid, cat, from_cents(amt)) for bid, cat, amt in conn.execute(sql)]
+    sql = "SELECT id, category, monthly_amount FROM budgets WHERE year = ?"
+    sql += " ORDER BY category" if ordered else " ORDER BY id"
+    with read_db() as conn:
+        return [
+            (bid, cat, from_cents(amt)) for bid, cat, amt in conn.execute(sql, (year,))
+        ]
 
 
 def upsert_budget(year: int, category: str, monthly_amount: Money) -> None:
-    """Create or replace ``category``'s monthly budget in ``year``'s file."""
+    """Create or replace ``category``'s monthly budget for ``year``."""
     cents = to_cents(monthly_amount)
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         conn.execute(
-            "INSERT INTO budgets (category, monthly_amount) VALUES (?, ?) "
-            "ON CONFLICT(category) DO UPDATE "
+            "INSERT INTO budgets (year, category, monthly_amount) VALUES (?, ?, ?) "
+            "ON CONFLICT(year, category) DO UPDATE "
             "SET monthly_amount = excluded.monthly_amount",
-            (category, cents),
+            (year, category, cents),
         )
         conn.commit()
 
 
 def delete_budget(year: int, budget_id: int) -> bool:
-    """Delete a budget; return False when it (or the year file) does not exist."""
-    if not db_exists(year):
+    """Delete ``year``'s budget ``budget_id``; return False when there is none."""
+    if not database_exists():
         return False
-    with closing(get_db(year)) as conn:
-        cursor = conn.execute("DELETE FROM budgets WHERE id = ?", (budget_id,))
+    with closing(get_db()) as conn:
+        cursor = conn.execute(
+            "DELETE FROM budgets WHERE id = ? AND year = ?", (budget_id, year)
+        )
         if cursor.rowcount == 0:
             return False
         conn.commit()
@@ -49,7 +52,6 @@ def delete_budget(year: int, budget_id: int) -> bool:
 
 
 def record_alerts(
-    year: int,
     period: str,
     threshold: float,
     sent_at: str,
@@ -61,7 +63,7 @@ def record_alerts(
     category is alerted at most once per period.
     """
     new: list[str] = []
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         for category in categories:
             cursor = conn.execute(
                 "INSERT OR IGNORE INTO budget_alert_log "
@@ -74,9 +76,9 @@ def record_alerts(
     return new
 
 
-def forget_alerts(year: int, period: str, categories: Sequence[str]) -> None:
+def forget_alerts(period: str, categories: Sequence[str]) -> None:
     """Remove log rows so the alerts are retried (e.g. after a failed send)."""
-    with closing(get_db(year)) as conn:
+    with closing(get_db()) as conn:
         conn.executemany(
             "DELETE FROM budget_alert_log WHERE category = ? AND period = ?",
             [(category, period) for category in categories],

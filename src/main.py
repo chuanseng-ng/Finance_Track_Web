@@ -16,6 +16,7 @@ from routes.index_routes import MAX_UPLOAD_BYTES
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 from setup.config import log_startup_warnings
 from setup.security_headers import init_security_headers
+from setup.setup_db import ensure_database
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,19 @@ def create_app() -> Flask:
     app.before_request(require_login)
 
     log_startup_warnings(allow_remote, get_admin_credentials())
+
+    # One-time merge of legacy per-year DB files into finance.db. A refused
+    # merge (e.g. a file the cents guard rejects) stops startup loudly; the
+    # legacy files are left untouched.
+    try:
+        ensure_database()
+    except Exception:
+        logger.critical(
+            "Could not set up the database (legacy per-year files were left "
+            "untouched); fix the error below and restart.",
+            exc_info=True,
+        )
+        raise
 
     return app
 

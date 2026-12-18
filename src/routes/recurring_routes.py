@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
 
-# Fields editable on an existing recurring expense. start_date is immutable because
-# it determines which expenses_{year}.db file the row lives in.
+# Fields editable on an existing recurring expense. start_date is immutable: its
+# year is the row's year in edit/delete requests (and amortization depends on it).
 _EDIT_FIELDS = ["category", "item", "location", "price", "currency"]
 
 _PRICE_ERROR = "Price must be a number greater than zero."
@@ -118,7 +118,7 @@ def add_recurring() -> ResponseReturnValue:
 
 @recurring_bp.route("/recurring", methods=["GET"])
 def recurring_list() -> ResponseReturnValue:
-    """Render the Active Recurring Expenses management page across all known years."""
+    """Render the Active Recurring Expenses management page (all years)."""
     rows: list[Any] = recurring_repo.list_recurring()
     return render_template("recurring_list.html", rows=rows)
 
@@ -150,7 +150,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
         return jsonify({"error": _PRICE_ERROR}), 400
 
     try:
-        # start_date is immutable: it pins the row's year file.
+        # start_date is immutable (see _EDIT_FIELDS).
         start_date = recurring_repo.get_start_date(year_int, rec_id)
         date_error = _validate_dates(start_date, end_date)
         if date_error:

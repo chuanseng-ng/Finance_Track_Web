@@ -191,8 +191,8 @@
             const errEl = document.getElementById('edit-error');
             errEl.classList.add('d-none');
 
-            // One request: the server re-converts price_sgd and may move the row
-            // to another year's file when the date's year changes.
+            // One request: the server re-converts price_sgd; if the date's year
+            // changes, the row now lists under that year.
             const resp = await fetch(`/expense/${id}/edit`, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},

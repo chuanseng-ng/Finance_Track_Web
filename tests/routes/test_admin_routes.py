@@ -122,7 +122,7 @@ def test_edit_table_get_success(admin_client, tmp_db_dir):
 def test_edit_table_post_success(admin_client, tmp_db_dir):
     """POST /admin/edit_table updates the field and the change is in the DB."""
     seed_expense(admin_client, date="2025-05-01", item="Lunch")
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
     expense_id = row[0]
 
@@ -132,7 +132,7 @@ def test_edit_table_post_success(admin_client, tmp_db_dir):
     )
     assert response.status_code == 200
 
-    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         updated = conn.execute(
             "SELECT item FROM expenses WHERE id=?", (expense_id,)
         ).fetchone()
@@ -164,7 +164,7 @@ _EDIT_URL = "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-
 
 
 def _admin_row(tmp_db_dir, year, expense_id):
-    with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
             "SELECT date, item, price, price_sgd FROM expenses WHERE id = ?",
             (expense_id,),
@@ -183,16 +183,17 @@ def test_edit_table_json_row_edit_is_atomic(admin_client, tmp_db_dir):
     assert _admin_row(tmp_db_dir, 2025, 1) == ("2025-05-01", "Dinner", 1250, 1250)
 
 
-def test_edit_table_date_edit_moves_row(admin_client, tmp_db_dir):
-    """An admin date edit into another year moves the row, like the list view."""
+def test_edit_table_date_edit_changes_year(admin_client, tmp_db_dir):
+    """An admin date edit into another year keeps the row (same id), like the
+    list view, and reports the new year so the grid drops it."""
     seed_expense(admin_client, date="2025-05-01", item="Lunch")
     response = admin_client.post(
         _EDIT_URL, data={"id": 1, "column": "date", "value": "2024-12-31"}
     )
-    assert response.json["moved"] is True
-    assert response.json["year"] == 2024
-    assert _admin_row(tmp_db_dir, 2025, 1) is None
-    assert _admin_row(tmp_db_dir, 2024, response.json["id"])[0] == "2024-12-31"
+    assert response.json == {"success": True, "id": 1, "year": 2024, "moved": True}
+    assert _admin_row(tmp_db_dir, 2024, 1)[0] == "2024-12-31"
+    listing = admin_client.get(_EDIT_URL)
+    assert b"2024-12-31" not in listing.data
 
 
 def test_edit_table_rejects_id_and_bad_values(admin_client, tmp_db_dir):
