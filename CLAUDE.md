@@ -127,7 +127,14 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `ori_amount`, `monthly_amount` (column names unchanged; `MONEY_COLUMNS` in `money.py`).
   `budget_alert_log.threshold` is a percent, not money, and is excluded. Migration
   `MIGRATIONS[1]` (target_version 2, `setup/migrations.py`) converted legacy `REAL` dollar
-  rows ×100. The frozen `CREATE TABLE` statements in `setup_db.py` stay `REAL` (the
+  rows ×100. It is guarded: because `user_version` can be reset (restored
+  file, external tool) it classifies the money first and skips the ×100 when the
+  data is already cents (`schema_meta` `money_unit='cents'` marker, written by
+  `MIGRATIONS[2]` / target_version 3, or integer-typed values), and raises
+  `MigrationSafetyError` (a `sqlite3.DatabaseError`; rolled back, not cached by
+  `get_db()`) when the units contradict. Note `typeof()` is `'real'` for *every*
+  number in the REAL-declared columns, cents included. Migration steps may be SQL
+  strings or callables taking the cursor. The frozen `CREATE TABLE` statements in `setup_db.py` stay `REAL` (the
   schema is evolved by migrations, not by editing those statements).
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for

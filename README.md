@@ -106,6 +106,17 @@ the `FINANCE_DB_DIR` environment variable.
 
   once per year file. A file copy is only safe while the app is stopped (copy the
   `-wal` and `-shm` files too, if present).
+- **Restore whole files, and never hand-edit `user_version`.** Each file records
+  its schema version in SQLite's `PRAGMA user_version` header, and the app decides
+  which migrations to run from it (one of them converted money from dollars to
+  integer cents). Restore a backup by replacing the entire `expenses_YYYY.db` (with
+  the app stopped, deleting any stale `-wal`/`-shm` next to it) so the data and its
+  `user_version` stay consistent; never reset or edit `user_version`, or copy rows
+  between files of different versions. The cents migration inspects the data before
+  converting and skips files that are already cents, but if it cannot tell the unit
+  it refuses to start on that file (the request and `/healthz` fail, and the log
+  names the file and table) rather than risk a 100x error. Restore that file from a
+  backup.
 
 ## Configuration
 
