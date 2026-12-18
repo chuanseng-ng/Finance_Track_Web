@@ -192,8 +192,9 @@ def check_data_dir_writable(path: Path | None = None) -> bool:
         logger.error(
             "Data directory %s is not writable by uid %s gid %s (%s). The app "
             "cannot create its SQLite databases. Fix the host folder's "
-            "ownership (e.g. chown -R %s:%s <host dir>) or, in Docker, set "
-            "PUID/PGID to the folder owner's ids.",
+            "ownership (e.g. chown -R %s:%s <host dir>) or, in Docker, start "
+            "the container without --user and set PUID/PGID to the folder "
+            "owner's ids.",
             target,
             uid,
             gid,
