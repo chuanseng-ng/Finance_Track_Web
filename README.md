@@ -48,10 +48,15 @@ A simple web-based personal finance tracker built with Flask.
 - `/healthz` liveness endpoint with Docker `HEALTHCHECK`
 - Forward-only schema migration runner (no manual DB surgery needed)
 - Hot-reloadable config — API key and admin credentials re-read without restart
-- Single consolidated CI workflow (matrix: Python 3.10/3.11/3.12)
+- Single consolidated CI workflow (matrix: Python 3.10–3.13, plus a Docker build-and-probe smoke test)
 - Strict `mypy` type checking and `ruff` lint/format in CI
 - Pre-commit hooks (`ruff`, `ruff-format`, whitespace/EOF/yaml/toml checks)
 - Real-SQLite integration tests for the route + DB layer (no `get_db` mocks)
+- Plotly.js served locally from the installed `plotly` package (works offline, no CDN)
+- Login hardening: hashed admin password, per-IP rate limit (5 failures / 5 min → 429), open-redirect guard, session reset on login, `SameSite=Lax` cookies with a 12h lifetime
+- Admin-only `.xlsx` upload (10 MB cap); CSV/XLSX export escapes spreadsheet formulas; SMTP alerts are TLS-only
+- Env-var configuration for Docker (`FINANCE_*`), lock-file-pinned image, `PUID`/`PGID` data-dir ownership
+- Read-only DB access for GET requests (an arbitrary year never creates a DB file), year validation (2000 to next year), cached exchange rates (6h)
 
 See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 
@@ -61,16 +66,20 @@ See [ROADMAP.md](ROADMAP.md) for planned enhancements.
 Finance_Track_Web/
 ├── src/                  # Application root (run from here)
 │   ├── main.py           # App factory (create_app) + entry point
-│   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin, health
-│   ├── setup/            # DB init (setup_db.py), migrations (migrations.py), config/currency (setup_stg.py)
+│   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, budget,
+│   │                     #   export, health, vendor (plotly.js), auth (login), admin
+│   ├── setup/            # DB (setup_db.py), migrations, money (cents), config/currency (setup_stg.py),
+│   │                     #   env config (config.py), auth + login_security, email (notify.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
 │   ├── templates/        # Jinja2 templates (base.html, _macros.html, pages)
 │   ├── static/           # css/app.css design system, theme.js
 │   └── cfg/              # user_config.yaml (gitignored, sensitive)
 ├── tests/                # pytest suite mirroring src/ structure
 ├── data/                 # Per-year SQLite files: expenses_{year}.db (gitignored)
+├── docker/entrypoint.py  # Container entrypoint (data-dir chown, privilege drop)
 ├── Dockerfile
-└── pyproject.toml
+├── pyproject.toml
+└── uv.lock               # Pinned dependency versions (used by the Docker build)
 ```
 
 Modules import each other as top-level packages (`from routes...`, `from setup...`), so
@@ -130,6 +139,9 @@ Docker builds (`.dockerignore`), so it never ends up in an image layer.
 | `FINANCE_ADMIN_PASSWORD_HASH` | `admin_password_hash` | werkzeug hash from `python -m setup.config` |
 | `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |
 | `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
+| `FLASK_SECRET_KEY` | — | fixed value keeps sessions across restarts (random otherwise) |
+| `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS) |
+| `PUID` / `PGID` | — | Docker only: uid/gid the app runs as (default `100`/`101`) |
 
 At startup the app logs a warning when admin credentials are unset, when
 `allow_remote` is false inside a container, and an error when the data

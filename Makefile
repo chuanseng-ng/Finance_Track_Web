@@ -45,8 +45,15 @@ run: ## Run the Flask dev server (from src/)
 docker-build: ## Build the Docker image
 	docker build -t finance-track-web .
 
-docker-run: ## Run the Docker image on port 7070 with a data volume
-	docker run -p 7070:7070 -v finance_data:/app/data finance-track-web
+# A published port reaches the app from the Docker bridge, so remote access must
+# be allowed. Credentials and the session key are passed through from the host
+# environment when set (export FINANCE_ADMIN_USERNAME / FINANCE_ADMIN_PASSWORD_HASH
+# / FLASK_SECRET_KEY first; generate a hash with `cd src && python -m setup.config`).
+docker-run: ## Run the Docker image on port 7070 with a data volume (uses FINANCE_ADMIN_* from env)
+	docker run -p 7070:7070 -v finance_data:/app/data \
+		-e FINANCE_ALLOW_REMOTE=true \
+		-e FINANCE_ADMIN_USERNAME -e FINANCE_ADMIN_PASSWORD_HASH -e FLASK_SECRET_KEY \
+		finance-track-web
 
 clean: ## Remove caches and coverage artifacts
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage coverage.xml \
