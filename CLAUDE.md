@@ -13,7 +13,8 @@ Data is stored in per-year SQLite database files.
 Application source lives under `src/`. Modules import each other as top-level
 packages (`from routes...`, `from setup...`, `from db_import...`), so the app
 must run with `src/` as the working directory / on `sys.path`. The active
-development branch is `main`; the `src/` migration is complete.
+development branch is `main`; the `src/` migration is complete. `docker/entrypoint.py`
+is the container entrypoint (outside `src/`).
 
 ## Commands
 
@@ -26,6 +27,8 @@ commands below remain canonical.
 Run the app (from `src/`):
 - `flask run` — serves the app (Flask app object is `app` in `src/main.py`)
 - `python main.py` — runs directly; `FLASK_DEBUG=True` enables debug mode
+- `python -m setup.config` — prompts for a password and prints the werkzeug hash for
+  `admin_password_hash` / `FINANCE_ADMIN_PASSWORD_HASH`
 
 Tests (from repo root):
 - `pytest tests -v --cov` — full suite with coverage
@@ -37,63 +40,99 @@ Lint:
 
 Docker:
 - `docker build -t finance-track-web .`
-- `docker run -p 7070:7070 finance-track-web`
+- `docker run -p 7070:7070 -e FINANCE_ALLOW_REMOTE=true -e FINANCE_ADMIN_USERNAME=...
+  -e 'FINANCE_ADMIN_PASSWORD_HASH=...' -v finance_data:/app/data finance-track-web`
+  (without `FINANCE_ALLOW_REMOTE=true` every request through the published port 403s)
+- `docker run --rm -it finance-track-web python -m setup.config` — generate a hash
 
-Dependencies: `pyproject.toml` is the single source of truth. Install all runtime +
-dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
+Dependencies: `pyproject.toml` is the single source of truth, pinned by `uv.lock`.
+Install all runtime + dev packages with `pip install -e .[dev]` (or `uv sync --extra
+dev`). After changing dependencies run `uv lock`: the Docker build uses
+`uv export --locked` and fails on a stale lock file.
 
 ## Architecture
 
-- **App factory**: `src/main.py:create_app()` builds the Flask app, sets a random
-  session secret, and registers blueprints.
-- **Blueprints**: `routes/__init__.py:register_blueprints()` registers the
-  `expense`, `recurring`, `salary`, `plot`, `index`, `budget`, `export`, and `health` blueprints.
-  The `admin` blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
-  The `index` blueprint also hosts the `/expenses` list view (`GET /expenses`).
+- **App factory**: `src/main.py:create_app()` builds the Flask app, sets the session
+  secret (`FLASK_SECRET_KEY`, else random with a warning), cookie policy (`HttpOnly`,
+  `SameSite=Lax`, `Secure` only when `FINANCE_SECURE_COOKIES` is truthy), a 12h
+  `PERMANENT_SESSION_LIFETIME`, and `MAX_CONTENT_LENGTH` = 10 MB (`MAX_UPLOAD_BYTES` in
+  `index_routes.py`); registers blueprints, the localhost guard and login gate, and
+  calls `setup/config.py:log_startup_warnings()`. `main.py` sets the `setup` logger to
+  INFO because `routes/expense_routes.py` sets the root logger to ERROR on import.
+- **Blueprints**: `routes/__init__.py:register_blueprints()` registers the `expense`,
+  `recurring`, `salary`, `plot`, `index`, `budget`, `export`, `health`, and `vendor`
+  blueprints. The `admin` blueprint (`routes/admin_routes.py`) is registered separately
+  under `/admin`, and `auth` (`routes/auth_routes.py`: `/login`, `/logout`) in
+  `create_app()`. The `index` blueprint also hosts the `/expenses` list view
+  (`GET /expenses`) and the admin-only `/upload_excel`.
+- **Plotly.js** (`routes/vendor_routes.py`): `GET /vendor/plotly.min.js` serves the
+  bundle shipped inside the installed `plotly` package (works offline, always matches
+  the Python figure generator) with an ETag and a 1-year `immutable` cache; the URL
+  carries `?v=<plotly version>` and is exposed to every template as `plotly_js_url`.
+  All figures render with `include_plotlyjs=False`; chart templates set `needs_plotly`
+  at top level (outside any block) so `base.html` emits the script tag. The endpoint
+  is login-exempt.
 - **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
-  created in `data/` (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py:get_db(year)`
-  opens the connection, creates the `expenses`, `recurring_expenses`, `salary`, and
-  `budgets` tables if absent, then calls `setup/migrations.py:apply_migrations(conn)` to
-  advance `PRAGMA user_version` to the current schema head. For cross-year reads,
-  `get_multi_year_db(years)` ATTACHes each year's DB under an alias (`y{year}`);
-  `list_known_years()` scans `data/` for `expenses_*.db` files. Dashboard recurring/salary
-  lookups and the custom-range plot use these helpers instead of per-year Python loops.
-  `get_db()` sets `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL` on each
-  connection (wait on lock contention instead of failing fast; better read/write
-  concurrency). `apply_migrations()` does a plain `PRAGMA user_version` read first and
-  returns early when already at head, taking the `BEGIN IMMEDIATE` write lock only when a
-  migration is actually pending.
+  in `data/` (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py` has two paths:
+  - *Write*: `get_db(year)` (or the `db_connection(year)` context manager) creates the
+    file if absent, creates the `expenses`, `recurring_expenses`, `salary`, `budgets`,
+    and `budget_alert_log` tables, then calls `setup/migrations.py:apply_migrations(conn)`
+    to advance `PRAGMA user_version` to the schema head. It sets
+    `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL`. `apply_migrations()`
+    reads `user_version` first and takes the `BEGIN IMMEDIATE` lock only when a
+    migration is pending.
+  - *Read*: `read_db(year)` (context manager over `open_read_db`) opens the file
+    read-only (`mode=ro` URI) and **never creates a file**; a missing year yields an
+    empty in-memory DB with the full schema. An existing legacy file is migrated once
+    through the write path first. `query_multi_year(years, build)` ATTACHes existing
+    year files read-only as `y{year}` in batches of `ATTACH_BATCH_SIZE = 9` (SQLite
+    allows 10), runs each batch as one `UNION ALL`, and concatenates the rows, so any
+    aggregation happens in Python. `list_known_years()` scans the data dir for
+    `expenses_*.db`. Read-only handlers must use these, not `get_db()`.
+  - `validate_year(value)` accepts `MIN_YEAR` (2000) through next calendar year and
+    raises `ValueError` otherwise; every route that takes a year (query string, JSON
+    body, or a date) goes through it, so user input can never name or create an
+    arbitrary DB file. `month_filter(year, month, column)` returns a
+    `strftime('%Y-%m', col) = ?` condition plus its bind value.
 - **Money model**: all money is stored as **integer cents** (not floats), so sums are
   exact. `setup/money.py` centralizes conversion: `to_cents()` (Decimal, `ROUND_HALF_UP`)
-  on every write bind; `from_cents()` / `rows_money_to_dollars()` on read. Conversion
+  on every write bind raises `ValueError` for non-numeric, empty, boolean, non-finite or
+  out-of-range input (routes map it to 400), and `to_positive_cents()` also rejects
+  amounts ≤ 0; `from_cents()` / `rows_money_to_dollars()` on read. Conversion
   happens at the **route boundary** — aggregates and list rows are converted back to
   dollars before reaching templates, so templates and Plotly figures work in dollars and
   need no per-value markup. Money columns are `price`, `price_sgd`, `ori_price`, `amount`,
   `ori_amount`, `monthly_amount` (column names unchanged; `MONEY_COLUMNS` in `money.py`).
   `budget_alert_log.threshold` is a percent, not money, and is excluded. Migration
   `MIGRATIONS[1]` (target_version 2, `setup/migrations.py`) converted legacy `REAL` dollar
-  rows ×100. The frozen `CREATE TABLE` statements in `get_db()` stay `REAL` (the schema is
-  evolved by migrations, not by editing those statements).
+  rows ×100. The frozen `CREATE TABLE` statements in `setup_db.py` stay `REAL` (the
+  schema is evolved by migrations, not by editing those statements).
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
-  `cfg/user_config.yaml`. `convert_to_sgd()` calls exchangerate-api.com. If no
-  API key is set and `error_bypass` is true, prices are stored as-is (treated as SGD).
-  `setup_stg.get_api_url()` is a memoized accessor; pass `reload=True` to re-read
-  YAML without restarting. Routes call `get_api_url()` on demand rather than reading
-  a module-level `API_URL` at import time.
+  `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
+  every write route: with no API URL (no key and `error_bypass` true) the amount passes
+  through as SGD; otherwise `convert_to_sgd()` calls exchangerate-api.com with a
+  `(3, 7)` connect/read timeout and caches each currency's rate for 6h
+  (`RATE_CACHE_TTL_SECONDS`; `clear_rate_cache()` empties it). A failed conversion
+  returns `None`, which routes map to 502. `setup_stg.get_api_url()` is a memoized
+  accessor; pass `reload=True` to re-read YAML without restarting.
 - **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
   an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
-  inserts rows, deduplicating by `category` + `item` + `location`.
-- **Admin panel**: session-based auth (`session["admin_logged_in"]`). Credentials
-  come from env vars or `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()`
-  (cached on the file's mtime/size, so YAML edits apply without a restart). `edit_table` whitelists updatable columns to prevent SQL
-  injection.
+  inserts rows, deduplicating by `category` + `item` + `location`. `/upload_excel` is
+  admin-only (`session["admin_logged_in"]`) and takes a multipart `.xlsx` upload
+  (≤ 10 MB; larger gets a friendly 413 page), parsed from memory, never saved to disk.
+- **Admin panel**: session-based auth (`session["admin_logged_in"]`).
+  `admin_routes.get_admin_credentials()` returns `(username, password_hash)` from env
+  vars or `cfg/user_config.yaml` (see **Configuration**), cached on the file's
+  `(mtime_ns, size)` plus the admin env vars, so edits apply without a restart.
+  `edit_table` whitelists updatable columns to prevent SQL injection.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
-  (Bootstrap CDN, Google Fonts, `static/css/app.css`), navbar (with the dark-mode
-  toggle) and script includes; child templates override the `title`, `head_extra`,
-  `nav_links`, `content`, and `scripts` blocks. `templates/_macros.html` provides the
-  shared `field` and `quick_add_card` form macros used by the dashboard's quick-add
-  cards (`{% from "_macros.html" import field, quick_add_card %}`). Static assets live
+  (Bootstrap CDN, Google Fonts, `static/css/app.css`, plotly.js when `needs_plotly`),
+  navbar (with the dark-mode toggle) and script includes; child templates override the
+  `title`, `head_extra`, `nav_links`, `content`, and `scripts` blocks.
+  `templates/_macros.html` provides the shared `field` and `quick_add_card` form macros
+  used by the dashboard's quick-add cards
+  (`{% from "_macros.html" import field, quick_add_card %}`). Static assets live
   in `src/static/` (served at `/static`).
 - **Design system** (`src/static/css/app.css`): a "refined-fintech" theme layered on
   Bootstrap. It defines `--ft-*` design tokens (color, shadow, radii) per theme, keyed
@@ -106,56 +145,79 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
 
 ## Configuration
 
-`src/cfg/user_config.yaml` holds the exchange-rate API key and admin
-username/password — treat it as sensitive. `user_config_copy.yaml` is the
-template. Keys: `api_key`, `error_bypass`, `admin_username`, `admin_password_hash`
-(werkzeug hash; generate with `python -m setup.config` from `src/`),
-`admin_password` (deprecated plaintext fallback), `allow_remote` (bool, default `false`), `budget_alert_threshold` (percent, default
-`90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
+`src/cfg/user_config.yaml` holds the exchange-rate API key, admin credentials and SMTP
+password — treat it as sensitive. It is gitignored and excluded from Docker builds by
+`.dockerignore`. `user_config_copy.yaml` is the template. Keys: `api_key`,
+`error_bypass`, `admin_username`, `admin_password_hash` (werkzeug hash from
+`python -m setup.config`; quote it in YAML), `admin_password` (deprecated plaintext
+fallback), `allow_remote` (bool, default `false`), `budget_alert_threshold` (percent,
+default `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
 `smtp_host` and `alert_email_to` are set).
 
-**Env overrides and startup checks** (`src/setup/config.py`): env vars win over the
-YAML — `FINANCE_ALLOW_REMOTE`, `FINANCE_ADMIN_USERNAME`, `FINANCE_ADMIN_PASSWORD_HASH`
-(preferred) / `FINANCE_ADMIN_PASSWORD` (plaintext, deprecated). `get_admin_credentials()`
-still returns `(username, password_hash)`; a plaintext password is hashed once and cached
-in `admin_routes._CREDENTIALS_CACHE`, keyed on the config file's `(mtime_ns, size)` plus
-the env vars, so YAML edits still apply without a restart. `create_app()` calls
-`log_startup_warnings()`: warns when `allow_remote` is false and `/.dockerenv` exists,
-when admin credentials are unset, and logs an error if `FINANCE_DB_DIR` isn't writable.
-`main.py` sets the `setup` logger to INFO because `routes/expense_routes.py` sets the root
-logger to ERROR on import.
+**Environment variables** (`src/setup/config.py`; env wins over the YAML):
+- `FINANCE_ALLOW_REMOTE` (`true`/`false`) → `allow_remote`
+- `FINANCE_ADMIN_USERNAME` → `admin_username`
+- `FINANCE_ADMIN_PASSWORD_HASH` → `admin_password_hash` (preferred);
+  `FINANCE_ADMIN_PASSWORD` → `admin_password` (plaintext, deprecated)
+- `FINANCE_DB_DIR` — DB directory (default `data/`; `/app/data` in Docker)
+- `FLASK_SECRET_KEY` — stable session/CSRF key
+- `FINANCE_SECURE_COOKIES` — set the session cookie `Secure` flag (use behind HTTPS)
+- `PUID` / `PGID` — Docker only: uid:gid the app runs as (default `100:101`)
+
+`resolve_admin_credentials()` applies the precedence (env over YAML; within a source a
+hash over plaintext). A plaintext password is hashed once per config change with a
+deprecation warning; a malformed hash is logged and disables login. At startup
+`log_startup_warnings()` warns when admin credentials are unset or when `allow_remote`
+is false and `/.dockerenv` exists, and `check_data_dir_writable()` logs an error naming
+the data dir and the process uid/gid if it cannot be written.
 
 **Security layers (Phase 0 hardening):**
-- The app binds to localhost-only by default (`allow_remote: false`). Set
-  `allow_remote: true` in `user_config.yaml` to allow LAN/network access.
-  **Docker gotcha:** under the `false` default the `setup/auth.py` localhost
-  guard 403s any source IP that isn't `127.0.0.1`/`::1`. A published port
-  (`-p 7070:7070`) delivers host traffic from the Docker bridge gateway
-  (`172.17.0.x`), so every route — including `/healthz` and `/login` — 403s
-  from the host while the container still reports *healthy* (its `HEALTHCHECK`
-  probes from `127.0.0.1` inside the container). Set `-e FINANCE_ALLOW_REMOTE=true`
-  (or `allow_remote: true`) to reach the app through a published port. The guard's
-  403 has a plain-text explanation and logs each rejected IP once.
-- **Docker image:** dependencies install from `uv.lock` (`uv export --locked` →
-  `pip install --require-hashes`); `user_config.yaml` is in `.dockerignore`, so config
-  is supplied at runtime (env vars or a read-only bind mount). The container starts as
-  root; `docker/entrypoint.py` chowns `/app/data` to `PUID:PGID` (default `appuser`
-  100:101) when needed, then drops privileges with `os.setuid` (no `su-exec`). Under
-  `docker run --user` it execs the command directly.
-- All routes (except `/login` and `/admin/login`) require an authenticated
-  session (`session["logged_in"]`). The login gate at `/login` uses the same
-  `admin_username` / `admin_password` credentials — no separate app user.
-  Logging in via `/admin/login` also sets this flag (no double login required).
+- The app accepts localhost requests only by default (`allow_remote: false`). Set
+  `FINANCE_ALLOW_REMOTE=true` (or `allow_remote: true`) to allow LAN/network access.
+  **Docker gotcha:** under the `false` default the `setup/auth.py` localhost guard 403s
+  any source IP that isn't `127.0.0.1`/`::1`. A published port (`-p 7070:7070`)
+  delivers host traffic from the Docker bridge gateway (`172.17.0.x`), so every route —
+  including `/healthz` and `/login` — 403s from the host while the container still
+  reports *healthy* (its `HEALTHCHECK` probes from inside). Fix: run with
+  `-e FINANCE_ALLOW_REMOTE=true`. The 403 has a plain-text body
+  (`config.FORBIDDEN_BODY`) naming that setting, each rejected IP is logged once, and
+  startup warns when the app looks containerised with `allow_remote` false.
+- All routes except `_EXEMPT_ENDPOINTS` in `setup/auth.py` (`/login`, `/admin/login`,
+  `/healthz`, `static`, `/vendor/plotly.min.js`) require an authenticated session
+  (`session["logged_in"]`). The login gate at `/login` uses the same admin credentials
+  — no separate app user. Logging in via `/admin/login` also sets this flag (no double
+  login required).
 - CSRF protection is provided by `flask-wtf` (`CSRFProtect`). HTML forms include
   a hidden `csrf_token` field; JSON `fetch` calls send `X-CSRFToken` via the
   `<meta name="csrf-token">` tag in the page head.
 - A stable `FLASK_SECRET_KEY` env var is recommended in networked deployments;
   the `os.urandom` fallback invalidates sessions and CSRF tokens on restart.
 
+**Login and transport hardening:**
+- `setup/login_security.py:safe_next_url()` only accepts same-origin path redirects
+  (one leading `/`, no scheme/netloc, no `//` or `/\`, no control characters); anything
+  else falls back to `/` (open-redirect guard).
+- `LoginRateLimiter`: in-memory per-IP sliding window shared by `/login` and
+  `/admin/login` (kept in `app.extensions`, so per-process and fresh per `create_app()`).
+  5 failures within 300s → 429 until the window passes; a success resets the IP.
+- `setup/auth.py:verify_credentials()` always evaluates both the username check
+  (`usernames_match`, constant-time `hmac.compare_digest`) and `check_password_hash`.
+- A successful login calls `session.clear()` (no session fixation) and makes the session
+  permanent (12h lifetime).
+- Budget-alert email (`setup/notify.py`) uses `SMTP_SSL` on port 465; any other port
+  requires STARTTLS with a verified certificate (`StartTLSUnavailableError` otherwise,
+  never plaintext).
+- `/export` neutralizes spreadsheet formulas: string cells starting with `=`, `+`, `-`,
+  `@`, tab or CR get a leading `'` (`export_routes.neutralize_formula`).
+
 **Phase 1 routes (Core UX):**
 - `GET /expenses` — filterable, paginated expense list (`year`, `month`, `category`, `q`).
-- `POST /expense/<id>/edit` — inline edit with column whitelist (`_ALLOWED_EDIT_COLUMNS` in `expense_routes.py`).
+- `POST /expense/<id>/edit` — inline edit with column whitelist (`_ALLOWED_EDIT_COLUMNS` in
+  `expense_routes.py`); JSON body carries `year`. Changing `price` or `currency` re-runs
+  `to_sgd()` and updates `price`, `currency`, `price_sgd` together; changing the date
+  into another year moves the row to that year's DB file (`_move_expense`), and the
+  response returns the new `id`/`year` with `moved: true`.
 - `POST /expense/<id>/delete` — delete a single expense row.
 - `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
@@ -163,22 +225,25 @@ logger to ERROR on import.
 
 **Phase 2 changes (Data & Correctness):**
 - **Multi-year ATTACH**: dashboard recurring/salary lookups and the custom-range plot use
-  `get_multi_year_db(list_known_years())` to query across all `expenses_{year}.db` files
-  in one `UNION ALL` query instead of a Python loop. Writes remain single-year.
+  `query_multi_year(list_known_years(), build)` (see **Data layer**) instead of a Python
+  loop. Writes remain single-year. The custom-range plot rejects ranges spanning more
+  than `MAX_CUSTOM_RANGE_YEARS = 10` years.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
-  `BEGIN IMMEDIATE`. Ships with an empty `MIGRATIONS` list; future schema changes append
-  `(target_version, sql)` tuples to that list.
+  `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
+  `MIGRATIONS` (current head: 2).
 - **`/healthz`**: `src/routes/health_routes.py` — probes the current year's DB and returns
-  `{"status":"ok"}` / 200 or `{"status":"error"}` / 503. Exempted from the login gate via
-  `_EXEMPT_ENDPOINTS` in `setup/auth.py`. The Dockerfile adds a matching `HEALTHCHECK`.
+  `{"status":"ok"}` / 200 or `{"status":"error"}` / 503 (logging the cause). Exempted from
+  the login gate via `_EXEMPT_ENDPOINTS` in `setup/auth.py`. The Dockerfile adds a
+  matching `HEALTHCHECK`.
 - **Hot-reloadable config**: `setup_stg.get_api_url(reload=True)` re-reads
   `user_config.yaml` without a process restart; `admin_routes.get_admin_credentials()`
-  re-reads it whenever the file's mtime/size changes. Tests should patch these accessors, not the old module-level constants.
+  re-resolves whenever the file's mtime/size or the admin env vars change. Tests should
+  patch these accessors, not module-level constants.
 
 **Phase 3 changes (Engineering / CI):**
-- **Dependency manifests**: `pyproject.toml` is the sole source of truth.
-  `requirements.txt` and `environment.yml` were removed. Install with
+- **Dependency manifests**: `pyproject.toml` is the sole source of truth (pinned by
+  `uv.lock`). `requirements.txt` and `environment.yml` were removed. Install with
   `pip install -e .[dev]` or `uv sync --extra dev`.
 - **Strict mypy**: `[tool.mypy] strict = true` against `src/`. Public function
   signatures are annotated; third-party stubs (`types-PyYAML`, `types-requests`,
@@ -223,10 +288,11 @@ logger to ERROR on import.
   Notification (guarded by `sessionStorage` so it fires once per browser session; the
   banner is the always-visible fallback). When SMTP is configured (`get_smtp_config()`
   non-None), `_send_budget_alert_emails()` emails the over-threshold categories via
-  stdlib `smtplib` (`notify.send_budget_alert_email`), deduped to one email per category
-  per month through the `budget_alert_log` table (`UNIQUE(category, period)` +
-  `INSERT OR IGNORE`; rows are rolled back if the send fails so the next load retries).
-  Email is best-effort — failures are logged and never break the dashboard render.
+  stdlib `smtplib` (`notify.send_budget_alert_email`, TLS-only as above), deduped to one
+  email per category per month through the `budget_alert_log` table
+  (`UNIQUE(category, period)` + `INSERT OR IGNORE`; rows are rolled back if the send
+  fails so the next load retries). Email is best-effort — failures are logged and never
+  break the dashboard render.
 - **Dark mode** (`src/templates/base.html`, `src/static/theme.js`): the navbar carries a
   light/dark toggle. A blocking inline script in `base.html`'s `<head>` applies the
   persisted theme (`localStorage["theme"]`) to `<html data-bs-theme>` before paint to
@@ -237,13 +303,27 @@ logger to ERROR on import.
   `index_routes.py`) so there is no white box, and `theme.js` `Plotly.relayout`s their
   font/grid colours to match the active theme on load and on toggle (no page reload).
 
+## Docker
+
+- Two-stage `Dockerfile` on `python:3.13-alpine`: the builder installs exactly the
+  `uv.lock` versions (`uv export --locked --no-dev` → `pip install --require-hashes`)
+  into `/opt/venv`; the runtime stage copies the venv and source, sets
+  `PYTHONPATH=/app/src` and `FINANCE_DB_DIR=/app/data`, and serves `main:app` with
+  `waitress-serve` on port 7070.
+- `docker/entrypoint.py` starts as root, `chown`s `/app/data` to `PUID:PGID` (default
+  `appuser` `100:101`) when its owner differs, drops privileges with `os.setuid` (no
+  `su-exec`/`gosu`), then `exec`s the command. Under `docker run --user` it execs
+  directly with no chown.
+- `.dockerignore` excludes `user_config.yaml`; config is supplied at runtime via
+  `FINANCE_*` env vars or a read-only bind mount onto `/app/src/cfg/user_config.yaml`.
+
 ## CI
 
-GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10–3.13; `ruff check`
+GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12/3.13; `ruff check`
 + `ruff format --check` + `mypy src` + `pre-commit run --all-files` + `pytest`
 with coverage), a `docker-smoke` job (builds the image, runs it with
-`FINANCE_ALLOW_REMOTE=true` and probes `/healthz` and `/login` from the host), and a
-`coverage-publish` job (coverage comment on PRs, Codacy
-upload + README badge commit on `main`). The old `pylint.yml`,
-`python-package-conda.yml`, and `python-code-cov.yml` workflows were merged into
-`ci.yml` in Phase 3 PR1.
+`FINANCE_ALLOW_REMOTE=true` and env-var admin credentials, and probes `/healthz` and
+`/login` from the host through the published port), and a `coverage-publish` job
+(coverage comment on PRs, Codacy upload + README coverage-block commit). The old
+`pylint.yml`, `python-package-conda.yml`, and `python-code-cov.yml` workflows were
+merged into `ci.yml` in Phase 3 PR1.
