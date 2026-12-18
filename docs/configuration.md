@@ -1,0 +1,103 @@
+# Configuration
+
+Settings come from two places. Environment variables win over the YAML file,
+which makes containers easy to configure without baking secrets into an image.
+
+```mermaid
+flowchart LR
+    ENV["Environment variables<br/>FINANCE_*, FLASK_SECRET_KEY"] -->|"wins"| CFG{{"Effective setting"}}
+    YAML["src/cfg/user_config.yaml"] -->|"fallback"| CFG
+    DEF["Built-in defaults"] -->|"last resort"| CFG
+```
+
+API key and admin credentials are re-read from the YAML without a restart
+(`setup_stg.get_api_url(reload=True)`, `admin_routes.get_admin_credentials(reload=True)`).
+
+## `user_config.yaml`
+
+1. Copy the template:
+
+   ```sh
+   cp src/cfg/user_config_copy.yaml src/cfg/user_config.yaml
+   ```
+
+2. Edit `src/cfg/user_config.yaml`:
+
+   ```yaml
+   # Personal API key from exchangerate-api.com (leave empty to skip conversion)
+   api_key: ""
+
+   # If true and api_key is empty, prices are stored as-is (treated as SGD)
+   error_bypass: True
+
+   # Admin panel credentials. Store a hash, not the password:
+   #   cd src && python -m setup.config     # prompts, prints the hash
+   admin_username: ""
+   admin_password_hash: ""   # quote it, e.g. "scrypt:32768:8:1$..."
+   # admin_password: ""      # deprecated plaintext fallback (logs a warning)
+
+   # Allow non-localhost access (needed behind a published Docker port)
+   allow_remote: false
+
+   # Budget alert threshold (percent of budget) that triggers a dashboard alert
+   budget_alert_threshold: 90
+
+   # Optional email alerts — leave smtp_host empty to disable email (the in-page
+   # banner and browser notification still work). Email needs smtp_host + alert_email_to.
+   smtp_host: ""
+   smtp_port: 587
+   smtp_user: ""
+   smtp_password: ""
+   smtp_from: ""
+   alert_email_to: ""
+   ```
+
+> [!WARNING]
+> `user_config.yaml` holds credentials. It is gitignored (do not commit it) and
+> excluded from Docker builds (`.dockerignore`), so it never ends up in an image
+> layer.
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `api_key` | empty | [exchangerate-api.com](https://www.exchangerate-api.com/) key for converting to SGD |
+| `error_bypass` | `true` | With no key, store amounts as entered (treated as SGD) instead of failing |
+| `admin_username` / `admin_password_hash` | empty | The one login for the app and the admin panel |
+| `allow_remote` | `false` | Answer requests from other machines (required behind a published Docker port) |
+| `budget_alert_threshold` | `90` | Percent of a category budget that raises an alert |
+| `smtp_*`, `alert_email_to` | empty | Optional budget-alert emails (TLS only); off unless `smtp_host` and `alert_email_to` are set |
+
+## Environment variables
+
+| Variable | Overrides | Notes |
+| --- | --- | --- |
+| `FINANCE_ALLOW_REMOTE` | `allow_remote` | `true`/`false` |
+| `FINANCE_ADMIN_USERNAME` | `admin_username` | |
+| `FINANCE_ADMIN_PASSWORD_HASH` | `admin_password_hash` | werkzeug hash from `python -m setup.config` |
+| `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |
+| `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
+| `FLASK_SECRET_KEY` | — | fixed value keeps sessions across restarts (random otherwise) |
+| `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS) |
+| `PUID` / `PGID` | — | Docker only: uid/gid the app runs as (default `100`/`101`) |
+
+Set `FLASK_SECRET_KEY` for any long-running deployment. Without it a random key
+is generated at each start, which logs everyone out and invalidates open forms
+(CSRF tokens).
+
+At startup the app logs a warning when admin credentials are unset, when
+`allow_remote` is false inside a container, and an error when the data
+directory is not writable.
+
+## Budget alerts
+
+```mermaid
+flowchart LR
+    D["Dashboard opened"] --> Q{"Category spend this month<br/>≥ threshold % of budget?"}
+    Q -- no --> N[Nothing]
+    Q -- yes --> BAN["Red banner on the dashboard"]
+    Q -- yes --> WN["Browser notification<br/>(once per browser session)"]
+    Q -- "yes, SMTP configured" --> EM["Email<br/>(once per category per month)"]
+```
+
+Emails are deduplicated through the `budget_alert_log` table. If sending fails,
+nothing is recorded, so the next dashboard load tries again; a failure never
+breaks the page.

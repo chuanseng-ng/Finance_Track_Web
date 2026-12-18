@@ -14,7 +14,10 @@ Application source lives under `src/`. Modules import each other as top-level
 packages (`from routes...`, `from setup...`, `from db_import...`), so the app
 must run with `src/` as the working directory / on `sys.path`. The active
 development branch is `main`; the `src/` migration is complete. `docker/entrypoint.py`
-is the container entrypoint (outside `src/`).
+is the container entrypoint (outside `src/`). User-facing documentation lives in
+`docs/` (architecture, configuration, deployment, data, development, changelog);
+`README.md` is a short overview that links there. The coverage block between the
+`<!-- Pytest Coverage Comment:Begin/End -->` markers in `README.md` is rewritten by CI.
 
 ## Commands
 
@@ -35,7 +38,7 @@ Tests (from repo root):
 - `pytest tests/routes/test_expense_routes.py::test_add_expense_success` — single test
 - `pytest -m e2e tests/e2e` (`make e2e`) — Playwright browser tests (excluded from the
   default run via `addopts = "-m 'not e2e'"`; needs `python -m playwright install chromium`;
-  `E2E_CHROMIUM_PATH` / `E2E_CDN_DIR` env vars for offline/sandboxed runs — see README)
+  `E2E_CHROMIUM_PATH` / `E2E_CDN_DIR` env vars for offline/sandboxed runs — see `docs/development.md`)
 
 Lint:
 - `ruff check` and `ruff format --check` — primary linters used in CI
@@ -137,8 +140,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
 - **Data safety**: keep the data dir on a **local volume** — WAL mode on SMB/CIFS/NFS
   shares can corrupt the DB. Back up a running instance with
   `sqlite3 data/finance.db ".backup out.db"`, not a file copy (which can miss the
-  `-wal` contents or catch a write mid-way). See README "Data safety" and "Upgrading
-  from per-year files" (the merge, its backup folder, and how to roll back).
+  `-wal` contents or catch a write mid-way). See `docs/data.md` ("Data safety" and "Upgrading
+  from per-year files") (the merge, its backup folder, and how to roll back).
 - **Money model**: all money is stored as **integer cents** (not floats), so sums are
   exact. `setup/money.py` centralizes conversion: `to_cents()` (Decimal, `ROUND_HALF_UP`)
   on every write bind raises `ValueError` for non-numeric, empty, boolean, non-finite or

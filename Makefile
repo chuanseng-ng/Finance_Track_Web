@@ -35,7 +35,7 @@ test: ## Run the test suite with coverage (excludes browser e2e tests)
 	pytest tests -v --cov
 
 # Needs Chromium once: `python -m playwright install chromium` (add --with-deps
-# on a fresh Linux box). See README "End-to-end browser tests" for the
+# on a fresh Linux box). See docs/development.md "End-to-end browser tests" for the
 # E2E_CHROMIUM_PATH / E2E_CDN_DIR knobs.
 e2e: ## Run the Playwright end-to-end browser tests
 	pytest -m e2e tests/e2e -v
