@@ -5,9 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from contextlib import closing
-from typing import Any
 
-import yaml
 from flask import (
     Blueprint,
     current_app,
@@ -26,6 +24,7 @@ from setup.auth import usernames_match
 from setup.config import (
     admin_env_key,
     config_file_key,
+    load_yaml_config,
     resolve_admin_credentials,
     warn_plaintext_password,
 )
@@ -58,11 +57,7 @@ def get_admin_credentials() -> tuple[str | None, str | None]:
     cached = _CREDENTIALS_CACHE.get(key)
     if cached is not None:
         return cached
-    try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
-            config: dict[str, Any] = yaml.safe_load(fh) or {}
-    except FileNotFoundError:
-        config = {}
+    config = load_yaml_config(CONFIG_PATH)
     username, password_hash, plaintext = resolve_admin_credentials(config)
     if password_hash is None and plaintext is not None:
         warn_plaintext_password()

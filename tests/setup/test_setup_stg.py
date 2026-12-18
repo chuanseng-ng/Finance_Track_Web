@@ -19,7 +19,7 @@ from setup.setup_stg import (
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_cfg_setup_with_valid_api_key(mock_safe_load, mock_file):
     """Test cfg_setup with a valid API key."""
     mock_safe_load.return_value = {"error_bypass": False, "api_key": "valid_api_key"}
@@ -33,7 +33,7 @@ def test_cfg_setup_with_valid_api_key(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_cfg_setup_with_missing_api_key_and_error_bypass(mock_safe_load, mock_file):
     """Test cfg_setup with a missing API key and error_bypass enabled."""
     mock_safe_load.return_value = {"error_bypass": True, "api_key": ""}
@@ -47,7 +47,7 @@ def test_cfg_setup_with_missing_api_key_and_error_bypass(mock_safe_load, mock_fi
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_cfg_setup_with_missing_api_key_and_no_error_bypass(mock_safe_load, mock_file):
     """Test cfg_setup with a missing API key and error_bypass disabled."""
     mock_safe_load.return_value = {"error_bypass": False, "api_key": ""}
@@ -56,7 +56,7 @@ def test_cfg_setup_with_missing_api_key_and_no_error_bypass(mock_safe_load, mock
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_api_url_with_key(mock_safe_load, mock_file):
     """Test get_api_url returns a URL when an API key is configured."""
     mock_safe_load.return_value = {"error_bypass": False, "api_key": "testkey"}
@@ -65,7 +65,7 @@ def test_get_api_url_with_key(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_api_url_without_key(mock_safe_load, mock_file):
     """Test get_api_url returns None when no API key is configured."""
     mock_safe_load.return_value = {"error_bypass": True, "api_key": ""}
@@ -82,7 +82,7 @@ def test_cfg_setup_with_missing_config_file(mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_budget_alert_threshold_from_config(mock_safe_load, mock_file):
     """get_budget_alert_threshold returns the configured value."""
     mock_safe_load.return_value = {"budget_alert_threshold": 75}
@@ -96,7 +96,7 @@ def test_budget_alert_threshold_default(mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_budget_alert_threshold_clamped(mock_safe_load, mock_file):
     """Out-of-range / invalid threshold values are clamped or defaulted."""
     mock_safe_load.return_value = {"budget_alert_threshold": 250}
@@ -106,7 +106,7 @@ def test_budget_alert_threshold_clamped(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_smtp_config_disabled(mock_safe_load, mock_file):
     """get_smtp_config returns None when host or recipient is missing."""
     mock_safe_load.return_value = {"smtp_host": "", "alert_email_to": "a@b.com"}
@@ -119,7 +119,7 @@ def test_get_smtp_config_disabled(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_smtp_config_populated(mock_safe_load, mock_file):
     """get_smtp_config returns a settings dict when host + recipient are set."""
     mock_safe_load.return_value = {
@@ -139,7 +139,7 @@ def test_get_smtp_config_populated(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_smtp_config_from_addr_fallback(mock_safe_load, mock_file):
     """from_addr falls back to the user, then the recipient, when unset."""
     mock_safe_load.return_value = {
@@ -153,7 +153,7 @@ def test_get_smtp_config_from_addr_fallback(mock_safe_load, mock_file):
 
 
 @patch("builtins.open", new_callable=mock_open)
-@patch("setup.setup_stg.yaml.safe_load")
+@patch("setup.config.yaml.safe_load")
 def test_get_api_url_is_memoized(mock_safe_load, mock_file):
     """get_api_url caches the YAML read; reload=True re-reads it."""
     mock_safe_load.return_value = {"error_bypass": False, "api_key": "first"}
@@ -274,3 +274,62 @@ def test_to_sgd_with_api_key(monkeypatch):
     monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: _API)
     monkeypatch.setattr("setup.setup_stg.convert_to_sgd", lambda u, c, cur: 99.0)
     assert to_sgd(1, "EUR") == 99.0
+
+
+# --- mtime-keyed config cache ---------------------------------------------
+
+
+def test_config_is_cached_until_file_changes(tmp_path, monkeypatch):
+    """The YAML is parsed once per (mtime, size); an edit is picked up."""
+    import os
+
+    import setup.config as config
+    import setup.setup_stg as stg
+
+    path = tmp_path / "user_config.yaml"
+    path.write_text("budget_alert_threshold: 70\n", encoding="utf-8")
+    monkeypatch.setattr(stg, "_CONFIG_PATH", path)
+    config.clear_config_cache()
+    with patch("setup.config.yaml.safe_load", wraps=config.yaml.safe_load) as mock_load:
+        assert get_budget_alert_threshold() == 70.0
+        assert get_budget_alert_threshold() == 70.0
+        assert mock_load.call_count == 1
+        path.write_text("budget_alert_threshold: 55\n", encoding="utf-8")
+        st = os.stat(path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+        assert get_budget_alert_threshold() == 55.0
+        assert mock_load.call_count == 2
+    config.clear_config_cache()
+
+
+def test_get_api_url_follows_config_edits(tmp_path, monkeypatch):
+    """get_api_url re-reads user_config.yaml when the file changes."""
+    import os
+
+    import setup.config as config
+    import setup.setup_stg as stg
+
+    path = tmp_path / "user_config.yaml"
+    path.write_text("api_key: one\nerror_bypass: false\n", encoding="utf-8")
+    monkeypatch.setattr(stg, "_CONFIG_PATH", path)
+    config.clear_config_cache()
+    assert get_api_url().endswith("/one/latest/")
+    path.write_text("api_key: two2\nerror_bypass: false\n", encoding="utf-8")
+    st = os.stat(path)
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert get_api_url().endswith("/two2/latest/")
+    config.clear_config_cache()
+
+
+def test_load_yaml_config_non_mapping_is_empty(tmp_path):
+    """A YAML file that is not a mapping yields {}; the result is a copy."""
+    import setup.config as config
+
+    path = tmp_path / "c.yaml"
+    path.write_text("- a\n- b\n", encoding="utf-8")
+    assert config.load_yaml_config(path) == {}
+    path.write_text("k: 1\n", encoding="utf-8")
+    first = config.load_yaml_config(path)
+    first["k"] = 99
+    assert config.load_yaml_config(path) == {"k": 1}
+    config.clear_config_cache()

@@ -23,6 +23,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import yaml
 from flask import Response
 from werkzeug.security import generate_password_hash
 
@@ -95,6 +96,41 @@ def config_file_key(path: str | os.PathLike[str]) -> tuple[int, int] | None:
     except OSError:
         return None
     return (stat.st_mtime_ns, stat.st_size)
+
+
+# Parsed YAML config per path, keyed on the file's (mtime_ns, size).
+_YAML_CACHE: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
+
+
+def load_yaml_config(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Return the YAML mapping in ``path`` (``{}`` if absent or not a mapping).
+
+    Parsed once per change of the file's (mtime, size), so callers can ask on
+    every request and still pick up an edited file without a restart. An
+    absent file is not cached. The returned dict is a copy; mutating it does
+    not affect the cache.
+    """
+    name = os.fspath(path)
+    key = config_file_key(name)
+    if key is not None:
+        cached = _YAML_CACHE.get(name)
+        if cached is not None and cached[0] == key:
+            return dict(cached[1])
+    try:
+        with open(name, "r", encoding="utf-8") as fh:
+            loaded = yaml.safe_load(fh)
+    except FileNotFoundError:
+        _YAML_CACHE.pop(name, None)
+        return {}
+    config: dict[str, Any] = loaded if isinstance(loaded, dict) else {}
+    if key is not None:
+        _YAML_CACHE[name] = (key, config)
+    return dict(config)
+
+
+def clear_config_cache() -> None:
+    """Drop all cached YAML configs (used by tests)."""
+    _YAML_CACHE.clear()
 
 
 def _str_or_none(value: Any) -> str | None:

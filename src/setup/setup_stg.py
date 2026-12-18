@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import requests
-import yaml
+
+from setup.config import config_file_key, load_yaml_config
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +23,9 @@ RATE_CACHE_TTL_SECONDS = 6 * 60 * 60
 _RATE_CACHE: dict[str, tuple[float, float]] = {}
 _RATE_CACHE_LOCK = threading.Lock()
 
-# Memoized result of get_api_url(); a 1-tuple so a cached None is distinguishable.
-_API_URL_CACHE: tuple[str | None] | None = None
+# Memoized get_api_url(): (config file key, url). Recomputed when the file's
+# (mtime, size) changes, so a cached None is distinguishable from "not cached".
+_API_URL_CACHE: tuple[tuple[int, int] | None, str | None] | None = None
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yaml"
 
@@ -203,13 +205,11 @@ def is_supported_currency(code: str) -> bool:
 
 
 def _load_config() -> dict[str, Any]:
-    """Read user_config.yaml and return it as a dict (empty dict if absent)."""
-    try:
-        with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-            config = yaml.safe_load(f)
-    except FileNotFoundError:
-        return {}
-    return config if isinstance(config, dict) else {}
+    """Return user_config.yaml as a dict (empty dict if absent).
+
+    Cached on the file's (mtime, size), so edits are picked up without a restart.
+    """
+    return load_yaml_config(_CONFIG_PATH)
 
 
 def cfg_setup() -> tuple[str | None, bool]:
@@ -242,17 +242,18 @@ def cfg_setup() -> tuple[str | None, bool]:
 def get_api_url(reload: bool = False) -> str | None:
     """Return the exchangerate-api base URL or None if no API key is configured.
 
-    Memoized so write routes do not re-read the YAML on every request; pass
-    ``reload=True`` to pick up an edited user_config.yaml without a restart.
+    Memoized on user_config.yaml's (mtime, size): an edited file is picked up
+    on the next call without a restart. ``reload=True`` forces a re-read.
     """
     global _API_URL_CACHE  # pylint: disable=global-statement
-    if _API_URL_CACHE is None or reload:
+    key = config_file_key(_CONFIG_PATH)
+    if _API_URL_CACHE is None or reload or _API_URL_CACHE[0] != key:
         api_key, _ = cfg_setup()
         url = (
             f"https://v6.exchangerate-api.com/v6/{api_key}/latest/" if api_key else None
         )
-        _API_URL_CACHE = (url,)
-    return _API_URL_CACHE[0]
+        _API_URL_CACHE = (key, url)
+    return _API_URL_CACHE[1]
 
 
 def get_budget_alert_threshold() -> float:
