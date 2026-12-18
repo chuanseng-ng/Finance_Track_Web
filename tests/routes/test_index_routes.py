@@ -1,7 +1,11 @@
 """Integration tests for index routes against a real SQLite DB."""
 
+import io
 from datetime import date
 from unittest.mock import patch
+
+import pandas as pd
+import pytest
 
 from tests.routes.conftest import seed_budget, seed_expense
 
@@ -145,44 +149,125 @@ def test_index_unauthenticated(client):
     assert "/login" in response.location
 
 
-def test_upload_excel_get(logged_in_client):
-    """GET /upload_excel renders the upload form."""
-    response = logged_in_client.get("/upload_excel")
+def _xlsx_bytes():
+    """Minimal workbook with one monthly sheet in the legacy layout."""
+    buf = io.BytesIO()
+    month = {
+        "Date": [None, "Date", "2025-05-01"],
+        "Category": [None, "Category", "Food"],
+        "Item": [None, "Item", "Uploaded Lunch"],
+        "Location": [None, "Location", "Cafe"],
+        "Price": [None, "Price", 12.5],
+        "Remarks": [None, "Remarks", None],
+    }
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame(month).to_excel(writer, sheet_name="May", index=False)
+    return buf.getvalue()
+
+
+def _upload(client, content, filename="book.xlsx", year="2025"):
+    return client.post(
+        "/upload_excel",
+        data={"excel_file": (io.BytesIO(content), filename), "year": year},
+        content_type="multipart/form-data",
+    )
+
+
+def test_upload_excel_get(admin_client):
+    """GET /upload_excel renders a multipart file-upload form."""
+    response = admin_client.get("/upload_excel")
     assert response.status_code == 200
     assert b"Upload Excel File" in response.data
+    assert b'type="file"' in response.data
+    assert b'enctype="multipart/form-data"' in response.data
+    assert b'name="csrf_token"' in response.data
+    assert b"excel_path" not in response.data
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_upload_excel_requires_admin(logged_in_client, method):
+    """A non-admin session is sent to the admin login."""
+    response = getattr(logged_in_client, method)("/upload_excel")
+    assert response.status_code == 302
+    assert "/admin/login" in response.location
+
+
+def test_upload_excel_imports_rows(admin_client):
+    """A valid .xlsx upload is parsed from memory and imported."""
+    response = _upload(admin_client, _xlsx_bytes())
+    assert response.status_code == 302
+    assert response.location == "/"
+    listing = admin_client.get("/expenses?year=2025")
+    assert b"Uploaded Lunch" in listing.data
 
 
 @patch("routes.index_routes.update_database_from_excel")
-def test_upload_excel_post_success(mock_update, logged_in_client):
-    """POST /upload_excel with valid data calls the import function."""
-    mock_update.return_value = None
-    response = logged_in_client.post(
+def test_upload_excel_passes_file_object_not_path(mock_update, admin_client):
+    """The importer receives an in-memory file object, never a path string."""
+    _upload(admin_client, _xlsx_bytes())
+    source, year = mock_update.call_args.args
+    assert isinstance(source, io.BytesIO)
+    assert year == 2025
+
+
+@patch("routes.index_routes.update_database_from_excel")
+def test_upload_excel_ignores_server_path_field(mock_update, admin_client):
+    """The legacy excel_path field is no longer honoured."""
+    response = admin_client.post(
         "/upload_excel",
-        data={"excel_path": "mock.xlsx", "year": "2025"},
+        data={"excel_path": "/etc/passwd", "year": "2025"},
         follow_redirects=True,
     )
     assert response.status_code == 200
-    mock_update.assert_called_once_with("mock.xlsx", 2025)
+    assert b"Please choose an .xlsx file" in response.data
+    mock_update.assert_not_called()
 
 
-def test_upload_excel_post_missing_data(logged_in_client):
-    """POST /upload_excel with empty fields redirects back."""
-    response = logged_in_client.post(
-        "/upload_excel",
-        data={"excel_path": "", "year": ""},
-        follow_redirects=True,
-    )
-    assert response.status_code == 200
+@pytest.mark.parametrize("filename", ["book.xls", "book.csv", "book.xlsx.exe"])
+@patch("routes.index_routes.update_database_from_excel")
+def test_upload_excel_rejects_non_xlsx_extension(mock_update, admin_client, filename):
+    """Only .xlsx filenames are accepted."""
+    response = _upload(admin_client, _xlsx_bytes(), filename=filename)
+    assert response.status_code == 302
+    mock_update.assert_not_called()
 
 
-def test_upload_excel_post_invalid_year(logged_in_client):
-    """POST /upload_excel with non-numeric year redirects back."""
-    response = logged_in_client.post(
-        "/upload_excel",
-        data={"excel_path": "mock.xlsx", "year": "abc"},
-        follow_redirects=True,
-    )
-    assert response.status_code == 200
+@patch("routes.index_routes.update_database_from_excel")
+def test_upload_excel_rejects_non_zip_content(mock_update, admin_client):
+    """A .xlsx name with non-workbook content is rejected before parsing."""
+    response = _upload(admin_client, b"not a workbook at all")
+    assert response.status_code == 302
+    mock_update.assert_not_called()
+
+
+def test_upload_excel_corrupt_workbook_is_reported(admin_client):
+    """A zip that is not a workbook fails cleanly without a 500."""
+    response = _upload(admin_client, b"PK\x03\x04garbage")
+    assert response.status_code == 302
+    page = admin_client.get("/upload_excel")
+    assert b"Import failed" in page.data
+
+
+def test_upload_excel_too_large_returns_friendly_413(app, admin_client):
+    """Bodies over MAX_CONTENT_LENGTH get a 413 page, not a crash."""
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+    response = _upload(admin_client, b"PK\x03\x04" + b"0" * (2 * 1024 * 1024))
+    assert response.status_code == 413
+    assert b"The file is too large" in response.data
+
+
+def test_max_content_length_configured(app):
+    """The app caps request bodies at 10 MB."""
+    assert app.config["MAX_CONTENT_LENGTH"] == 10 * 1024 * 1024
+
+
+@pytest.mark.parametrize("year", ["", "abc", "99"])
+@patch("routes.index_routes.update_database_from_excel")
+def test_upload_excel_invalid_year(mock_update, admin_client, year):
+    """Missing or non-4-digit years redirect back without importing."""
+    response = _upload(admin_client, _xlsx_bytes(), year=year)
+    assert response.status_code == 302
+    mock_update.assert_not_called()
 
 
 def test_expenses_list_empty(logged_in_client):
@@ -217,3 +302,12 @@ def test_expenses_list_invalid_year(logged_in_client):
     """GET /expenses?year=abc redirects rather than crashing."""
     response = logged_in_client.get("/expenses?year=abc", follow_redirects=True)
     assert response.status_code == 200
+
+
+def test_oversized_request_elsewhere_gets_plain_413(app, logged_in_client):
+    """The 413 handler only renders the upload page for the upload endpoint."""
+    app.config["MAX_CONTENT_LENGTH"] = 1024
+    response = logged_in_client.post(
+        "/add_expense", data=b"x" * 4096, content_type="application/json"
+    )
+    assert response.status_code == 413

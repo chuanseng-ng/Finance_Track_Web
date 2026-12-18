@@ -6,7 +6,9 @@ import csv
 import io
 import logging
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
 import pandas as pd
 from flask import Blueprint, Response, request
@@ -17,6 +19,23 @@ from routes.expense_routes import _query_filtered_expenses
 export_bp = Blueprint("export", __name__)
 
 _SUPPORTED_FORMATS: frozenset[str] = frozenset({"csv", "xlsx"})
+
+# Leading characters that make spreadsheet apps treat a cell as a formula.
+_FORMULA_PREFIXES: tuple[str, ...] = ("=", "+", "-", "@", "\t", "\r")
+
+
+def neutralize_formula(value: Any) -> Any:
+    """Prefix formula-leading text with ``'`` so spreadsheets show it as text.
+
+    Only strings are touched; numbers (including negatives) pass through.
+    """
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _sanitize_rows(rows: Sequence[Sequence[Any]]) -> list[list[Any]]:
+    return [[neutralize_formula(v) for v in row] for row in rows]
 
 
 @export_bp.route("/export")
@@ -31,29 +50,37 @@ def export_expenses() -> ResponseReturnValue:
     if fmt not in _SUPPORTED_FORMATS:
         return Response(f"Unsupported format '{fmt}'. Use 'csv' or 'xlsx'.", status=400)
 
-    try:
-        year_int = int(year_str)
-        if year_int < 1000 or year_int > 9999:
-            raise ValueError
-    except (TypeError, ValueError):
+    if not (len(year_str) == 4 and year_str.isascii() and year_str.isdigit()):
         return Response("Invalid year parameter.", status=400)
+    year_int = int(year_str)
+    if year_int < 1000:
+        return Response("Invalid year parameter.", status=400)
+
+    month_int: int | None = None
+    if month:
+        if not (month.isascii() and month.isdigit() and len(month) <= 2):
+            return Response("Invalid month parameter.", status=400)
+        month_int = int(month)
+        if not 1 <= month_int <= 12:
+            return Response("Invalid month parameter.", status=400)
 
     try:
         rows, columns = _query_filtered_expenses(
             year_int,
-            month=month or None,
+            month=f"{month_int:02d}" if month_int is not None else None,
             category=category or None,
             q=q or None,
         )
 
-        month_tag = f"_{month.zfill(2)}" if month else ""
+        month_tag = f"_{month_int:02d}" if month_int is not None else ""
         filename = f"expenses_{year_int}{month_tag}"
+        safe_rows = _sanitize_rows(rows)
 
         if fmt == "csv":
             buf = io.StringIO()
             writer = csv.writer(buf)
             writer.writerow(columns)
-            writer.writerows(rows)
+            writer.writerows(safe_rows)
             return Response(
                 buf.getvalue(),
                 mimetype="text/csv",
@@ -61,7 +88,7 @@ def export_expenses() -> ResponseReturnValue:
             )
 
         # xlsx
-        df = pd.DataFrame(rows, columns=columns)
+        df = pd.DataFrame(safe_rows, columns=columns)
         buf_bytes = io.BytesIO()
         df.to_excel(buf_bytes, index=False, engine="openpyxl")
         buf_bytes.seek(0)
