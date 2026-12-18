@@ -62,6 +62,7 @@ Finance_Track_Web/
 ├── src/                  # Application root (run from here)
 │   ├── main.py           # App factory (create_app) + entry point
 │   ├── routes/           # Flask blueprints: expense, recurring, salary, plot, index, admin, health
+│   ├── repository/       # Data access: all SQL, year-file routing, cents <-> dollars
 │   ├── setup/            # DB init (setup_db.py), migrations (migrations.py), config/currency (setup_stg.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
 │   ├── templates/        # Jinja2 templates (base.html, _macros.html, pages)
@@ -78,6 +79,24 @@ the app must run with `src/` as the working directory or on `sys.path`.
 
 Per-year DB files (`expenses_{year}.db`) are stored in `data/` by default. Override with
 the `FINANCE_DB_DIR` environment variable.
+
+### Data safety
+
+- **Keep the data directory on a local volume.** The databases run in SQLite WAL
+  mode, which relies on shared-memory locking that network file systems (SMB/CIFS,
+  NFS) do not implement reliably; a data dir on a network share can corrupt the
+  databases. On a NAS, point `FINANCE_DB_DIR` (or the Docker `/app/data` volume)
+  at a folder on the NAS's own disks, not at a share mounted from another machine.
+- **Back up with SQLite's online backup, not a file copy.** While the app is
+  running, a plain copy of `expenses_YYYY.db` can miss recent writes still in
+  `expenses_YYYY.db-wal` or catch the file mid-write. Use:
+
+  ```sh
+  sqlite3 data/expenses_2025.db ".backup backups/expenses_2025.db"
+  ```
+
+  once per year file. A file copy is only safe while the app is stopped (copy the
+  `-wal` and `-shm` files too, if present).
 
 ## Configuration
 
@@ -287,8 +306,9 @@ because some wheels compile from source; later rebuilds are layer-cached.
 3. **Run via Container Manager**: create a container from the
    `finance-track-web` image with:
    - **Port:** host `7070` → container `7070`
-   - **Volume:** a NAS folder, e.g. `/volume1/docker/finance/data` →
-     **`/app/data`** (only this path: never mount onto `/app` or `/app/src`,
+   - **Volume:** a NAS folder on the NAS's own volume (not a network share
+     mounted from elsewhere; see [Data safety](#data-safety)), e.g.
+     `/volume1/docker/finance/data` → **`/app/data`** (only this path: never mount onto `/app` or `/app/src`,
      which hides `main.py`). Optional second mapping for the config file:
      `/volume1/docker/finance/user_config.yaml` →
      `/app/src/cfg/user_config.yaml` (read-only).

@@ -50,24 +50,47 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
   `expense`, `recurring`, `salary`, `plot`, `index`, `budget`, `export`, and `health` blueprints.
   The `admin` blueprint (`routes/admin_routes.py`) is registered separately under `/admin`.
   The `index` blueprint also hosts the `/expenses` list view (`GET /expenses`).
-- **Data layer**: raw `sqlite3` (no ORM). One DB file per year, `expenses_{year}.db`,
-  created in `data/` (overridable via `FINANCE_DB_DIR`). `setup/setup_db.py:get_db(year)`
-  opens the connection, creates the `expenses`, `recurring_expenses`, `salary`, and
-  `budgets` tables if absent, then calls `setup/migrations.py:apply_migrations(conn)` to
-  advance `PRAGMA user_version` to the current schema head. For cross-year reads,
-  `get_multi_year_db(years)` ATTACHes each year's DB under an alias (`y{year}`);
-  `list_known_years()` scans `data/` for `expenses_*.db` files. Dashboard recurring/salary
-  lookups and the custom-range plot use these helpers instead of per-year Python loops.
-  `get_db()` sets `PRAGMA busy_timeout = 5000` and `PRAGMA journal_mode = WAL` on each
-  connection (wait on lock contention instead of failing fast; better read/write
-  concurrency). `apply_migrations()` does a plain `PRAGMA user_version` read first and
-  returns early when already at head, taking the `BEGIN IMMEDIATE` write lock only when a
-  migration is actually pending.
+- **Repository layer** (`src/repository/`): the only place SQL is written for
+  routes. It owns **year routing** (which `expenses_{year}.db` a row lives in, from its
+  date via `common.year_of()` or an explicit year; missing files read as empty and are
+  never created by reads), **cross-year reads** (via `query_multi_year`, below), and the
+  **money boundary** (write functions take dollars and call `to_cents()`; reads return
+  dollars). Modules: `expenses` (add/delete, filtered list, categories, `month_summary`,
+  category/daily/monthly/range totals, admin date-range read, and the single edit path
+  `edit_expense()` + `parse_edit_fields()` with one whitelist, `EDITABLE_COLUMNS`, used by
+  both `POST /expense/<id>/edit` and `POST /admin/edit_table`; it re-converts on
+  price/currency change and moves a row across year files on a cross-year date edit),
+  `recurring`, `salary`, `budgets` (incl. the `budget_alert_log` dedupe), `system`
+  (health probe), and `common.active_rows()` (the one "active in date range" query
+  shared by recurring and salary). Errors: `RecordNotFound` / `InvalidEdit` /
+  `ConversionFailed` (in `repository/errors.py`), which routes map to 404 / 400 / 502.
+  Routes validate input, call currency conversion and the repository, and render.
+  Tests that need to fail a DB call patch the repository module's `get_db` / `read_db` /
+  `query_multi_year` (e.g. `repository.expenses.read_db`).
+- **Data layer** (`setup/setup_db.py`): raw `sqlite3` (no ORM). One DB file per year,
+  `expenses_{year}.db`, created in `data/` (overridable via `FINANCE_DB_DIR`).
+  `get_db(year)` is the write path: it opens (creating if absent) the file. The one-time
+  setup — `CREATE TABLE IF NOT EXISTS` for `expenses`, `recurring_expenses`, `salary`,
+  `budgets`, `budget_alert_log`, `PRAGMA journal_mode = WAL` (persistent in the file) and
+  `setup/migrations.py:apply_migrations(conn)` — runs **once per file per process**,
+  cached by resolved path + file identity (dev, inode); a file that disappears or comes
+  back at `user_version` 0 is set up again (`reset_init_cache()` clears it). Every
+  connection still gets `PRAGMA busy_timeout = 5000`. `read_db(year)` / `open_read_db`
+  open an existing file read-only (`mode=ro`), migrating a legacy file once first; a
+  missing file yields an empty in-memory DB. `query_multi_year(years, build)` ATTACHes
+  existing year files read-only under `y{year}` in batches of 9 (SQLite's 10-ATTACH
+  limit) and `UNION ALL`s one SELECT per year; `list_known_years()` scans `data/`.
+  `apply_migrations()` reads `PRAGMA user_version` first and takes the `BEGIN IMMEDIATE`
+  write lock only when a migration is pending.
+- **Data safety**: keep the data dir on a **local volume** — WAL mode on SMB/CIFS/NFS
+  shares can corrupt the DB. Back up a running instance with
+  `sqlite3 expenses_YYYY.db ".backup out.db"` (per year file), not a file copy (which can
+  miss the `-wal` contents or catch a write mid-way). See README "Data safety".
 - **Money model**: all money is stored as **integer cents** (not floats), so sums are
   exact. `setup/money.py` centralizes conversion: `to_cents()` (Decimal, `ROUND_HALF_UP`)
   on every write bind; `from_cents()` / `rows_money_to_dollars()` on read. Conversion
-  happens at the **route boundary** — aggregates and list rows are converted back to
-  dollars before reaching templates, so templates and Plotly figures work in dollars and
+  happens at the **repository boundary** (`src/repository/`) — aggregates (summed in
+  cents) and list rows are converted back to dollars before reaching routes/templates, so templates and Plotly figures work in dollars and
   need no per-value markup. Money columns are `price`, `price_sgd`, `ori_price`, `amount`,
   `ori_amount`, `monthly_amount` (column names unchanged; `MONEY_COLUMNS` in `money.py`).
   `budget_alert_log.threshold` is a percent, not money, and is excluded. Migration
@@ -77,16 +100,25 @@ dev packages with `pip install -e .[dev]` (or `uv sync --extra dev`).
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `convert_to_sgd()` calls exchangerate-api.com. If no
   API key is set and `error_bypass` is true, prices are stored as-is (treated as SGD).
-  `setup_stg.get_api_url()` is a memoized accessor; pass `reload=True` to re-read
-  YAML without restarting. Routes call `get_api_url()` on demand rather than reading
+  YAML config is read through `setup/config.py:load_yaml_config(path)`, which re-parses
+  only when the file's (mtime, size) changes (`clear_config_cache()` for tests), so edits
+  apply without a restart. `setup_stg.get_api_url()` is memoized on the same key;
+  `reload=True` forces a re-read. Routes call `get_api_url()` on demand rather than reading
   a module-level `API_URL` at import time.
 - **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
   an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
   inserts rows, deduplicating by `category` + `item` + `location`.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`). Credentials
   come from env vars or `cfg/user_config.yaml` via `admin_routes.get_admin_credentials()`
-  (cached on the file's mtime/size, so YAML edits apply without a restart). `edit_table` whitelists updatable columns to prevent SQL
-  injection.
+  (cached on the file's mtime/size, so YAML edits apply without a restart). `edit_table`
+  reads via `repository.expenses.expenses_between()` (read-only) and applies edits
+  through `repository.expenses.edit_expense()` — the same whitelist/validation as the
+  expense list; the grid posts one JSON `{id, fields}` edit per row.
+- **Logging**: modules use `logging.getLogger(__name__)`; nothing configures logging at
+  import time. `main.configure_logging()` (called by `create_app()`) runs
+  `basicConfig(level=WARNING)` (a no-op if handlers exist) and sets the app's own
+  packages (`main`, `setup`, `routes`, `repository`, `db_import`) to INFO. Route error
+  handlers use `logger.exception()` and catch specific exceptions, not `Exception`.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
   (Bootstrap CDN, Google Fonts, `static/css/app.css`), navbar (with the dark-mode
@@ -155,7 +187,7 @@ logger to ERROR on import.
 
 **Phase 1 routes (Core UX):**
 - `GET /expenses` — filterable, paginated expense list (`year`, `month`, `category`, `q`).
-- `POST /expense/<id>/edit` — inline edit with column whitelist (`_ALLOWED_EDIT_COLUMNS` in `expense_routes.py`).
+- `POST /expense/<id>/edit` — inline edit with column whitelist (`EDITABLE_COLUMNS` in `repository/expenses.py`).
 - `POST /expense/<id>/delete` — delete a single expense row.
 - `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
