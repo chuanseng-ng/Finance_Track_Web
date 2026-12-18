@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set needs_plotly = category_chart_html %}
 {% from "_macros.html" import field, quick_add_card %}
 {% block title %}Expense Tracker{% endblock %}
 {% block nav_links %}

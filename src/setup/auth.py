@@ -14,7 +14,7 @@ from werkzeug.security import check_password_hash
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
 _EXEMPT_ENDPOINTS: frozenset[str] = frozenset(
-    {"auth.login", "admin.login", "health.healthz", "static"}
+    {"auth.login", "admin.login", "health.healthz", "static", "vendor.plotly_js"}
 )
 
 

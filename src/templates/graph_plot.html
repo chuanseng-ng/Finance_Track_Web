@@ -1,8 +1,6 @@
 {% extends "base.html" %}
+{% set needs_plotly = true %}
 {% block title %}Expenditure Plots{% endblock %}
-{% block head_extra %}
-    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-{% endblock %}
 {% block content %}
     <main class="container mt-5">
         <div class="row mb-4">
