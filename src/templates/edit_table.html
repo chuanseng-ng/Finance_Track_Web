@@ -57,45 +57,5 @@
     </main>
 {% endblock %}
 {% block scripts %}
-    <script>
-        $.ajaxSetup({ headers: { 'X-CSRFToken': $('meta[name="csrf-token"]').attr('content') } });
-
-        $(document).ready(function () {
-            $('#editableTable').DataTable({
-                "pageLength": 25,
-                "lengthMenu": [25, 50, 75, 100],
-            });
-
-            $('.save-btn').on('click', function () {
-                const rowId = $(this).data('id');
-                const row = $(this).closest('tr');
-                const fields = {};
-
-                row.find('td[contenteditable="true"]').each(function () {
-                    fields[$(this).data('column')] = $(this).text().trim();
-                });
-
-                // One atomic edit per row, posted to this page's URL so the
-                // year query parameter is kept.
-                $.ajax({
-                    url: window.location.pathname + window.location.search,
-                    type: 'POST',
-                    contentType: 'application/json',
-                    data: JSON.stringify({ id: rowId, fields: fields }),
-                }).done(function (response) {
-                    if (response.success) {
-                        alert(response.moved
-                            ? 'Update successful! The expense moved to ' + response.year + '.'
-                            : 'Update successful!');
-                        if (response.moved) { row.remove(); }
-                    } else {
-                        alert('Error: ' + response.error);
-                    }
-                }).fail(function (xhr) {
-                    const error = xhr.responseJSON && xhr.responseJSON.error;
-                    alert('Error: ' + (error || xhr.statusText));
-                });
-            });
-        });
-    </script>
+    <script src="{{ url_for('static', filename='edit_table.js') }}"></script>
 {% endblock %}

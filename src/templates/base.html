@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Expense Tracker{% endblock %}</title>
-    <script>
+    {#- Inline (not a static file) so it blocks before first paint without an
+        extra request; the CSP nonce lets it run. -#}
+    <script nonce="{{ csp_nonce() }}">
         // Apply the persisted theme before the page paints to avoid a flash of
         // light content when the user has chosen dark mode.
         (function () {
@@ -20,9 +22,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
-    {#- Chart pages set `needs_plotly` at top level (outside any block). Plotly
-        figures are rendered with include_plotlyjs=False and call Plotly.newPlot
-        inline, so the library must load (blocking) before the page body. -#}
+    {#- Chart pages set `needs_plotly` at top level (outside any block). Figures
+        are embedded as JSON (setup/charts.py) and drawn by static/plots.js,
+        which runs before theme.js recolours them. -#}
     {% if needs_plotly %}
     <script src="{{ plotly_js_url }}"></script>
     {% endif %}
@@ -63,6 +65,9 @@
     {% block content %}{% endblock %}
     <div id="ft-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    {% if needs_plotly %}
+    <script src="{{ url_for('static', filename='plots.js') }}"></script>
+    {% endif %}
     <script src="{{ url_for('static', filename='theme.js') }}"></script>
     <script src="{{ url_for('static', filename='undo.js') }}"></script>
     {% block scripts %}{% endblock %}

@@ -54,7 +54,7 @@
                             &rarr; SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[8]) }}</span>/mo
                         </td>
                         <td>
-                            <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(this.closest('tr'))">Edit</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1" data-ft-edit>Edit</button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     data-ft-delete="{{ url_for('recurring.delete_recurring', rec_id=rid) }}"
                                     data-ft-year="{{ ryear }}"
@@ -115,65 +115,12 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-primary" onclick="saveEdit()">Save</button>
+                    <button type="button" class="btn btn-primary" id="edit-save">Save</button>
                 </div>
             </div>
         </div>
     </div>
 {% endblock %}
 {% block scripts %}
-    <script>
-        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-        let editModal;
-        let editingRowKey = null;
-        document.addEventListener('DOMContentLoaded', () => {
-            editModal = new bootstrap.Modal(document.getElementById('editModal'));
-        });
-
-        function openEditModal(row) {
-            editingRowKey = `${row.dataset.year}-${row.dataset.id}`;
-            document.getElementById('edit-id').value = row.dataset.id;
-            document.getElementById('edit-year').value = row.dataset.year;
-            document.getElementById('edit-start_date').value = row.dataset.start_date;
-            document.getElementById('edit-end_date').value = row.dataset.end_date;
-            document.getElementById('edit-category').value = row.dataset.category;
-            document.getElementById('edit-item').value = row.dataset.item;
-            document.getElementById('edit-location').value = row.dataset.location;
-            document.getElementById('edit-price').value = row.dataset.price;
-            document.getElementById('edit-currency').value = row.dataset.currency;
-            document.getElementById('edit-error').classList.add('d-none');
-            editModal.show();
-        }
-
-        async function saveEdit() {
-            const id = document.getElementById('edit-id').value;
-            const year = document.getElementById('edit-year').value;
-            const errEl = document.getElementById('edit-error');
-            errEl.classList.add('d-none');
-
-            const payload = {
-                year: parseInt(year),
-                end_date: document.getElementById('edit-end_date').value,
-                category: document.getElementById('edit-category').value,
-                item: document.getElementById('edit-item').value,
-                location: document.getElementById('edit-location').value,
-                price: document.getElementById('edit-price').value,
-                currency: document.getElementById('edit-currency').value
-            };
-
-            const resp = await fetch(`/recurring/${id}/edit`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                body: JSON.stringify(payload)
-            });
-            const data = await resp.json();
-            if (!data.success) {
-                errEl.textContent = data.error || 'Save failed.';
-                errEl.classList.remove('d-none');
-                return;
-            }
-            // Reload to reflect the recomputed monthly SGD amount.
-            window.location.reload();
-        }
-    </script>
+    <script src="{{ url_for('static', filename='recurring_list.js') }}"></script>
 {% endblock %}

@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import (
     BrowserContext,
+    ConsoleMessage,
     Dialog,
     Page,
     Route,
@@ -165,15 +166,46 @@ def context(context: BrowserContext) -> BrowserContext:
 # --- Page fixtures -----------------------------------------------------------
 
 
+# Re-log every CSP violation event to the console so the "console" listener
+# below sees it even where Chromium does not log one itself (e.g. eval).
+_CSP_REPORTER = """
+document.addEventListener('securitypolicyviolation', function (e) {
+    console.error('Content Security Policy violation: ' + e.violatedDirective
+        + ' blocked ' + (e.blockedURI || 'inline') + ' at '
+        + e.sourceFile + ':' + e.lineNumber);
+});
+"""
+
+
+def watch_csp(page: Page) -> list[str]:
+    """Collect *page*'s Content-Security-Policy violations into a list.
+
+    Chromium logs a blocked script/handler/eval to the console as an error
+    mentioning "Content Security Policy"; the init script adds one console
+    error per ``securitypolicyviolation`` event as a second signal.
+    """
+    violations: list[str] = []
+
+    def on_console(msg: ConsoleMessage) -> None:
+        if "Content Security Policy" in msg.text:
+            violations.append(f"{page.url}: {msg.text}")
+
+    page.on("console", on_console)
+    page.add_init_script(_CSP_REPORTER)
+    return violations
+
+
 @pytest.fixture
 def page(page: Page) -> Iterator[Page]:
-    """pytest-playwright's page; fails the test on any uncaught page JS error.
+    """pytest-playwright's page; fails the test on any uncaught page JS error
+    or any Content-Security-Policy violation.
 
     Every dialog (alert/confirm) is accepted automatically; tests that check
     a dialog's text wrap the triggering action in ``page.expect_event("dialog")``.
     """
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(f"{page.url}: {exc}"))
+    csp_violations = watch_csp(page)
 
     def accept(dialog: Dialog) -> None:
         dialog.accept()
@@ -181,6 +213,7 @@ def page(page: Page) -> Iterator[Page]:
     page.on("dialog", accept)
     yield page
     assert errors == [], f"Uncaught JS errors on the page: {errors}"
+    assert csp_violations == [], f"Content-Security-Policy violations: {csp_violations}"
 
 
 def login(page: Page, username: str = USERNAME, password: str = PASSWORD) -> None:
