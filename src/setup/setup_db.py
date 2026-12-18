@@ -294,11 +294,14 @@ def open_read_db() -> sqlite3.Connection:
 
     Never creates the file, so a GET on a fresh install does not create an
     empty database. (Legacy per-year files, if any, are merged first.) The
-    in-memory fallback has the full schema, so callers' queries return no rows.
+    in-memory fallback has the full (migrated) schema, so callers' queries
+    return no rows.
     """
     if not database_exists():
         conn = sqlite3.connect(":memory:")
         _create_schema(conn)
+        # Columns added by migrations (e.g. deleted_at) must exist too.
+        apply_migrations(conn)
         return conn
     path = db_path()
     _ensure_migrated(path)

@@ -54,7 +54,11 @@
                         <td>{{ bcat }}</td>
                         <td>{{ "%.2f"|format(bamt) }}</td>
                         <td>
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteBudget({{ bid }}, {{ year }})">Delete</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-ft-delete="{{ url_for('budget.delete_budget', budget_id=bid) }}"
+                                    data-ft-year="{{ year }}"
+                                    data-ft-confirm="Delete this budget?"
+                                    data-ft-label="Budget">Delete</button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -92,21 +96,6 @@
             } else {
                 errEl.textContent = data.error || 'Save failed.';
                 errEl.classList.remove('d-none');
-            }
-        }
-
-        async function deleteBudget(id, year) {
-            if (!confirm('Delete this budget?')) return;
-            const resp = await fetch(`/budgets/${id}/delete`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                body: JSON.stringify({year})
-            });
-            const data = await resp.json();
-            if (data.success) {
-                document.getElementById(`brow-${id}`).remove();
-            } else {
-                alert(data.error || 'Delete failed.');
             }
         }
     </script>

@@ -84,7 +84,11 @@
                         </td>
                         <td>
                             <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(this.closest('tr'))">Edit</button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteExpense({{ row[0] }}, {{ year }}, this.closest('tr'))">Delete</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-ft-delete="{{ url_for('expense.delete_expense', expense_id=row[0]) }}"
+                                    data-ft-year="{{ year }}"
+                                    data-ft-confirm="Delete this expense?"
+                                    data-ft-label="Expense">Delete</button>
                         </td>
                     </tr>
                     {% endfor %}
@@ -206,21 +210,6 @@
             }
             // Reload so derived values (SGD amount) and moved rows render correctly.
             window.location.reload();
-        }
-
-        async function deleteExpense(id, year, row) {
-            if (!confirm('Delete this expense?')) return;
-            const resp = await fetch(`/expense/${id}/delete`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                body: JSON.stringify({year})
-            });
-            const data = await resp.json();
-            if (data.success) {
-                row.remove();
-            } else {
-                alert(data.error || 'Delete failed.');
-            }
         }
     </script>
 {% endblock %}

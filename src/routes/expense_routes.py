@@ -7,11 +7,12 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, url_for
 from flask.typing import ResponseReturnValue
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
 from repository import expenses as expense_repo
+from repository import trash as trash_repo
 from setup import setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -135,7 +136,11 @@ def edit_expense(expense_id: int) -> ResponseReturnValue:
 
 @expense_bp.route("/expense/<int:expense_id>/delete", methods=["POST"])
 def delete_expense(expense_id: int) -> ResponseReturnValue:
-    """Delete an expense record."""
+    """Soft-delete an expense (undo with ``/expense/<id>/restore``).
+
+    The JSON response carries what the UI needs for its Undo button: ``id``,
+    ``type`` and ``restore_url``.
+    """
     data: Any = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be JSON"}), 400
@@ -149,7 +154,28 @@ def delete_expense(expense_id: int) -> ResponseReturnValue:
     try:
         if not expense_repo.delete_expense(year_int, expense_id):
             return jsonify({"error": "Record not found."}), 404
-        return jsonify({"success": True})
+        return jsonify(
+            {
+                "success": True,
+                "id": expense_id,
+                "type": "expense",
+                "restore_url": url_for(
+                    "expense.restore_expense", expense_id=expense_id
+                ),
+            }
+        )
+    except (ValueError, TypeError, sqlite3.DatabaseError):
+        logger.exception("Exception occurred")
+        return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@expense_bp.route("/expense/<int:expense_id>/restore", methods=["POST"])
+def restore_expense(expense_id: int) -> ResponseReturnValue:
+    """Undo a delete: make a soft-deleted expense live again."""
+    try:
+        if not trash_repo.restore("expense", expense_id):
+            return jsonify({"error": "Record not found."}), 404
+        return jsonify({"success": True, "id": expense_id, "type": "expense"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

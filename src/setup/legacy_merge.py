@@ -70,6 +70,8 @@ LOCK_TIMEOUT_MS = 120_000
 
 # Columns copied per table (id excluded: reassigned). budgets also gets the
 # file's year; budget_alert_log is de-duplicated on (category, period).
+# deleted_at (soft delete, migration v4) is added to the scratch copy by
+# _bring_to_head; legacy files never set it, so merged rows are live (NULL).
 COPY_COLUMNS: dict[str, tuple[str, ...]] = {
     "expenses": (
         "date",
@@ -79,6 +81,7 @@ COPY_COLUMNS: dict[str, tuple[str, ...]] = {
         "price",
         "currency",
         "price_sgd",
+        "deleted_at",
     ),
     "recurring_expenses": (
         "start_date",
@@ -89,9 +92,10 @@ COPY_COLUMNS: dict[str, tuple[str, ...]] = {
         "ori_price",
         "currency",
         "price_sgd",
+        "deleted_at",
     ),
     "salary": ("start_date", "end_date", "amount", "ori_amount", "currency"),
-    "budgets": ("category", "monthly_amount"),
+    "budgets": ("category", "monthly_amount", "deleted_at"),
     "budget_alert_log": ("category", "period", "threshold", "sent_at"),
 }
 

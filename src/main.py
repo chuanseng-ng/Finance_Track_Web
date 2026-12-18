@@ -13,6 +13,7 @@ from routes import register_blueprints
 from routes.admin_routes import admin_bp, get_admin_credentials
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
+from routes.trash_routes import purge_expired_quietly
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 from setup.config import log_startup_warnings
 from setup.security_headers import init_security_headers
@@ -97,6 +98,10 @@ def create_app() -> Flask:
             exc_info=True,
         )
         raise
+
+    # Drop rows soft-deleted more than RETENTION_DAYS ago (also done on each
+    # dashboard and /deleted load, for long-running processes).
+    purge_expired_quietly()
 
     return app
 

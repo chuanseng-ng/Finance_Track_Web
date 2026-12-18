@@ -62,8 +62,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `index_routes.py`); registers blueprints, the localhost guard and login gate, and
   calls `setup/config.py:log_startup_warnings()` (logging setup: see **Logging**).
 - **Blueprints**: `routes/__init__.py:register_blueprints()` registers the `expense`,
-  `recurring`, `salary`, `plot`, `index`, `budget`, `export`, `health`, and `vendor`
-  blueprints. The `admin` blueprint (`routes/admin_routes.py`) is registered separately
+  `recurring`, `salary`, `plot`, `index`, `budget`, `export`, `health`, `vendor`, and
+  `trash` ("Recently deleted", `routes/trash_routes.py`) blueprints. The `admin` blueprint (`routes/admin_routes.py`) is registered separately
   under `/admin`, and `auth` (`routes/auth_routes.py`: `/login`, `/logout`) in
   `create_app()`. The `index` blueprint also hosts the `/expenses` list view
   (`GET /expenses`) and the admin-only `/upload_excel`.
@@ -85,9 +85,14 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   both `POST /expense/<id>/edit` and `POST /admin/edit_table`; it re-converts on
   price/currency change; a date edit into another year is a plain UPDATE that keeps
   the id and returns the new `year` with `moved: true`),
-  `recurring`, `salary`, `budgets` (incl. the `budget_alert_log` dedupe), `system`
-  (health probe), and `common.active_rows()` (the one "active in date range" query
-  shared by recurring and salary). Errors: `RecordNotFound` / `InvalidEdit` /
+  `recurring`, `salary`, `budgets` (incl. the `budget_alert_log` dedupe), `trash`
+  (soft-deleted rows: list/restore/purge), `system` (health probe), and
+  `common.active_rows()` (the one "active in date range" query shared by recurring and
+  salary). **Soft delete**: every read of `expenses`, `recurring_expenses` and
+  `budgets` must AND in `common.LIVE` (`deleted_at IS NULL`, or use
+  `common.live_where(...)`); only `repository.trash` reads deleted rows. Expense list
+  reads select `expenses.SELECT_COLUMNS` (never `SELECT *`), so `deleted_at` stays out
+  of exports and the admin grid. Errors: `RecordNotFound` / `InvalidEdit` /
   `ConversionFailed` (in `repository/errors.py`), which routes map to 404 / 400 / 502.
   Routes validate input, call currency conversion and the repository, and render.
   Tests that need to fail a DB call patch the repository module's `get_db` / `read_db`
@@ -157,7 +162,12 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (used to bring legacy files to head before the merge); `finance.db` has its own
   schema in `setup_db._create_schema()` (money columns `INTEGER`) and shares the same
   migration list and head. Evolve it with new migrations, not by editing those
-  statements.
+  statements. `MIGRATIONS[3]` (target_version 4) adds `deleted_at TEXT` to
+  `SOFT_DELETE_TABLES` (`expenses`, `recurring_expenses`, `budgets`); it is idempotent
+  and skips absent tables. Because the legacy merge brings each per-year file to the
+  same head first, `deleted_at` is in `legacy_merge.COPY_COLUMNS` (always NULL in
+  legacy data, so merged rows are live). The read path's in-memory fallback runs the
+  migrations too, so `deleted_at` filters work before `finance.db` exists.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
   every write route: with no API URL (no key and `error_bypass` true) the amount passes
@@ -171,7 +181,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   a re-read.
 - **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
   an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
-  inserts rows, deduplicating by `category` + `item` + `location`. `/upload_excel` is
+  inserts rows, deduplicating by `category` + `item` + `location` against **live** rows
+  only (a soft-deleted row does not block its re-import). `/upload_excel` is
   admin-only (`session["admin_logged_in"]`) and takes a multipart `.xlsx` upload
   (≤ 10 MB; larger gets a friendly 413 page), parsed from memory, never saved to disk.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`).
@@ -279,8 +290,8 @@ the data dir and the process uid/gid if it cannot be written.
   `to_sgd()` and updates `price`, `currency`, `price_sgd` together; changing the date
   into another year keeps the row (same `id`), and the response returns the new `year`
   with `moved: true`.
-- `POST /expense/<id>/delete` — delete a single expense row.
-- `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` removes.
+- `POST /expense/<id>/delete` — soft-delete a single expense row (undoable; see Phase 5).
+- `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 
@@ -364,6 +375,33 @@ the data dir and the process uid/gid if it cannot be written.
   rendered with transparent `paper_bgcolor`/`plot_bgcolor` server-side (`plot_routes.py`,
   `index_routes.py`) so there is no white box, and `theme.js` `Plotly.relayout`s their
   font/grid colours to match the active theme on load and on toggle (no page reload).
+
+**Phase 5 changes (Undo for deletes):**
+- **Soft delete**: `POST /expense/<id>/delete`, `/recurring/<id>/delete` and
+  `/budgets/<id>/delete` set `deleted_at` (UTC `YYYY-MM-DD HH:MM:SS`,
+  `repository.common.deleted_stamp()`; the clock is `common.utc_now`, which tests
+  monkeypatch) instead of deleting. Responses add `id`, `type` and `restore_url` to
+  `{"success": true}`. A deleted row is a 404 for edit/delete.
+- **Restore**: `POST /expense/<id>/restore`, `/recurring/<id>/restore`,
+  `/budgets/<id>/restore` (login + CSRF like every POST; no body needed) clear
+  `deleted_at`; 404 when the row is not soft-deleted.
+- **Recently deleted**: `GET /deleted` (`templates/deleted_list.html`, navbar link in
+  `base.html` for logged-in users) lists deleted rows of all three kinds, newest
+  first; `POST /deleted/<kind>/<id>/purge` permanently deletes one soft-deleted row
+  (`kind` is `expense` / `recurring` / `budget`; live rows are never purged).
+- **Retention**: `repository.trash.RETENTION_DAYS` (30). `trash.purge_expired(now)`
+  hard-deletes rows with `deleted_at` older than the cutoff; it probes read-only
+  first, so it is cheap when nothing is due. Triggered by
+  `trash_routes.purge_expired_quietly()` (logs, never raises) in `create_app()`, on
+  `GET /` and on `GET /deleted`.
+- **Budget uniqueness**: `UNIQUE(year, category)` also covers deleted rows. Re-adding a
+  deleted category (`POST /budgets`) revives that row (same id, new amount,
+  `deleted_at` cleared), so restore can never conflict; a stale Undo then gets 404.
+- **UI** (`static/undo.js`, loaded by `base.html`): delete buttons carry
+  `data-ft-delete` (URL), `data-ft-year`, `data-ft-confirm`, `data-ft-label`; a delegated
+  click handler POSTs, removes the row and shows a Bootstrap toast (`.ft-toast` in
+  `app.css`) whose Undo POSTs `restore_url` and reloads. `/deleted` uses
+  `data-ft-restore` / `data-ft-purge`. No inline event handlers in this code.
 
 ## Docker
 

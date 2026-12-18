@@ -417,3 +417,72 @@ def test_missing_money_table_is_skipped(fresh_conn):
     fresh_conn.commit()
     apply_migrations(fresh_conn)
     assert fresh_conn.execute("SELECT price FROM expenses").fetchone() == (3000,)
+
+
+# --- v4: soft delete (deleted_at) ------------------------------------------
+
+_SOFT_DELETE_TABLES = ("expenses", "recurring_expenses", "budgets")
+
+
+def _columns(conn, table):
+    return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+
+
+def test_soft_delete_migration_on_fresh_db(fresh_conn):
+    """A fresh DB reaches HEAD with deleted_at on the three soft-delete tables."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)
+    assert HEAD >= 4
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+    for table in _SOFT_DELETE_TABLES:
+        assert "deleted_at" in _columns(fresh_conn, table)
+    assert "deleted_at" not in _columns(fresh_conn, "salary")
+
+
+def test_soft_delete_migration_on_db_at_previous_head(fresh_conn):
+    """A DB at v3 with data gains deleted_at; existing rows stay live (NULL)."""
+    _create_base_tables(fresh_conn)
+    with patch("setup.migrations.MIGRATIONS", MIGRATIONS[:3]):
+        apply_migrations(fresh_conn)
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    fresh_conn.execute(
+        "INSERT INTO expenses (date, category, item, location, price, currency, "
+        "price_sgd) VALUES ('2025-01-01', 'Food', 'x', 'y', 100, 'SGD', 100)"
+    )
+    fresh_conn.execute(
+        "INSERT INTO budgets (category, monthly_amount) VALUES ('Food', 5000)"
+    )
+    fresh_conn.commit()
+    assert "deleted_at" not in _columns(fresh_conn, "expenses")
+
+    apply_migrations(fresh_conn)
+
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+    for table in _SOFT_DELETE_TABLES:
+        assert "deleted_at" in _columns(fresh_conn, table)
+    assert fresh_conn.execute("SELECT price, deleted_at FROM expenses").fetchall() == [
+        (100, None)
+    ]
+    assert fresh_conn.execute(
+        "SELECT monthly_amount, deleted_at FROM budgets"
+    ).fetchall() == [(5000, None)]
+
+
+def test_soft_delete_migration_is_idempotent_after_version_reset(fresh_conn):
+    """Re-running v4 (user_version reset to 3) does not fail on the column."""
+    _create_base_tables(fresh_conn)
+    apply_migrations(fresh_conn)
+    fresh_conn.execute("PRAGMA user_version = 3")
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+    assert _columns(fresh_conn, "expenses").count("deleted_at") == 1
+
+
+def test_soft_delete_migration_skips_missing_tables(fresh_conn):
+    """Hand-built DBs without some tables still migrate (only salary here)."""
+    fresh_conn.execute(
+        "CREATE TABLE salary (id INTEGER PRIMARY KEY, start_date TEXT, "
+        "end_date TEXT, amount REAL)"
+    )
+    apply_migrations(fresh_conn)
+    assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD

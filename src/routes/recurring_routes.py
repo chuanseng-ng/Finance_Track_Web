@@ -7,11 +7,12 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from repository import ConversionFailed, RecordNotFound
 from repository import recurring as recurring_repo
+from repository import trash as trash_repo
 from setup import setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -182,7 +183,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
 
 @recurring_bp.route("/recurring/<int:rec_id>/delete", methods=["POST"])
 def delete_recurring(rec_id: int) -> ResponseReturnValue:
-    """Delete a recurring expense record."""
+    """Soft-delete a recurring expense (undo with ``/recurring/<id>/restore``)."""
     data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
@@ -196,7 +197,26 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
     try:
         if not recurring_repo.delete_recurring(year_int, rec_id):
             return jsonify({"error": "Record not found."}), 404
-        return jsonify({"success": True})
+        return jsonify(
+            {
+                "success": True,
+                "id": rec_id,
+                "type": "recurring",
+                "restore_url": url_for("recurring.restore_recurring", rec_id=rec_id),
+            }
+        )
+    except (ValueError, TypeError, sqlite3.DatabaseError):
+        logger.exception("Exception occurred")
+        return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@recurring_bp.route("/recurring/<int:rec_id>/restore", methods=["POST"])
+def restore_recurring(rec_id: int) -> ResponseReturnValue:
+    """Undo a delete: make a soft-deleted recurring expense live again."""
+    try:
+        if not trash_repo.restore("recurring", rec_id):
+            return jsonify({"error": "Record not found."}), 404
+        return jsonify({"success": True, "id": rec_id, "type": "recurring"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

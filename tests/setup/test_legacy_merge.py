@@ -567,3 +567,36 @@ def test_unreadable_legacy_file_aborts_with_its_name(three_years):
     assert not (three_years / "finance.db").exists()
     assert len(legacy_files(three_years)) == 4
     assert list(three_years.glob("backup-premerge-*")) == []
+
+
+def test_legacy_file_at_previous_head_merges_live(tmp_db_dir, caplog, monkeypatch):
+    """A legacy file written before soft delete (v3) merges with live rows.
+
+    _bring_to_head adds deleted_at (v4) to the scratch copy; deleted_at is
+    copied like any other column, so every merged row is live (NULL), and the
+    new column is not reported as an unknown one.
+    """
+    with monkeypatch.context() as mp:
+        mp.setattr("setup.migrations.MIGRATIONS", MIGRATIONS[:3])
+        path = make_legacy(
+            tmp_db_dir,
+            2025,
+            expenses=[exp("2025-01-01", 500)],
+            recurring_expenses=[rec("2025-01-01", "", 1000, 1000)],
+            budgets=[{"category": "Food", "monthly_amount": 30000}],
+        )
+    with _db(path) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(expenses)")]
+        assert "deleted_at" not in cols
+
+    with caplog.at_level(logging.WARNING, logger="setup.legacy_merge"):
+        report = merge_legacy_databases(tmp_db_dir)
+    assert report is not None
+    assert "deleted_at" not in caplog.text
+    with _db(tmp_db_dir / "finance.db") as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+        for table in ("expenses", "recurring_expenses", "budgets"):
+            assert conn.execute(
+                f"SELECT COUNT(*), COUNT(deleted_at) FROM {table}"
+            ).fetchone() == (1, 0)

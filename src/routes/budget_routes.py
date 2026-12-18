@@ -10,6 +10,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask.typing import ResponseReturnValue
 
 from repository import budgets as budget_repo
+from repository import trash as trash_repo
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
 
@@ -72,7 +73,7 @@ def upsert_budget() -> ResponseReturnValue:
 
 @budget_bp.route("/budgets/<int:budget_id>/delete", methods=["POST"])
 def delete_budget(budget_id: int) -> ResponseReturnValue:
-    """Delete a budget entry."""
+    """Soft-delete a budget (undo with ``/budgets/<id>/restore``)."""
     data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
@@ -86,7 +87,26 @@ def delete_budget(budget_id: int) -> ResponseReturnValue:
     try:
         if not budget_repo.delete_budget(year_int, budget_id):
             return jsonify({"error": "Budget not found."}), 404
-        return jsonify({"success": True})
+        return jsonify(
+            {
+                "success": True,
+                "id": budget_id,
+                "type": "budget",
+                "restore_url": url_for("budget.restore_budget", budget_id=budget_id),
+            }
+        )
+    except (ValueError, TypeError, sqlite3.DatabaseError):
+        logger.exception("Exception occurred")
+        return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@budget_bp.route("/budgets/<int:budget_id>/restore", methods=["POST"])
+def restore_budget(budget_id: int) -> ResponseReturnValue:
+    """Undo a delete: make a soft-deleted budget live again."""
+    try:
+        if not trash_repo.restore("budget", budget_id):
+            return jsonify({"error": "Budget not found."}), 404
+        return jsonify({"success": True, "id": budget_id, "type": "budget"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

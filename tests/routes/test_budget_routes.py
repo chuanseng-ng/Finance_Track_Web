@@ -70,7 +70,7 @@ def test_upsert_budget_no_body(logged_in_client):
 
 
 def test_delete_budget_success(logged_in_client, tmp_db_dir):
-    """POST /budgets/<id>/delete removes the budget row."""
+    """POST /budgets/<id>/delete soft-deletes the budget row."""
     seed_budget(logged_in_client, category="Food", monthly_amount=500.0, year=2025)
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM budgets WHERE category='Food'").fetchone()
@@ -78,11 +78,17 @@ def test_delete_budget_success(logged_in_client, tmp_db_dir):
 
     resp = logged_in_client.post(f"/budgets/{budget_id}/delete", json={"year": 2025})
     assert resp.status_code == 200
-    assert resp.json == {"success": True}
+    assert resp.json == {
+        "success": True,
+        "id": budget_id,
+        "type": "budget",
+        "restore_url": f"/budgets/{budget_id}/restore",
+    }
 
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         count = conn.execute(
-            "SELECT COUNT(*) FROM budgets WHERE id=?", (budget_id,)
+            "SELECT COUNT(*) FROM budgets WHERE id=? AND deleted_at IS NULL",
+            (budget_id,),
         ).fetchone()[0]
     assert count == 0
 

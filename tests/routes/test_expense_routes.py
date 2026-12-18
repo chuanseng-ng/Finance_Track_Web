@@ -108,7 +108,7 @@ def test_edit_expense_not_found(logged_in_client):
 
 
 def test_delete_expense_success(logged_in_client, tmp_db_dir):
-    """POST /expense/<id>/delete removes the row from the DB."""
+    """POST /expense/<id>/delete soft-deletes the row (hidden from reads)."""
     seed_expense(logged_in_client)
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
@@ -116,11 +116,17 @@ def test_delete_expense_success(logged_in_client, tmp_db_dir):
 
     resp = logged_in_client.post(f"/expense/{expense_id}/delete", json={"year": 2025})
     assert resp.status_code == 200
-    assert resp.json == {"success": True}
+    assert resp.json == {
+        "success": True,
+        "id": expense_id,
+        "type": "expense",
+        "restore_url": f"/expense/{expense_id}/restore",
+    }
 
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         count = conn.execute(
-            "SELECT COUNT(*) FROM expenses WHERE id=?", (expense_id,)
+            "SELECT COUNT(*) FROM expenses WHERE id=? AND deleted_at IS NULL",
+            (expense_id,),
         ).fetchone()[0]
     assert count == 0
 
@@ -147,7 +153,8 @@ def test_delete_expense_no_json(logged_in_client):
 def _row(tmp_db_dir, year, expense_id):
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
-            "SELECT date, item, price, currency, price_sgd FROM expenses WHERE id=?",
+            "SELECT date, item, price, currency, price_sgd FROM expenses "
+            "WHERE id=? AND deleted_at IS NULL",
             (expense_id,),
         ).fetchone()
 

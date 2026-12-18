@@ -10,7 +10,14 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any
 
-from repository.common import Money, active_rows, year_of
+from repository.common import (
+    LIVE,
+    Money,
+    active_rows,
+    deleted_stamp,
+    live_where,
+    year_of,
+)
 from repository.errors import RecordNotFound
 from setup.money import from_cents, rows_money_to_dollars, to_cents
 from setup.setup_db import database_exists, get_db, read_db
@@ -74,14 +81,14 @@ def add_recurring(
 
 
 def list_recurring() -> list[list[Any]]:
-    """Return every recurring row, newest start first.
+    """Return every live recurring row, newest start first.
 
     Columns are :data:`LIST_COLUMNS`; money is in dollars.
     """
     select = ", ".join(LIST_COLUMNS)
     with read_db() as conn:
         raw = conn.execute(
-            f"SELECT {select} FROM recurring_expenses "
+            f"SELECT {select} FROM recurring_expenses WHERE {LIVE} "
             "ORDER BY COALESCE(start_date, '') DESC, id"
         ).fetchall()
     return rows_money_to_dollars(raw, LIST_COLUMNS)
@@ -96,7 +103,8 @@ def get_start_date(year: int, rec_id: int) -> str:
         raise RecordNotFound(rec_id)
     with closing(get_db()) as conn:
         row = conn.execute(
-            f"SELECT start_date FROM recurring_expenses WHERE id = ? AND {_IN_YEAR}",
+            "SELECT start_date FROM recurring_expenses "
+            f"WHERE id = ? AND {live_where(_IN_YEAR)}",
             (rec_id, str(year)),
         ).fetchone()
     if row is None:
@@ -131,7 +139,7 @@ def update_recurring(
         cursor = conn.execute(
             "UPDATE recurring_expenses SET end_date = ?, category = ?, item = ?, "
             "location = ?, ori_price = ?, currency = ?, price_sgd = ? "
-            f"WHERE id = ? AND {_IN_YEAR}",
+            f"WHERE id = ? AND {live_where(_IN_YEAR)}",
             values,
         )
         conn.commit()
@@ -139,13 +147,17 @@ def update_recurring(
 
 
 def delete_recurring(year: int, rec_id: int) -> bool:
-    """Delete a recurring row; return False if there is no such row in ``year``."""
+    """Soft-delete a recurring row (set ``deleted_at``).
+
+    Returns False if there is no such live row in ``year``.
+    """
     if not database_exists():
         return False
     with closing(get_db()) as conn:
         cursor = conn.execute(
-            f"DELETE FROM recurring_expenses WHERE id = ? AND {_IN_YEAR}",
-            (rec_id, str(year)),
+            "UPDATE recurring_expenses SET deleted_at = ? "
+            f"WHERE id = ? AND {live_where(_IN_YEAR)}",
+            (deleted_stamp(), rec_id, str(year)),
         )
         if cursor.rowcount == 0:
             return False

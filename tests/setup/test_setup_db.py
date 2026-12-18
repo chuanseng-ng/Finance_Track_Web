@@ -60,7 +60,10 @@ def test_get_db_creates_schema_at_head(tmp_db_dir):
             "idx_salary_start",
         } <= names
         budget_cols = [r[1] for r in conn.execute("PRAGMA table_info(budgets)")]
-        assert budget_cols == ["id", "year", "category", "monthly_amount"]
+        assert budget_cols == ["id", "year", "category", "monthly_amount", "deleted_at"]
+        for table in ("expenses", "recurring_expenses"):
+            cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+            assert cols[-1] == "deleted_at"
         salary_cols = [r[1] for r in conn.execute("PRAGMA table_info(salary)")]
         assert salary_cols == [
             "id",

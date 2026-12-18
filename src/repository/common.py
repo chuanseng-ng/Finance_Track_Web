@@ -1,14 +1,45 @@
-"""Shared helpers for repository modules: year validation and date-range reads."""
+"""Shared helpers for repository modules: years, date ranges and soft delete."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from typing import Any
 
+from setup.migrations import SOFT_DELETE_TABLES
 from setup.setup_db import read_db, validate_year
 
 # Dollar amount as accepted on write (converted with setup.money.to_cents).
 Money = float | int | str
+
+# The one soft-delete filter: a row of a SOFT_DELETE_TABLES table is live while
+# deleted_at is NULL. Every read of those tables ANDs this in; only the
+# "Recently deleted" queries (repository.trash) look at the other rows.
+LIVE = "deleted_at IS NULL"
+
+
+def live_where(*conditions: str) -> str:
+    """Return ``conditions`` joined with AND, plus the :data:`LIVE` filter."""
+    return " AND ".join((*conditions, LIVE))
+
+
+# deleted_at format: UTC, the same shape as SQLite's datetime('now'), so the
+# stored text sorts and compares chronologically.
+DELETED_AT_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def utc_now() -> datetime:
+    """Return the current UTC time (patched by tests to move the clock)."""
+    return datetime.now(timezone.utc)
+
+
+def deleted_stamp(now: datetime | None = None) -> str:
+    """Return the ``deleted_at`` text for ``now`` (default: :func:`utc_now`)."""
+    moment = now if now is not None else utc_now()
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(timezone.utc)
+    return moment.strftime(DELETED_AT_FORMAT)
+
 
 # A row is active in [range_start, range_end] when it started on/before the
 # range end and is open-ended ('') or ends on/after the range start. Shared by
@@ -33,11 +64,16 @@ def active_rows(
     """Return ``columns`` of every ``table`` row active in the date range.
 
     Read-only. ``table`` and ``columns`` are internal identifiers, never user
-    input.
+    input. Soft-deleted rows are excluded for tables that have them.
     """
     select = ", ".join(columns)
+    where = (
+        live_where(_ACTIVE_IN_RANGE)
+        if table in SOFT_DELETE_TABLES
+        else _ACTIVE_IN_RANGE
+    )
     with read_db() as conn:
         return conn.execute(
-            f"SELECT {select} FROM {table} WHERE {_ACTIVE_IN_RANGE} ORDER BY id",
+            f"SELECT {select} FROM {table} WHERE {where} ORDER BY id",
             (range_end, range_start),
         ).fetchall()
