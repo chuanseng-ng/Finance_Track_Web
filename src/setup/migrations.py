@@ -1,4 +1,4 @@
-"""Forward-only schema-migration runner for per-year SQLite DB files.
+"""Forward-only schema-migration runner for finance.db (and legacy per-year files).
 
 To add a migration, append a ``(target_version, step)`` tuple to MIGRATIONS,
 where ``step`` is either SQL (multiple semicolon-separated statements are
@@ -218,6 +218,26 @@ def _migrate_money_to_cents(cur: sqlite3.Cursor) -> None:
         cur.execute(f"UPDATE {profile.table} SET {assignments}")
 
 
+# Tables whose rows are soft-deleted (``deleted_at`` set) instead of removed.
+SOFT_DELETE_TABLES: tuple[str, ...] = ("expenses", "recurring_expenses", "budgets")
+
+
+def _migrate_soft_delete(cur: sqlite3.Cursor) -> None:
+    """v4: add ``deleted_at TEXT`` (NULL = live) to the soft-deletable tables.
+
+    Idempotent (skips a column that exists) so a reset user_version re-runs it
+    harmlessly. Tables that do not exist (only in hand-built test DBs) are
+    skipped. Existing rows get NULL, i.e. stay live.
+    """
+    tables = {
+        row[0]
+        for row in cur.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+    for table in SOFT_DELETE_TABLES:
+        if table in tables:
+            _add_column_if_missing(cur, table, "deleted_at", "TEXT")
+
+
 # Each entry: (target_version, step). target_version must be > all preceding
 # entries. A str step may contain multiple semicolon-separated statements.
 MIGRATIONS: list[tuple[int, MigrationStep]] = [
@@ -233,6 +253,9 @@ MIGRATIONS: list[tuple[int, MigrationStep]] = [
         f"INSERT OR REPLACE INTO {_META_TABLE} (key, value) "
         f"VALUES ('{_MONEY_UNIT_KEY}', 'cents')",
     ),
+    # Soft delete ("undo" / "Recently deleted"): deleted_at on expenses,
+    # recurring_expenses and budgets.
+    (4, _migrate_soft_delete),
 ]
 
 
