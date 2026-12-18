@@ -83,9 +83,12 @@ def update_database_from_excel(source: ExcelSource, db_year: int) -> None:
         source: An uploaded file object (preferred) or a path to the workbook.
         db_year (int): Year of the database to update.
     """
-    excel_data = pd.ExcelFile(source, engine="openpyxl")
-
-    with closing(get_db(db_year)) as conn:
+    # Context managers close the workbook (a path is opened by pandas) and
+    # the connection even when the import fails.
+    with (
+        pd.ExcelFile(source, engine="openpyxl") as excel_data,
+        closing(get_db(db_year)) as conn,
+    ):
         try:
             _import_sheets(conn.cursor(), excel_data)
             conn.commit()

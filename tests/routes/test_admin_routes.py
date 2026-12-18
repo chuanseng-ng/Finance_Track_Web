@@ -1,6 +1,7 @@
 """Integration tests for admin routes against a real SQLite DB."""
 
 import sqlite3
+from contextlib import closing
 from unittest.mock import patch
 
 from tests.routes.conftest import seed_expense
@@ -121,7 +122,7 @@ def test_edit_table_get_success(admin_client, tmp_db_dir):
 def test_edit_table_post_success(admin_client, tmp_db_dir):
     """POST /admin/edit_table updates the field and the change is in the DB."""
     seed_expense(admin_client, date="2025-05-01", item="Lunch")
-    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
         row = conn.execute("SELECT id FROM expenses WHERE date='2025-05-01'").fetchone()
     expense_id = row[0]
 
@@ -131,7 +132,7 @@ def test_edit_table_post_success(admin_client, tmp_db_dir):
     )
     assert response.status_code == 200
 
-    with sqlite3.connect(str(tmp_db_dir / "expenses_2025.db")) as conn:
+    with closing(sqlite3.connect(str(tmp_db_dir / "expenses_2025.db"))) as conn:
         updated = conn.execute(
             "SELECT item FROM expenses WHERE id=?", (expense_id,)
         ).fetchone()
@@ -163,8 +164,6 @@ _EDIT_URL = "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-
 
 
 def _admin_row(tmp_db_dir, year, expense_id):
-    from contextlib import closing
-
     with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
         return conn.execute(
             "SELECT date, item, price, price_sgd FROM expenses WHERE id = ?",
