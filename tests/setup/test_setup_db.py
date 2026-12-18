@@ -250,3 +250,43 @@ def test_reset_init_cache_forces_setup(monkeypatch, tmp_path):
     ) as mock_schema:
         get_db(2021).close()
     assert mock_schema.call_count == 1
+
+
+# --- refused migrations are not cached as done -----------------------------
+
+
+def _write_unmigratable_file(path):
+    with closing(sqlite3.connect(str(path))) as conn:
+        _create_schema(conn)
+        conn.execute(
+            "INSERT INTO salary (start_date, amount) VALUES ('2023-01-01', 'x')"
+        )
+        conn.commit()
+
+
+def test_get_db_refused_migration_is_not_cached(monkeypatch, tmp_path):
+    """A MigrationSafetyError propagates and the file is retried on every open."""
+    from setup.migrations import MigrationSafetyError
+    from setup.setup_db import _INITIALISED
+
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    _write_unmigratable_file(tmp_path / "expenses_2023.db")
+    for _ in range(2):
+        with pytest.raises(MigrationSafetyError):
+            get_db(2023)
+    assert str((tmp_path / "expenses_2023.db").resolve()) not in _INITIALISED
+    with closing(sqlite3.connect(str(tmp_path / "expenses_2023.db"))) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
+
+
+def test_read_db_refused_migration_is_not_cached(monkeypatch, tmp_path):
+    """The read path surfaces the refusal and does not mark the file migrated."""
+    from setup.migrations import MigrationSafetyError
+    from setup.setup_db import _MIGRATED
+
+    monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
+    _write_unmigratable_file(tmp_path / "expenses_2023.db")
+    for _ in range(2):
+        with pytest.raises(MigrationSafetyError), read_db(2023):
+            pass  # pragma: no cover - the open raises
+    assert str((tmp_path / "expenses_2023.db").resolve()) not in _MIGRATED
