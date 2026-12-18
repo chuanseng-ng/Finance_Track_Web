@@ -17,6 +17,19 @@ month, set per-category budgets, and explore your spending in interactive charts
   <img src="docs/images/dashboard-light.png" alt="Dashboard: monthly spending, balance, category donut and budget progress" width="49%">
   <img src="docs/images/dashboard-dark.png" alt="The same dashboard in dark mode" width="49%">
 </p>
+
+<details>
+<summary>More screenshots</summary>
+
+**Expense list**: filter by year, month, category or text; edit, delete and export in place.
+
+<img src="docs/images/expenses.png" alt="Expense list with filters, export buttons and inline edit/delete">
+
+**Budgets**: one monthly limit per category and year.
+
+<img src="docs/images/budgets.png" alt="Budget management page">
+
+</details>
 <!-- markdownlint-enable MD033 -->
 
 ## Features at a glance
