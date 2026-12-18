@@ -1,7 +1,7 @@
 [project]
 name = "finance-track-web"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "flask>=2.2.5",
     "flask-wtf",
@@ -31,8 +31,8 @@ dev = [
 [tool.mypy]
 strict = true
 # numpy>=2.5 ships PEP 695 `type` statements in its stubs, which mypy only
-# accepts when targeting 3.12+. Runtime support for 3.10/3.11 is still enforced
-# by ruff target-version = "py310" and requires-python = ">=3.10".
+# accepts when targeting 3.12+. Runtime support for 3.11 is still enforced
+# by ruff target-version = "py311" and requires-python = ">=3.11".
 python_version = "3.12"
 mypy_path = "src"
 files = ["src"]
@@ -42,7 +42,7 @@ module = ["plotly.*", "flask_wtf.*"]
 ignore_missing_imports = true
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]

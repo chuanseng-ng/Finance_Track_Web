@@ -479,7 +479,7 @@ the data dir and the process uid/gid if it cannot be written.
 
 ## CI
 
-GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12/3.13; `ruff check`
+GitHub Actions: `ci.yml` — matrix `test` job (Python 3.11/3.12/3.13/3.14/3.15; `ruff check`
 + `ruff format --check` + `mypy src` + `pre-commit run --all-files` + `pytest`
 with coverage), a `docker-smoke` job (builds the image, runs it with
 `FINANCE_ALLOW_REMOTE=true` and env-var admin credentials, and probes `/healthz` and
