@@ -283,6 +283,37 @@ the data dir and the process uid/gid if it cannot be written.
 - `/export` neutralizes spreadsheet formulas: string cells starting with `=`, `+`, `-`,
   `@`, tab or CR get a leading `'` (`export_routes.neutralize_formula`).
 
+**Content-Security-Policy (strict `script-src`):**
+- `setup/security_headers.py` sets (via `setdefault`, so a route's own CSP wins)
+  `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
+  script-src 'self' 'nonce-<n>' <SCRIPT_CDN_ORIGINS>; script-src-attr 'none'`.
+  `csp_nonce()` makes one `secrets.token_urlsafe(16)` per request (on `flask.g`) and is
+  a Jinja global; `build_csp(nonce)` builds the header. `SCRIPT_CDN_ORIGINS` is exactly
+  `cdn.jsdelivr.net` (Bootstrap), `code.jquery.com`, `cdn.datatables.net` (admin grid);
+  plotly.js is same-origin (`/vendor/plotly.min.js`). No `'unsafe-inline'`, no
+  `'unsafe-eval'` (plotly.js draws scatter/pie charts without eval — verified by e2e).
+  `style-src` is intentionally unset (inline `style=` and plotly.js injected styles).
+- **Adding scripts**: page logic goes in `src/static/<page>.js` loaded with
+  `<script src>`; bind events with `addEventListener` + `id`/`data-*` attributes
+  (delegation for repeated rows, e.g. `data-ft-edit`, `data-ft-delete`). Never add
+  `on*=` attributes or `javascript:` URLs (blocked by `script-src-attr 'none'`). A
+  script that must be inline gets `nonce="{{ csp_nonce() }}"` (only the theme bootstrap
+  in `base.html` does). Server data for JS goes in `data-*` attributes or a
+  `<script type="application/json">` block (not executed; CSP does not apply).
+- **Plotly**: never `fig.to_html()` (inline `Plotly.newPlot`). Use
+  `setup/charts.py:figure_html(fig)`: a `<div data-ft-plot>` plus the figure as a
+  `<script type="application/json">` block (`<`, `>`, `&` JSON-escaped);
+  `static/plots.js` (loaded by `base.html` when the template sets `needs_plotly`, before
+  `theme.js`) calls `Plotly.newPlot`.
+- Page scripts: `dashboard.js` (quick-add forms, custom range, budget notification),
+  `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
+  (admin DataTables grid), `plots.js`, `theme.js`, `undo.js`.
+- Tests: `tests/setup/test_security_headers.py` (nonce per request and matching the
+  page, no unsafe sources, no inline handlers / un-nonced scripts on any page). The e2e
+  `page` fixture (`tests/e2e/conftest.py:watch_csp`) fails a test on any console message
+  mentioning "Content Security Policy" (plus a `securitypolicyviolation` listener);
+  `tests/e2e/test_csp.py` walks every page in light and dark mode.
+
 **Phase 1 routes (Core UX):**
 - `GET /expenses` — filterable, paginated expense list (`year`, `month`, `category`, `q`).
 - `POST /expense/<id>/edit` — inline edit with column whitelist (`EDITABLE_COLUMNS` in
@@ -367,13 +398,13 @@ the data dir and the process uid/gid if it cannot be written.
   fails so the next load retries). Email is best-effort — failures are logged and never
   break the dashboard render.
 - **Dark mode** (`src/templates/base.html`, `src/static/theme.js`): the navbar carries a
-  light/dark toggle. A blocking inline script in `base.html`'s `<head>` applies the
+  light/dark toggle. A blocking inline (CSP-nonced) script in `base.html`'s `<head>` applies the
   persisted theme (`localStorage["theme"]`) to `<html data-bs-theme>` before paint to
   avoid a flash; `theme.js` handles the toggle click, persistence, and icon swap. Both
   themes resolve through the `--ft-*` tokens in `app.css` (see **Design system** above),
   so dark mode is a token flip rather than per-component overrides. Plotly figures are
   rendered with transparent `paper_bgcolor`/`plot_bgcolor` server-side (`plot_routes.py`,
-  `index_routes.py`) so there is no white box, and `theme.js` `Plotly.relayout`s their
+  `index_routes.py`, embedded via `setup/charts.py:figure_html`) so there is no white box, and `theme.js` `Plotly.relayout`s their
   font/grid colours to match the active theme on load and on toggle (no page reload).
 
 **Phase 5 changes (Undo for deletes):**

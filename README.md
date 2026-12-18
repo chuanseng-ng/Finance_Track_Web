@@ -56,6 +56,7 @@ A simple web-based personal finance tracker built with Flask.
 - Pre-commit hooks (`ruff`, `ruff-format`, whitespace/EOF/yaml/toml checks)
 - Real-SQLite integration tests for the route + DB layer (no `get_db` mocks)
 - Plotly.js served locally from the installed `plotly` package (works offline, no CDN)
+- Strict Content-Security-Policy: per-request nonce, `script-src` limited to this origin and the exact CDN origins, no `'unsafe-inline'`/`'unsafe-eval'`, inline event handlers blocked (`script-src-attr 'none'`)
 - Login hardening: hashed admin password, per-IP rate limit (5 failures / 5 min → 429), open-redirect guard, session reset on login, `SameSite=Lax` cookies with a 12h lifetime
 - Admin-only `.xlsx` upload (10 MB cap); CSV/XLSX export escapes spreadsheet formulas; SMTP alerts are TLS-only
 - Env-var configuration for Docker (`FINANCE_*`), lock-file-pinned image, `PUID`/`PGID` data-dir ownership
@@ -76,7 +77,7 @@ Finance_Track_Web/
 │   │                     #   env config (config.py), auth + login_security, email (notify.py)
 │   ├── db_import/        # Legacy Excel import (db_import.py)
 │   ├── templates/        # Jinja2 templates (base.html, _macros.html, pages)
-│   ├── static/           # css/app.css design system, theme.js
+│   ├── static/           # css/app.css design system, theme.js, page scripts (*.js), plots.js
 │   └── cfg/              # user_config.yaml (gitignored, sensitive)
 ├── tests/                # pytest suite mirroring src/ structure
 ├── data/                 # SQLite database finance.db (gitignored)
@@ -262,6 +263,34 @@ python main.py          # Set FLASK_DEBUG=True for debug mode
 
 App is available at [http://localhost:5000](http://localhost:5000).
 
+## Content-Security-Policy
+
+Every response carries a strict CSP (`src/setup/security_headers.py`):
+
+```
+frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
+script-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net;
+script-src-attr 'none'
+```
+
+When adding JavaScript to a template:
+
+- Put page logic in a file under `src/static/` and load it with
+  `<script src="{{ url_for('static', filename='my_page.js') }}"></script>`.
+- Never use inline event handlers (`onclick=`, `onchange=`, `onsubmit=`, ...) or
+  `javascript:` URLs; they are blocked. Give the element an `id` or `data-*`
+  attribute and bind it with `addEventListener` (see `static/undo.js`).
+- A script that genuinely has to be inline (like the blocking theme bootstrap in
+  `base.html`'s `<head>`) needs `nonce="{{ csp_nonce() }}"`.
+- Pass server data to JS as data attributes or a
+  `<script type="application/json">` block (not executed, so not subject to CSP).
+- Plotly charts: render with `setup.charts.figure_html(fig)` (not `fig.to_html()`),
+  and set `{% set needs_plotly = true %}` in the template; `static/plots.js` draws them.
+- A script from a new CDN needs its origin in `SCRIPT_CDN_ORIGINS`.
+
+`style-src` is not restricted (templates and plotly.js use inline styles). The e2e
+suite fails any test that triggers a CSP violation.
+
 ## Tests & Lint
 
 Run from the repo root:
@@ -421,11 +450,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V5.2 | Strict Content-Security-Policy | Nonce-based `script-src` with no `'unsafe-inline'`/`'unsafe-eval'` and `script-src-attr 'none'`; page scripts and inline handlers moved to `static/*.js`; Plotly figures embedded as JSON and drawn by `static/plots.js`; e2e fails on any CSP violation |
 | V5.1 | Undo for deletes | Soft delete (`deleted_at`, migration v4) for expenses, recurring expenses and budgets; Undo toast after a delete; `/deleted` "Recently deleted" page with Restore / Delete permanently; automatic purge after 30 days |
 | V5.0 | Refined-fintech design system | Custom `static/css/app.css` with `--ft-*` design tokens (light/dark) re-mapping Bootstrap variables, Space Grotesk + Inter fonts, emerald accent, hero metrics; `_macros.html` form macros dedupe the dashboard quick-add forms; inline styles extracted to classes |
 | V4.9 | Phase 4 Dark mode | Shared `base.html` layout for all templates, navbar light/dark toggle persisted in `localStorage` via `static/theme.js`, transparent theme-aware Plotly charts |
 | V4.4 | Phase 3 Engineering / CI | Consolidated CI workflow (Python 3.10/3.11/3.12), `pyproject.toml` as sole dependency source, strict `mypy` across `src/`, `pre-commit` hooks, real-SQLite integration tests replacing route-layer mocks |
-| V4.3 | Phase 2 Data & Correctness | Multi-year ATTACH for recurring/salary/custom-plot reads, hand-rolled `PRAGMA user_version` migration runner, `/healthz` endpoint with Docker `HEALTHCHECK`, lazy config accessors (`get_api_url` / `get_admin_credentials`) |
 
 ## References
 
