@@ -23,10 +23,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
     {#- Chart pages set `needs_plotly` at top level (outside any block). Figures
-        are embedded as JSON (setup/charts.py) and drawn by static/plots.js,
-        which runs before theme.js recolours them. -#}
+        are embedded as JSON (setup/charts.py) and drawn by static/plots.js.
+        plotly.js (~4.5 MB) is `defer`red so it does not block first paint;
+        deferred scripts run in document order after parsing, so the order is
+        plotly.js -> plots.js -> theme.js (which recolours the charts). -#}
     {% if needs_plotly %}
-    <script src="{{ plotly_js_url }}"></script>
+    <script src="{{ plotly_js_url }}" defer></script>
     {% endif %}
     {% block head_extra %}{% endblock %}
 </head>
@@ -66,9 +68,9 @@
     <div id="ft-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     {% if needs_plotly %}
-    <script src="{{ url_for('static', filename='plots.js') }}"></script>
+    <script src="{{ url_for('static', filename='plots.js') }}" defer></script>
     {% endif %}
-    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+    <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
     <script src="{{ url_for('static', filename='undo.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

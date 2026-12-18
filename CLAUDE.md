@@ -72,8 +72,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   the Python figure generator) with an ETag and a 1-year `immutable` cache; the URL
   carries `?v=<plotly version>` and is exposed to every template as `plotly_js_url`.
   All figures render with `include_plotlyjs=False`; chart templates set `needs_plotly`
-  at top level (outside any block) so `base.html` emits the script tag. The endpoint
-  is login-exempt.
+  at top level (outside any block) so `base.html` emits the script tag (with `defer`,
+  so the ~4.5 MB bundle does not block first paint). The endpoint is login-exempt.
 - **Repository layer** (`src/repository/`): the only place SQL is written for
   routes. It owns **year scoping** (a row's year is its date's — `start_date` for
   recurring, an explicit `year` column for budgets; id lookups for edit/delete are
@@ -306,7 +306,9 @@ the data dir and the process uid/gid if it cannot be written.
   `setup/charts.py:figure_html(fig)`: a `<div data-ft-plot>` plus the figure as a
   `<script type="application/json">` block (`<`, `>`, `&` JSON-escaped);
   `static/plots.js` (loaded by `base.html` when the template sets `needs_plotly`, before
-  `theme.js`) calls `Plotly.newPlot`.
+  `theme.js`) calls `Plotly.newPlot`. plotly.js, `plots.js` and `theme.js` are all
+  `defer`, so they run in that order after parsing; page scripts in the `scripts`
+  block run earlier (not deferred) and must not use `Plotly`.
 - Page scripts: `dashboard.js` (quick-add forms, custom range, budget notification),
   `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
   (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,

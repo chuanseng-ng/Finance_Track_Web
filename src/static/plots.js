@@ -4,8 +4,10 @@
 // <script type="application/json" id="<id>"> holding {data, layout, config}.
 // Rendering from a static file (instead of fig.to_html()'s inline
 // Plotly.newPlot script) keeps chart pages working under the strict
-// Content-Security-Policy. base.html loads this before theme.js, so the
-// charts exist when theme.js recolours them for the active theme.
+// Content-Security-Policy. base.html loads plotly.js, this file and theme.js
+// all with `defer`, so they run in that order once the document is parsed:
+// the figure divs exist, Plotly is defined, and the charts exist when
+// theme.js recolours them for the active theme.
 (function () {
     'use strict';
 

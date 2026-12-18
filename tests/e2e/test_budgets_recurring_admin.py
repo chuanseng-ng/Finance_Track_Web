@@ -182,8 +182,24 @@ def test_dark_mode_persists_and_charts_render(logged_in_page: Page) -> None:
     page.goto("/plot_expenditure")
     expect(html).to_have_attribute("data-bs-theme", "dark")
     expect(page.locator(".js-plotly-plot").first).to_be_visible()
+    # theme.js (deferred after plotly.js and plots.js) recoloured the charts.
+    _wait_chart_font(page, "#dee2e6")
 
     page.locator("#theme-toggle").click()
     expect(html).to_have_attribute("data-bs-theme", "light")
+    _wait_chart_font(page, "#212529")
     page.reload()
     expect(html).to_have_attribute("data-bs-theme", "light")
+    _wait_chart_font(page, "#212529")
+
+
+def _wait_chart_font(page: Page, color: str) -> None:
+    """Wait until every Plotly chart's layout font is *color* (theme relayout)."""
+    page.wait_for_function(
+        """color => {
+            const plots = document.querySelectorAll('.js-plotly-plot');
+            return plots.length > 0 && Array.from(plots).every(
+                p => p.layout && p.layout.font && p.layout.font.color === color);
+        }""",
+        arg=color,
+    )

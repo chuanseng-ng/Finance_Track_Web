@@ -64,3 +64,15 @@ def test_non_chart_page_skips_plotly(logged_in_client):
     response = logged_in_client.get("/expenses")
     assert response.status_code == 200
     assert b"/vendor/plotly.min.js" not in response.data
+
+
+def test_chart_scripts_are_deferred_in_order(logged_in_client):
+    """plotly.js, plots.js and theme.js load with defer, in that order."""
+    response = logged_in_client.get("/plot_category_breakdown")
+    body = response.data.decode()
+    plotly_tag = f'<script src="{_PLOTLY_URL.decode()}" defer></script>'
+    plots_tag = '<script src="/static/plots.js" defer></script>'
+    theme_tag = '<script src="/static/theme.js" defer></script>'
+    positions = [body.find(tag) for tag in (plotly_tag, plots_tag, theme_tag)]
+    assert -1 not in positions, positions
+    assert positions == sorted(positions)
