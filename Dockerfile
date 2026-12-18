@@ -67,7 +67,7 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 
 # user_config.yaml is excluded by .dockerignore: supply config at runtime via
-# -e FINANCE_* env vars or a read-only bind mount (see README).
+# -e FINANCE_* env vars or a read-only bind mount (see docs/deployment.md).
 COPY . .
 
 # Fixed ids so PUID/PGID defaults and host-side `chown` advice are stable.
