@@ -4,12 +4,22 @@ api_key: ""
 # Define error_bypass enable/disable
 error_bypass: True
 
-# Admin username and password for the application
+# Admin username and password hash for the application.
+# Generate the hash with (from src/):  python -m setup.config
+# Quote it: the hash contains ':' and '$'.
 admin_username: ""
+admin_password_hash: ""
+# Deprecated: a plaintext password still works (hashed once at load, with a
+# warning). Prefer admin_password_hash above.
 admin_password: ""
 
-# Set to true to allow access from non-localhost addresses (default: false)
+# Set to true to allow access from non-localhost addresses (default: false).
+# Required to reach the app through a published Docker port.
 allow_remote: false
+
+# Environment variables override the values above (env wins):
+#   FINANCE_ALLOW_REMOTE, FINANCE_ADMIN_USERNAME,
+#   FINANCE_ADMIN_PASSWORD_HASH (or the deprecated FINANCE_ADMIN_PASSWORD)
 
 # Budget alert threshold as a percent of the monthly budget (default: 90).
 # An alert fires on the dashboard when a category's month-to-date spend

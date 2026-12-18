@@ -10,10 +10,20 @@ from flask import Flask
 from flask_wtf import CSRFProtect
 
 from routes import register_blueprints
-from routes.admin_routes import admin_bp
+from routes.admin_routes import admin_bp, get_admin_credentials
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
+from setup.config import log_startup_warnings
+
+# Make startup/config warnings visible under waitress / flask run, which do not
+# configure the root logger themselves. basicConfig is a no-op if logging is
+# already set up (routes.expense_routes sets the root level to ERROR on import),
+# so also give the setup.* loggers an explicit level.
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+logging.getLogger("setup").setLevel(logging.INFO)
 
 SESSION_LIFETIME = timedelta(hours=12)
 
@@ -52,6 +62,8 @@ def create_app() -> Flask:
     allow_remote = load_allow_remote()
     app.before_request(make_localhost_guard(allow_remote))
     app.before_request(require_login)
+
+    log_startup_warnings(allow_remote, get_admin_credentials())
 
     return app
 
