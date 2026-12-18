@@ -28,13 +28,18 @@
             : { font: '#212529', grid: 'rgba(0, 0, 0, 0.1)' };
     }
 
-    // Recolour every embedded Plotly chart for the given theme. Charts may load
-    // their library asynchronously (CDN), so retry a few times until Plotly and
-    // the graph divs are available.
+    // Recolour every embedded Plotly chart for the given theme. plotly.js is
+    // only loaded (from /vendor/plotly.min.js, in base.html's <head>) on pages
+    // that render charts, so pages without charts have no window.Plotly and
+    // this is a no-op there. The library is loaded synchronously before the
+    // figures, but retry briefly in case a chart div is still initialising.
     function restylePlots(theme, attempt) {
         attempt = attempt || 0;
         var divs = document.querySelectorAll('.plotly-graph-div');
-        if (!window.Plotly || divs.length === 0) {
+        if (divs.length === 0) {
+            return;
+        }
+        if (!window.Plotly || typeof window.Plotly.relayout !== 'function') {
             if (attempt < 20) {
                 setTimeout(function () { restylePlots(theme, attempt + 1); }, 150);
             }

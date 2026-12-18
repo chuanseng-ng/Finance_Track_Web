@@ -20,6 +20,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+    {#- Chart pages set `needs_plotly` at top level (outside any block). Plotly
+        figures are rendered with include_plotlyjs=False and call Plotly.newPlot
+        inline, so the library must load (blocking) before the page body. -#}
+    {% if needs_plotly %}
+    <script src="{{ plotly_js_url }}"></script>
+    {% endif %}
     {% block head_extra %}{% endblock %}
 </head>
 <body>
