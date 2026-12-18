@@ -1,0 +1,63 @@
+// Expense list (expenses_list.html): the Edit modal. Each row's Edit button
+// carries data-ft-edit and the row's <tr> holds the values as data-* fields;
+// clicks are handled by delegation, so no inline handlers are needed.
+(function () {
+    'use strict';
+
+    var modalEl = document.getElementById('editModal');
+    if (!modalEl) return;
+    var editModal = null;
+
+    function modal() {
+        if (!editModal) editModal = new bootstrap.Modal(modalEl);
+        return editModal;
+    }
+
+    function openEditModal(row) {
+        document.getElementById('edit-id').value = row.dataset.id;
+        document.getElementById('edit-year').value = row.dataset.year;
+        document.getElementById('edit-date').value = row.dataset.date;
+        document.getElementById('edit-category').value = row.dataset.category;
+        document.getElementById('edit-item').value = row.dataset.item;
+        document.getElementById('edit-location').value = row.dataset.location;
+        document.getElementById('edit-price').value = row.dataset.price;
+        document.getElementById('edit-currency').value = row.dataset.currency;
+        document.getElementById('edit-price_sgd').value = row.dataset.price_sgd;
+        document.getElementById('edit-error').classList.add('d-none');
+        modal().show();
+    }
+
+    async function saveEdit() {
+        var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+        var id = document.getElementById('edit-id').value;
+        var year = document.getElementById('edit-year').value;
+        var fields = {};
+        ['date', 'category', 'item', 'location', 'price', 'currency'].forEach(function (col) {
+            fields[col] = document.getElementById('edit-' + col).value;
+        });
+        var errEl = document.getElementById('edit-error');
+        errEl.classList.add('d-none');
+
+        // One request: the server re-converts price_sgd; if the date's year
+        // changes, the row now lists under that year.
+        var resp = await fetch('/expense/' + encodeURIComponent(id) + '/edit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+            body: JSON.stringify({fields: fields, year: parseInt(year, 10)})
+        });
+        var data = await resp.json();
+        if (!data.success) {
+            errEl.textContent = data.error || 'Save failed.';
+            errEl.classList.remove('d-none');
+            return;
+        }
+        // Reload so derived values (SGD amount) and moved rows render correctly.
+        window.location.reload();
+    }
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-ft-edit]');
+        if (btn) openEditModal(btn.closest('tr'));
+    });
+    document.getElementById('edit-save').addEventListener('click', saveEdit);
+})();

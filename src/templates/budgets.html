@@ -33,7 +33,7 @@
                     <input type="number" id="b-amount" class="form-control" step="0.01" min="0" placeholder="500.00">
                 </div>
                 <div id="b-error" class="text-danger small mb-2 d-none" role="alert"></div>
-                <button class="btn btn-success w-100" onclick="saveBudget()">Save Budget</button>
+                <button type="button" class="btn btn-success w-100" id="b-save" data-year="{{ year }}">Save Budget</button>
             </div>
         </div>
 
@@ -71,32 +71,5 @@
     </main>
 {% endblock %}
 {% block scripts %}
-    <script>
-        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-        const pageYear = {{ year }};
-
-        async function saveBudget() {
-            const category = document.getElementById('b-category').value.trim();
-            const monthly_amount = document.getElementById('b-amount').value;
-            const errEl = document.getElementById('b-error');
-            errEl.classList.add('d-none');
-            if (!category || !monthly_amount) {
-                errEl.textContent = 'Category and amount are required.';
-                errEl.classList.remove('d-none');
-                return;
-            }
-            const resp = await fetch('/budgets', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-                body: JSON.stringify({category, monthly_amount: parseFloat(monthly_amount), year: pageYear})
-            });
-            const data = await resp.json();
-            if (data.success) {
-                location.reload();
-            } else {
-                errEl.textContent = data.error || 'Save failed.';
-                errEl.classList.remove('d-none');
-            }
-        }
-    </script>
+    <script src="{{ url_for('static', filename='budgets.js') }}"></script>
 {% endblock %}

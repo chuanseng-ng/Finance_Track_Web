@@ -111,7 +111,7 @@
                             {{ field('End Date', 'custom_end_date', type='date') }}
                             <button type="submit" class="btn btn-outline-primary w-100">View Custom Range Expenditure</button>
                         </form>
-                        <button onclick="window.location.href='/upload_excel'" class="btn btn-outline-success w-100">Upload Excel File</button>
+                        <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success w-100">Upload Excel File</a>
                     </div>
                 </div>
             </div>
@@ -119,99 +119,5 @@
     </main>
 {% endblock %}
 {% block scripts %}
-    <script>
-        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-
-        document.getElementById('expense-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            fetch('/add_expense', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-                body: JSON.stringify({
-                    date: document.getElementById('date').value,
-                    category: document.getElementById('category').value,
-                    item: document.getElementById('item').value,
-                    location: document.getElementById('location').value,
-                    price: document.getElementById('price').value,
-                    currency: document.getElementById('currency').value
-                })
-            }).then(response => response.json())
-              .then(data => alert(data.message));
-        });
-
-        document.getElementById('recurring-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            fetch('/add_recurring', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-                body: JSON.stringify({
-                    start_date: document.getElementById('start_date').value,
-                    end_date: document.getElementById('end_date').value,
-                    category: document.getElementById('recurring_category').value,
-                    item: document.getElementById('recurring_item').value,
-                    location: document.getElementById('recurring_location').value,
-                    price: document.getElementById('recurring_price').value,
-                    currency: document.getElementById('recurring_currency').value
-                })
-            }).then(response => response.json())
-              .then(data => alert(data.message));
-        });
-
-        document.getElementById('salary-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            fetch('/add_salary', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-                body: JSON.stringify({
-                    start_date: document.getElementById('salary_start_date').value,
-                    amount: document.getElementById('salary_amount').value,
-                    currency: document.getElementById('salary_currency').value
-                })
-            }).then(response => response.json())
-              .then(data => alert(data.message));
-        });
-
-        document.getElementById('custom-range-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            const startDate = document.getElementById('custom_start_date').value;
-            const endDate = document.getElementById('custom_end_date').value;
-            window.location.href = `/plot_custom_expenditure?start_date=${startDate}&end_date=${endDate}`;
-        });
-
-        // Browser notification for budget alerts. The in-page banner above is the
-        // always-visible fallback; this adds an OS-level notification when allowed.
-        (function () {
-            const dataEl = document.getElementById('budget-alerts-data');
-            if (!dataEl || !('Notification' in window)) return;
-            let alerts;
-            try {
-                alerts = JSON.parse(dataEl.textContent);
-            } catch (e) {
-                return;
-            }
-            if (!Array.isArray(alerts) || alerts.length === 0) return;
-
-            // Fire at most once per browser session to avoid re-notifying on every
-            // dashboard revisit. The banner still shows every load.
-            const key = 'budgetAlertNotified';
-            if (sessionStorage.getItem(key) === alerts.length.toString()) return;
-
-            const show = function () {
-                const names = alerts.map(a => a.category).join(', ');
-                const plural = alerts.length === 1 ? 'category' : 'categories';
-                new Notification('Budget alert', {
-                    body: `${alerts.length} ${plural} over budget this month: ${names}`,
-                });
-                sessionStorage.setItem(key, alerts.length.toString());
-            };
-
-            if (Notification.permission === 'granted') {
-                show();
-            } else if (Notification.permission !== 'denied') {
-                Notification.requestPermission().then(function (perm) {
-                    if (perm === 'granted') show();
-                });
-            }
-        })();
-    </script>
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
 {% endblock %}
