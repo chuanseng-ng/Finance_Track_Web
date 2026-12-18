@@ -12,6 +12,7 @@ from flask_wtf import CSRFProtect
 from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
+from routes.index_routes import MAX_UPLOAD_BYTES
 from setup.auth import load_allow_remote, make_localhost_guard, require_login
 
 SESSION_LIFETIME = timedelta(hours=12)
@@ -38,6 +39,8 @@ def create_app() -> Flask:
         # Off by default: the app is usually served over plain http on a LAN.
         SESSION_COOKIE_SECURE=_env_flag("FINANCE_SECURE_COOKIES"),
         PERMANENT_SESSION_LIFETIME=SESSION_LIFETIME,
+        # Caps request bodies (Excel uploads); larger requests get a 413.
+        MAX_CONTENT_LENGTH=MAX_UPLOAD_BYTES,
     )
 
     CSRFProtect(app)

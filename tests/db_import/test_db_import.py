@@ -1,6 +1,9 @@
 """This module contains unit tests for the db_import module."""
 
-from unittest.mock import MagicMock, call, patch
+import io
+import sqlite3
+from datetime import datetime
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
@@ -9,8 +12,10 @@ from db_import.db_import import (
     merge_end_date,
     merge_start_date,
     month_name_to_int,
+    to_iso_date,
     update_database_from_excel,
 )
+from setup.setup_db import get_db
 
 
 def test_month_name_to_int():
@@ -101,68 +106,163 @@ def mock_excel_file(tmp_path):
     return mock_file_path
 
 
-@patch("db_import.db_import.get_db")
+def _rows(year, sql):
+    conn = get_db(year)
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+def _excel_bytes(recurring=None, months=None):
+    """Build an in-memory workbook in the legacy layout."""
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        if recurring is not None:
+            pd.DataFrame(recurring).to_excel(
+                writer, sheet_name="Recurring", index=False
+            )
+        for name, data in (months or {}).items():
+            pd.DataFrame(data).to_excel(writer, sheet_name=name, index=False)
+    buf.seek(0)
+    return buf
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("2023-01-05", "2023-01-05"),
+        ("2023-01-05 00:00:00", "2023-01-05"),
+        (pd.Timestamp("2023-01-05"), "2023-01-05"),
+        (datetime(2023, 1, 5, 13, 30), "2023-01-05"),
+        (None, None),
+        (float("nan"), None),
+        ("not a date", None),
+    ],
+)
+def test_to_iso_date(value, expected):
+    """Dates of any supported shape normalise to YYYY-MM-DD."""
+    assert to_iso_date(value) == expected
+
+
 # pylint: disable=redefined-outer-name
-def test_update_database_from_excel_recurring(mock_get_db, mock_excel_file):
-    """Test updating the database with the Recurring sheet."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
+def test_import_from_file_object(tmp_db_dir, mock_excel_file):
+    """A file-like object (as from an upload) is imported."""
+    with open(mock_excel_file, "rb") as fh:
+        update_database_from_excel(io.BytesIO(fh.read()), 2023)
 
-    update_database_from_excel(mock_excel_file, 2023)
-
-    expected_calls = [
-        call(
-            """SELECT COUNT(*) FROM recurring_expenses WHERE
-                    category = ? AND item = ? AND location = ?""",
-            ("Personal", "Piano Lessons", "Music School"),
+    recurring = _rows(
+        2023,
+        "SELECT category, item, location, ori_price, start_date, end_date"
+        " FROM recurring_expenses ORDER BY id",
+    )
+    assert recurring == [
+        (
+            "Personal",
+            "Piano Lessons",
+            "Music School",
+            12500,
+            "2023-01-01",
+            "2024-12-01",
         ),
-        call(
-            """SELECT COUNT(*) FROM recurring_expenses WHERE
-                    category = ? AND item = ? AND location = ?""",
-            ("Utilities", "Electricity", "Home"),
-        ),
-        call(
-            """SELECT COUNT(*) FROM recurring_expenses WHERE
-                    category = ? AND item = ? AND location = ?""",
-            ("Subscription", "Streaming Service", "Online"),
-        ),
+        ("Utilities", "Electricity", "Home", 10000, "2022-01-01", "2023-03-01"),
+        ("Subscription", "Streaming Service", "Online", 5000, "2023-02-01", ""),
+    ]
+    expenses = _rows(
+        2023, "SELECT date, item, price, currency, price_sgd FROM expenses ORDER BY id"
+    )
+    assert expenses == [
+        ("2023-01-01", "Groceries", 5000, "SGD", 5000),
+        ("2023-01-02", "Bus Fare", 2000, "USD", 2000),
+        ("2024-02-24", "Day Pass", 0, "SGD", 0),
     ]
 
-    mock_get_db.assert_called_once_with(2023)
-    mock_cursor.execute.assert_has_calls(expected_calls, any_order=True)
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+
+def test_import_from_path_still_supported(tmp_db_dir, mock_excel_file):
+    """Passing a path keeps working for local scripts."""
+    update_database_from_excel(str(mock_excel_file), 2023)
+    assert len(_rows(2023, "SELECT id FROM expenses")) == 3
 
 
-@patch("db_import.db_import.get_db")
-# pylint: disable=redefined-outer-name
-def test_update_database_from_excel_monthly(mock_get_db, mock_excel_file):
-    """Test updating the database with monthly sheets."""
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_get_db.return_value = mock_conn
-    mock_conn.cursor.return_value = mock_cursor
-
-    mock_cursor.fetchone.return_value = [0]
-
+def test_reimport_is_idempotent(tmp_db_dir, mock_excel_file):
+    """Importing the same workbook twice adds nothing the second time."""
     update_database_from_excel(mock_excel_file, 2023)
-    for test_call in mock_cursor.execute.mock_calls:
-        print(test_call)
-    expected_calls = [
-        call(
-            """SELECT COUNT(*) FROM expenses WHERE
-                    category = ? AND item = ? AND location = ? AND date = ?""",
-            ("Food", "Groceries", "Supermarket", "2023-01-01"),
-        ),
-        call(
-            """SELECT COUNT(*) FROM expenses WHERE
-                    category = ? AND item = ? AND location = ? AND date = ?""",
-            ("Transport", "Bus Fare", "City Bus", "2023-01-02"),
-        ),
-    ]
+    update_database_from_excel(mock_excel_file, 2023)
+    assert len(_rows(2023, "SELECT id FROM recurring_expenses")) == 3
+    assert len(_rows(2023, "SELECT id FROM expenses")) == 3
 
-    mock_cursor.execute.assert_has_calls(expected_calls, any_order=True)
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+
+def test_reimport_with_real_dates_is_idempotent(tmp_db_dir):
+    """Timestamp cells are stored and deduped as YYYY-MM-DD text."""
+    month = {
+        "Date": [None, "Date", datetime(2023, 3, 4)],
+        "Category": [None, "Category", "Food"],
+        "Item": [None, "Item", "Dinner"],
+        "Location": [None, "Location", "Hawker"],
+        "Price": [None, "Price", 7.5],
+        "Remarks": [None, "Remarks", None],
+    }
+    update_database_from_excel(_excel_bytes(months={"March": month}), 2023)
+    update_database_from_excel(_excel_bytes(months={"March": month}), 2023)
+    assert _rows(2023, "SELECT date, price_sgd FROM expenses") == [("2023-03-04", 750)]
+
+
+def test_expense_dedupe_matches_legacy_datetime_text(tmp_db_dir, mock_excel_file):
+    """Rows imported earlier as 'YYYY-MM-DD HH:MM:SS' are not duplicated."""
+    conn = get_db(2023)
+    conn.execute(
+        "INSERT INTO expenses (date, category, item, location, price, currency,"
+        " price_sgd) VALUES ('2023-01-01 00:00:00', 'Food', 'Groceries',"
+        " 'Supermarket', 5000, 'SGD', 5000)"
+    )
+    conn.commit()
+    conn.close()
+    update_database_from_excel(mock_excel_file, 2023)
+    assert len(_rows(2023, "SELECT id FROM expenses WHERE item = 'Groceries'")) == 1
+
+
+def test_expense_with_different_price_same_day_is_kept(tmp_db_dir):
+    """Same day/item/location but a different price is a distinct purchase."""
+    month = {
+        "Date": [None, "Date", "2023-01-01", "2023-01-01"],
+        "Category": [None, "Category", "Food", "Food"],
+        "Item": [None, "Item", "Coffee", "Coffee"],
+        "Location": [None, "Location", "Cafe", "Cafe"],
+        "Price": [None, "Price", 3, 4],
+        "Remarks": [None, "Remarks", None, None],
+    }
+    update_database_from_excel(_excel_bytes(months={"January": month}), 2023)
+    assert len(_rows(2023, "SELECT id FROM expenses")) == 2
+
+
+def test_recurring_price_change_is_imported(tmp_db_dir, mock_excel_file):
+    """A recurring row whose price or start date changed is not skipped."""
+    update_database_from_excel(mock_excel_file, 2023)
+    changed = {
+        "Category": ["Category", "Utilities", "Utilities"],
+        "Item": ["Item", "Electricity", "Electricity"],
+        "Location": ["Location", "Home", "Home"],
+        "Price": ["Price", 120, 100],
+        "Start Month": ["Start Month", "Jan", "Apr"],
+        "Start Year": ["Start Year", "2022", "2023"],
+        "End Month": ["End Month", "Mar", "-"],
+        "End Year": ["End Year", "2023", "-"],
+    }
+    update_database_from_excel(_excel_bytes(recurring=changed), 2023)
+    rows = _rows(
+        2023,
+        "SELECT ori_price, start_date FROM recurring_expenses"
+        " WHERE item = 'Electricity' ORDER BY id",
+    )
+    assert rows == [(10000, "2022-01-01"), (12000, "2022-01-01"), (10000, "2023-04-01")]
+
+
+def test_import_rolls_back_on_error(tmp_db_dir, mock_excel_file):
+    """A failure mid-import leaves the database untouched."""
+    with patch(
+        "db_import.db_import._import_month", side_effect=sqlite3.DatabaseError("boom")
+    ):
+        with pytest.raises(sqlite3.DatabaseError):
+            update_database_from_excel(mock_excel_file, 2023)
+    assert _rows(2023, "SELECT id FROM recurring_expenses") == []
+    assert _rows(2023, "SELECT id FROM expenses") == []
