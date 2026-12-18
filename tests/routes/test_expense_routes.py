@@ -276,7 +276,7 @@ def test_edit_date_move_rolls_back_target_on_source_failure(
     logged_in_client, tmp_db_dir, monkeypatch
 ):
     """If deleting from the source fails, the target insert is undone."""
-    import routes.expense_routes as er
+    import repository.expenses as er
 
     seed_expense(logged_in_client)
     real_get_db = er.get_db

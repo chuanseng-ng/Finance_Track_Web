@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
-from contextlib import closing
+from collections.abc import Mapping
+from typing import Any
 
 from flask import (
     Blueprint,
@@ -20,6 +21,8 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from repository import ConversionFailed, InvalidEdit, RecordNotFound
+from repository import expenses as expense_repo
 from setup.auth import usernames_match
 from setup.config import (
     admin_env_key,
@@ -29,8 +32,6 @@ from setup.config import (
     warn_plaintext_password,
 )
 from setup.login_security import client_key, get_login_limiter
-from setup.money import rows_money_to_dollars
-from setup.setup_db import get_db
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -130,64 +131,59 @@ def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-stat
         return redirect(url_for("admin.edit_table"))
     db_year_str = str(db_year_int)
 
+    if request.method == "POST":
+        return _edit_row(db_year_int)
+
     try:
-        with closing(get_db(db_year_int)) as conn:
-            cursor = conn.cursor()
-
-            if request.method == "POST":
-                record_id = request.form.get("id")
-                column = request.form.get("column")
-                value = request.form.get("value")
-
-                allowed_expenses_columns: dict[str, str] = {
-                    "id": "id",
-                    "date": "date",
-                    "category": "category",
-                    "item": "item",
-                    "location": "location",
-                }
-                if column not in allowed_expenses_columns:
-                    return (
-                        jsonify({"success": False, "error": "Invalid column name."}),
-                        400,
-                    )
-
-                try:
-                    col_name = allowed_expenses_columns[column]
-                    sql_query = f"UPDATE expenses SET {col_name} = ? WHERE id = ?"
-                    cursor.execute(sql_query, (value, record_id))
-                    conn.commit()
-                    return jsonify({"success": True})
-                except sqlite3.Error:
-                    logger.exception("Database error editing expense %s", record_id)
-                    return jsonify(
-                        {"success": False, "error": "An internal error occurred."}
-                    )
-
-            cursor.execute(
-                "SELECT * FROM expenses WHERE date BETWEEN ? AND ?",
-                (start_date, end_date),
-            )
-            assert cursor.description is not None
-            columns = [description[0] for description in cursor.description]
-            # Money columns are stored as cents; show dollars in the admin grid.
-            rows = rows_money_to_dollars(cursor.fetchall(), columns)
-
-            return render_template(
-                "edit_table.html",
-                rows=rows,
-                columns=columns,
-                year=db_year_str,
-                start_date=start_date,
-                end_date=end_date,
-            )
-
+        # Read-only: viewing a year never creates its DB file.
+        rows, columns = expense_repo.expenses_between(db_year_int, start_date, end_date)
     except sqlite3.Error as e:
         flash(
             f"Error connecting to the database for year {db_year_str}: {str(e)}",
             "danger",
         )
         return redirect(url_for("admin.edit_table"))
+
+    return render_template(
+        "edit_table.html",
+        rows=rows,
+        columns=columns,
+        editable_columns=expense_repo.EDITABLE_COLUMNS,
+        year=db_year_str,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+def _edit_row(year: int) -> ResponseReturnValue:
+    """Apply one admin-grid edit through the shared expense edit path.
+
+    Accepts JSON ``{"id": ..., "fields": {...}}`` (one atomic edit per row) or
+    the form fields ``id`` / ``column`` / ``value``. The column whitelist,
+    validation, re-conversion and cross-year moves are those of
+    :func:`repository.expenses.edit_expense` (the same as ``/expense/<id>/edit``).
+    """
+    payload: Any = request.get_json(silent=True)
+    data: Mapping[str, Any] = payload if isinstance(payload, dict) else request.form
+    try:
+        record_id = int(data.get("id"))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Invalid record id."}), 400
+    try:
+        fields = expense_repo.parse_edit_fields(data)
+        result = expense_repo.edit_expense(year, record_id, fields)
+    except InvalidEdit as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except RecordNotFound:
+        return jsonify({"success": False, "error": "Record not found."}), 404
+    except ConversionFailed as exc:
+        return jsonify({"success": False, "error": str(exc)}), 502
+    except sqlite3.Error:
+        logger.exception("Database error editing expense %s", record_id)
+        return jsonify({"success": False, "error": "An internal error occurred."})
+    return jsonify(
+        {"success": True, "id": result.id, "year": result.year, "moved": result.moved}
+    )
 
 
 @admin_bp.route("/logout")

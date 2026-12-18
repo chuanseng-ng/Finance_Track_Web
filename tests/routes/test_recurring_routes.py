@@ -80,7 +80,7 @@ def test_add_recurring_error(logged_in_client, monkeypatch):
     from unittest.mock import patch
 
     with patch(
-        "routes.recurring_routes.get_db",
+        "repository.recurring.get_db",
         side_effect=_sqlite3.DatabaseError("Mocked DB error"),
     ):
         resp = seed_recurring(logged_in_client)

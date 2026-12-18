@@ -1,0 +1,22 @@
+"""Exceptions raised by repository functions; routes map them to HTTP codes."""
+
+from __future__ import annotations
+
+
+class RecordNotFound(LookupError):
+    """The row (or its year's DB file) does not exist (404)."""
+
+
+class InvalidEdit(ValueError):
+    """The requested change is invalid; the message is safe to show (400)."""
+
+
+class ConversionFailed(RuntimeError):
+    """Currency conversion to SGD failed (502)."""
+
+    def __init__(self, currency: str) -> None:
+        super().__init__(
+            f"Currency conversion failed for '{currency}'. "
+            "Check the currency code or try again later."
+        )
+        self.currency = currency

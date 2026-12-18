@@ -5,14 +5,13 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import datetime
-from typing import Any
 
 import plotly.graph_objects as go
 from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
-from setup.money import from_cents
-from setup.setup_db import month_filter, query_multi_year, read_db, validate_year
+from repository import expenses as expense_repo
+from setup.setup_db import month_filter, validate_year
 
 plot_bp = Blueprint("plot", __name__)
 
@@ -31,26 +30,11 @@ def plot_expenditure() -> ResponseReturnValue:
     try:
         current_year = datetime.now().year
         current_month = datetime.now().strftime("%m")
-        month_cond, month_key = month_filter(current_year, current_month)
-        with read_db(current_year) as conn:
-            cursor = conn.cursor()
+        month_data = expense_repo.daily_totals(current_year, current_month)
+        year_data = expense_repo.monthly_totals(current_year)
 
-            cursor.execute(
-                "SELECT strftime('%d', date) as day, SUM(price_sgd) "
-                f"FROM expenses WHERE {month_cond} GROUP BY day",
-                (month_key,),
-            )
-            month_data: list[Any] = cursor.fetchall()
-
-            cursor.execute(
-                "SELECT strftime('%m', date) as month, SUM(price_sgd) "
-                "FROM expenses WHERE strftime('%Y', date) = ? GROUP BY month",
-                (str(current_year),),
-            )
-            year_data: list[Any] = cursor.fetchall()
-
-        days = [int(day) for day, _ in month_data]
-        month_expenses = [from_cents(expense) for _, expense in month_data]
+        days = [day for day, _ in month_data]
+        month_expenses = [expense for _, expense in month_data]
 
         month_fig = go.Figure()
         month_fig.add_trace(
@@ -92,8 +76,8 @@ def plot_expenditure() -> ResponseReturnValue:
             "Nov",
             "Dec",
         ]
-        months = [month_names[int(month) - 1] for month, _ in year_data]
-        year_expenses = [from_cents(expense) for _, expense in year_data]
+        months = [month_names[month - 1] for month, _ in year_data]
+        year_expenses = [expense for _, expense in year_data]
 
         year_fig = go.Figure()
         year_fig.add_trace(
@@ -153,21 +137,9 @@ def plot_custom_expenditure() -> ResponseReturnValue:
         end_date = end.strftime("%Y-%m-%d")
 
         # Read-only and batched: missing year files are skipped, never created.
-        raw = query_multi_year(
-            range(start.year, end.year + 1),
-            lambda year, schema: (
-                f"SELECT date, price_sgd FROM {schema}.expenses "
-                "WHERE date BETWEEN ? AND ?",
-                (max(start_date, f"{year}-01-01"), min(end_date, f"{year}-12-31")),
-            ),
-        )
-        per_date: dict[str, int] = {}
-        for day, cents in raw:
-            per_date[day] = per_date.get(day, 0) + (cents or 0)
-        rows: list[Any] = sorted(per_date.items())
-
+        rows = expense_repo.range_daily_totals(start_date, end_date)
         dates = [r[0] for r in rows]
-        expenses = [from_cents(r[1]) for r in rows]
+        expenses = [r[1] for r in rows]
 
         fig = go.Figure()
         fig.add_trace(
@@ -213,22 +185,14 @@ def plot_category_breakdown() -> ResponseReturnValue:
         month_str = request.args.get("month", datetime.now().strftime("%m"))
         try:
             year_int = validate_year(year_str)
-            month_cond, month_key = month_filter(year_int, month_str)
+            month_filter(year_int, month_str)  # validates 1-12
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
-        with read_db(year_int) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT category, SUM(price_sgd) FROM expenses "
-                f"WHERE {month_cond} "
-                "GROUP BY category ORDER BY SUM(price_sgd) DESC",
-                (month_key,),
-            )
-            rows = cursor.fetchall()
+        rows = expense_repo.category_totals(year_int, month_str)
 
         if rows:
             labels = [r[0] for r in rows]
-            values = [from_cents(r[1]) for r in rows]
+            values = [r[1] for r in rows]
             fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
             fig.update_layout(
                 title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",

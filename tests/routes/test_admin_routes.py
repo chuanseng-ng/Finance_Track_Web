@@ -147,7 +147,7 @@ def test_edit_table_post_invalid_column(admin_client):
     assert response.status_code == 400
 
 
-@patch("routes.admin_routes.get_db", side_effect=sqlite3.Error("Mocked DB error"))
+@patch("repository.expenses.read_db", side_effect=sqlite3.Error("Mocked DB error"))
 def test_edit_table_db_error(mock_get_db, admin_client):
     """GET /admin/edit_table redirects when DB connection fails."""
     response = admin_client.get(
@@ -155,3 +155,93 @@ def test_edit_table_db_error(mock_get_db, admin_client):
         follow_redirects=True,
     )
     assert response.status_code == 200
+
+
+# --- shared edit path (same whitelist/validation as /expense/<id>/edit) ------
+
+_EDIT_URL = "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31"
+
+
+def _admin_row(tmp_db_dir, year, expense_id):
+    from contextlib import closing
+
+    with closing(sqlite3.connect(str(tmp_db_dir / f"expenses_{year}.db"))) as conn:
+        return conn.execute(
+            "SELECT date, item, price, price_sgd FROM expenses WHERE id = ?",
+            (expense_id,),
+        ).fetchone()
+
+
+def test_edit_table_json_row_edit_is_atomic(admin_client, tmp_db_dir):
+    """A JSON {id, fields} edit updates several columns at once."""
+    seed_expense(admin_client, date="2025-05-01", item="Lunch", price=10.0)
+    response = admin_client.post(
+        _EDIT_URL,
+        json={"id": 1, "fields": {"item": " Dinner ", "price": "12.5"}},
+    )
+    assert response.status_code == 200
+    assert response.json == {"success": True, "id": 1, "year": 2025, "moved": False}
+    assert _admin_row(tmp_db_dir, 2025, 1) == ("2025-05-01", "Dinner", 1250, 1250)
+
+
+def test_edit_table_date_edit_moves_row(admin_client, tmp_db_dir):
+    """An admin date edit into another year moves the row, like the list view."""
+    seed_expense(admin_client, date="2025-05-01", item="Lunch")
+    response = admin_client.post(
+        _EDIT_URL, data={"id": 1, "column": "date", "value": "2024-12-31"}
+    )
+    assert response.json["moved"] is True
+    assert response.json["year"] == 2024
+    assert _admin_row(tmp_db_dir, 2025, 1) is None
+    assert _admin_row(tmp_db_dir, 2024, response.json["id"])[0] == "2024-12-31"
+
+
+def test_edit_table_rejects_id_and_bad_values(admin_client, tmp_db_dir):
+    """id is not editable; bad ids, dates and missing rows are reported."""
+    seed_expense(admin_client, date="2025-05-01")
+    resp = admin_client.post(_EDIT_URL, data={"id": 1, "column": "id", "value": "7"})
+    assert resp.status_code == 400
+    resp = admin_client.post(
+        _EDIT_URL, data={"id": "x", "column": "item", "value": "a"}
+    )
+    assert resp.status_code == 400
+    assert resp.json["error"] == "Invalid record id."
+    resp = admin_client.post(
+        _EDIT_URL, data={"id": 1, "column": "date", "value": "not-a-date"}
+    )
+    assert resp.status_code == 400
+    resp = admin_client.post(_EDIT_URL, data={"id": 99, "column": "item", "value": "a"})
+    assert resp.status_code == 404
+    assert _admin_row(tmp_db_dir, 2025, 1)[0] == "2025-05-01"
+
+
+def test_edit_table_conversion_failure(admin_client, tmp_db_dir, monkeypatch):
+    """A failed re-conversion is a 502 with success False."""
+    seed_expense(admin_client, date="2025-05-01")
+    monkeypatch.setattr("setup.setup_stg.to_sgd", lambda *_: None)
+    resp = admin_client.post(
+        _EDIT_URL, data={"id": 1, "column": "currency", "value": "EUR"}
+    )
+    assert resp.status_code == 502
+    assert resp.json["success"] is False
+
+
+def test_edit_table_db_error_on_edit(admin_client, tmp_db_dir, monkeypatch):
+    """A DB error while editing returns success False without crashing."""
+    seed_expense(admin_client, date="2025-05-01")
+
+    def broken(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("repository.expenses.edit_expense", broken)
+    resp = admin_client.post(_EDIT_URL, data={"id": 1, "column": "item", "value": "a"})
+    assert resp.json == {"success": False, "error": "An internal error occurred."}
+
+
+def test_edit_table_get_marks_only_whitelisted_cells_editable(admin_client):
+    """id and price_sgd cells are rendered read-only in the admin grid."""
+    seed_expense(admin_client, date="2025-05-01")
+    page = admin_client.get(_EDIT_URL).data.decode()
+    assert 'contenteditable="true" data-id="1" data-column="item"' in page
+    assert 'contenteditable="true" data-id="1" data-column="id"' not in page
+    assert 'contenteditable="true" data-id="1" data-column="price_sgd"' not in page

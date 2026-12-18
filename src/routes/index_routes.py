@@ -8,7 +8,6 @@ import logging
 import math
 import sqlite3
 import zipfile
-from contextlib import closing
 from datetime import datetime
 from typing import Any
 
@@ -27,17 +26,12 @@ from flask import (
 from flask.typing import ResponseReturnValue
 
 from db_import.db_import import update_database_from_excel
-from routes.expense_routes import _query_filtered_expenses
-from setup.money import from_cents
+from repository import budgets as budget_repo
+from repository import expenses as expense_repo
+from repository import recurring as recurring_repo
+from repository import salary as salary_repo
 from setup.notify import send_budget_alert_email
-from setup.setup_db import (
-    get_db,
-    list_known_years,
-    month_filter,
-    query_multi_year,
-    read_db,
-    validate_year,
-)
+from setup.setup_db import month_filter, validate_year
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
 
 index_bp = Blueprint("index", __name__)
@@ -55,88 +49,21 @@ def index() -> ResponseReturnValue:
         month_start = f"{current_year}-{current_month}-01"
         month_end = f"{current_year}-{current_month}-{last_day:02d}"
 
-        month_cond, month_key = month_filter(current_year, current_month)
+        # Read-only: the dashboard never creates a DB file. Month-scoped
+        # aggregates filter on year *and* month.
+        summary = expense_repo.month_summary(current_year, current_month)
+        month_spend: float = summary.total_sgd
+        expense_currency_rows: list[Any] = summary.by_currency
+        cat_currency_rows: list[Any] = summary.by_category_currency
+        cat_rows: list[Any] = summary.by_category
+        budget_rows: list[Any] = budget_repo.list_budgets(current_year, ordered=False)
 
-        # Read-only: the dashboard never creates a DB file. Every month-scoped
-        # query filters on year *and* month via month_filter().
-        with read_db(current_year) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                f"SELECT SUM(price_sgd) FROM expenses WHERE {month_cond}",
-                (month_key,),
-            )
-            month_spend: float = from_cents(cursor.fetchone()[0])
-
-            # Per-currency totals for one-off expenses in the current month.
-            cursor.execute(
-                "SELECT currency, SUM(price), SUM(price_sgd) FROM expenses "
-                f"WHERE {month_cond} GROUP BY currency",
-                (month_key,),
-            )
-            expense_currency_rows: list[Any] = [
-                (cur, from_cents(osum), from_cents(ssum))
-                for cur, osum, ssum in cursor.fetchall()
-            ]
-
-            # Category x currency breakdown for the donut hover tooltips.
-            cursor.execute(
-                "SELECT category, currency, SUM(price), SUM(price_sgd) FROM expenses "
-                f"WHERE {month_cond} GROUP BY category, currency",
-                (month_key,),
-            )
-            cat_currency_rows: list[Any] = [
-                (cat, cur, from_cents(osum), from_cents(ssum))
-                for cat, cur, osum, ssum in cursor.fetchall()
-            ]
-
-            # Category breakdown for the donut chart
-            cursor.execute(
-                "SELECT category, SUM(price_sgd) FROM expenses "
-                f"WHERE {month_cond} "
-                "GROUP BY category ORDER BY SUM(price_sgd) DESC",
-                (month_key,),
-            )
-            cat_rows: list[Any] = [
-                (cat, from_cents(ssum)) for cat, ssum in cursor.fetchall()
-            ]
-
-            # Budget progress data
-            cursor.execute("SELECT id, category, monthly_amount FROM budgets")
-            budget_rows: list[Any] = [
-                (bid, bcat, from_cents(bamt)) for bid, bcat, bamt in cursor.fetchall()
-            ]
-
-        # Recurring expenses and salary span year boundaries, so query across
-        # all known year DBs (batched ATTACH) and aggregate the cents in Python.
-        known_years = list_known_years()
-        active = "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
-        recur_rows = query_multi_year(
-            known_years,
-            lambda _year, schema: (
-                "SELECT currency, ori_price, price_sgd "
-                f"FROM {schema}.recurring_expenses {active}",
-                (month_end, month_start),
-            ),
-        )
-        month_recur_spend: float = from_cents(sum(r[2] or 0 for r in recur_rows))
-        recur_by_currency: dict[str, list[int]] = {}
-        for cur, ori, sgd in recur_rows:
-            acc = recur_by_currency.setdefault(cur, [0, 0])
-            acc[0] += ori or 0
-            acc[1] += sgd or 0
-        recur_currency_rows: list[Any] = [
-            (cur, from_cents(osum), from_cents(ssum))
-            for cur, (osum, ssum) in recur_by_currency.items()
-        ]
-
-        salary_rows = query_multi_year(
-            known_years,
-            lambda _year, schema: (
-                f"SELECT amount FROM {schema}.salary {active}",
-                (month_end, month_start),
-            ),
-        )
-        month_salary: float = from_cents(sum(r[0] or 0 for r in salary_rows))
+        # Recurring expenses and salary span year boundaries, so they are read
+        # across all known year DBs.
+        recurring = recurring_repo.active_totals(month_start, month_end)
+        month_recur_spend: float = recurring.total_sgd
+        recur_currency_rows: list[Any] = recurring.by_currency
+        month_salary: float = salary_repo.active_total(month_start, month_end)
 
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
@@ -280,28 +207,18 @@ def _send_budget_alert_emails(
     period = f"{year}-{month}"
     sent_at = datetime.now().isoformat(timespec="seconds")
     try:
-        new_alerts: list[dict[str, Any]] = []
-        with closing(get_db(year)) as conn:
-            cursor = conn.cursor()
-            for alert in alerts:
-                cursor.execute(
-                    "INSERT OR IGNORE INTO budget_alert_log "
-                    "(category, period, threshold, sent_at) VALUES (?, ?, ?, ?)",
-                    (alert["category"], period, threshold, sent_at),
-                )
-                if cursor.rowcount == 1:
-                    new_alerts.append(alert)
-            conn.commit()
-            if not new_alerts:
-                return
-            if not send_budget_alert_email(new_alerts):
-                # Email failed to send: roll back the log rows so the next
-                # dashboard load can retry instead of silently dropping alerts.
-                cursor.executemany(
-                    "DELETE FROM budget_alert_log WHERE category = ? AND period = ?",
-                    [(a["category"], period) for a in new_alerts],
-                )
-                conn.commit()
+        new_categories = set(
+            budget_repo.record_alerts(
+                year, period, threshold, sent_at, [a["category"] for a in alerts]
+            )
+        )
+        new_alerts = [a for a in alerts if a["category"] in new_categories]
+        if not new_alerts:
+            return
+        if not send_budget_alert_email(new_alerts):
+            # Email failed to send: roll back the log rows so the next
+            # dashboard load can retry instead of silently dropping alerts.
+            budget_repo.forget_alerts(year, period, [a["category"] for a in new_alerts])
     except sqlite3.DatabaseError:
         logger.exception("Failed to record/send budget alerts")
 
@@ -410,21 +327,13 @@ def expenses_list() -> ResponseReturnValue:
     per_page = 20
 
     try:
-        rows, columns = _query_filtered_expenses(
+        rows, columns = expense_repo.filtered_expenses(
             year_int,
             month=month or None,
             category=category or None,
             q=q or None,
         )
-
-        with read_db(year_int) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT DISTINCT category FROM expenses "
-                "WHERE strftime('%Y', date) = ? ORDER BY category",
-                (str(year_int),),
-            )
-            categories = [r[0] for r in cursor.fetchall()]
+        categories = expense_repo.categories(year_int)
 
         total = len(rows)
         total_pages = max(1, math.ceil(total / per_page))

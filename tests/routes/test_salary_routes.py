@@ -88,7 +88,7 @@ def test_add_salary_error(logged_in_client, monkeypatch):
     from unittest.mock import patch
 
     with patch(
-        "routes.salary_routes.get_db",
+        "repository.salary.get_db",
         side_effect=_sqlite3.DatabaseError("Mocked DB error"),
     ):
         resp = seed_salary(logged_in_client)
