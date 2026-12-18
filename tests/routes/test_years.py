@@ -79,14 +79,17 @@ def test_budgets_get_missing_year_creates_no_file(logged_in_client, tmp_db_dir):
     assert _db_files(tmp_db_dir) == before
 
 
-def test_custom_plot_huge_range_is_rejected(logged_in_client, tmp_db_dir):
-    """A range spanning more than 10 years returns 400 and creates no files."""
+def test_custom_plot_long_range_is_allowed(logged_in_client, tmp_db_dir):
+    """A multi-decade range renders (no year cap) and creates no extra files."""
+    seed_expense(logged_in_client, date="2001-06-15", price=3.0)
+    seed_expense(logged_in_client, date="2025-06-15", price=4.0)
     before = _db_files(tmp_db_dir)
     resp = logged_in_client.get(
         "/plot_custom_expenditure?start_date=2000-01-01&end_date=2026-01-01"
     )
-    assert resp.status_code == 400
-    assert "at most 10 years" in resp.json["error"]
+    assert resp.status_code == 200
+    assert b"2001-06-15" in resp.data
+    assert b"2025-06-15" in resp.data
     assert _db_files(tmp_db_dir) == before
 
 

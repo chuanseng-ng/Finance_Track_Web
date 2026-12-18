@@ -18,8 +18,6 @@ plot_bp = Blueprint("plot", __name__)
 
 logger = logging.getLogger(__name__)
 
-# Longest custom range, in calendar years spanned (inclusive), to bound work.
-MAX_CUSTOM_RANGE_YEARS = 10
 
 # Design-system accent (--ft-accent in static/css/app.css, light theme).
 ACCENT_COLOR = "#059669"
@@ -128,14 +126,11 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             return jsonify({"error": "Dates must be YYYY-MM-DD"}), 400
         if end < start:
             return jsonify({"error": "end_date must not be before start_date"}), 400
-        if end.year - start.year + 1 > MAX_CUSTOM_RANGE_YEARS:
-            return jsonify(
-                {"error": f"Date range may span at most {MAX_CUSTOM_RANGE_YEARS} years"}
-            ), 400
         start_date = start.strftime("%Y-%m-%d")
         end_date = end.strftime("%Y-%m-%d")
 
-        # Read-only and batched: missing year files are skipped, never created.
+        # One indexed, read-only GROUP BY over finance.db (idx_expenses_date), so
+        # the range needs no cap: the result has at most one point per day.
         rows = expense_repo.range_daily_totals(start_date, end_date)
         dates = [r[0] for r in rows]
         expenses = [r[1] for r in rows]

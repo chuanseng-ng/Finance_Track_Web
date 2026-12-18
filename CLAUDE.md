@@ -331,8 +331,8 @@ the data dir and the process uid/gid if it cannot be written.
 **Phase 2 changes (Data & Correctness):**
 - **Multi-year reads**: dashboard recurring/salary lookups and the custom-range plot
   query the single `finance.db` by date range (the per-year files and their ATTACH
-  batching are gone). The custom-range plot still rejects ranges spanning more than
-  `MAX_CUSTOM_RANGE_YEARS = 10` years.
+  batching are gone). The custom-range plot has no span cap (it validates only
+  `start <= end`); `range_daily_totals()` is one indexed `GROUP BY date` query.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
