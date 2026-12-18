@@ -400,6 +400,28 @@ h3 {
     border-left: 4px solid var(--ft-accent);
 }
 
+/* A row put back by Undo briefly glows in the accent colour (undo.js). The
+   tint is an inset box-shadow on the cells, the same way Bootstrap paints
+   table row colours, so it fades smoothly over striped and hover rows. */
+@keyframes ft-row-restored {
+    from {
+        box-shadow: inset 0 0 0 9999px rgba(var(--ft-accent-rgb), 0.28);
+    }
+    to {
+        box-shadow: inset 0 0 0 9999px rgba(var(--ft-accent-rgb), 0);
+    }
+}
+
+.ft-row-restored > * {
+    animation: ft-row-restored 1.6s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ft-row-restored > * {
+        animation: none;
+    }
+}
+
 /* ----------------------------------------------------------------------------
  * Small layout utilities (replacing scattered inline styles)
  * ------------------------------------------------------------------------- */

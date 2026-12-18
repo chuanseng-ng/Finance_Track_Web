@@ -455,8 +455,12 @@ the data dir and the process uid/gid if it cannot be written.
   `deleted_at` cleared), so restore can never conflict; a stale Undo then gets 404.
 - **UI** (`static/undo.js`, loaded by `base.html`): delete buttons carry
   `data-ft-delete` (URL), `data-ft-year`, `data-ft-confirm`, `data-ft-label`; a delegated
-  click handler POSTs, removes the row and shows a Bootstrap toast (`.ft-toast` in
-  `app.css`) whose Undo POSTs `restore_url` and reloads. `/deleted` uses
+  click handler POSTs, swaps the row for an invisible comment-node placeholder and
+  shows a Bootstrap toast (`.ft-toast` in `app.css`). Its Undo POSTs `restore_url`
+  and puts the same `<tr>` back at the placeholder (no reload: scroll, filters and
+  page kept), with a short `.ft-row-restored` highlight (off under
+  `prefers-reduced-motion`); it only falls back to a reload if the placeholder is
+  gone. Counts/totals on the page are not live-updated on delete or undo. `/deleted` uses
   `data-ft-restore` / `data-ft-purge`. No inline event handlers in this code.
 
 ## Docker
