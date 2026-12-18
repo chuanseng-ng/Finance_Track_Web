@@ -51,7 +51,7 @@ A simple web-based personal finance tracker built with Flask.
 - `/healthz` liveness endpoint with Docker `HEALTHCHECK`
 - Forward-only schema migration runner (no manual DB surgery needed)
 - Hot-reloadable config — API key and admin credentials re-read without restart
-- Single consolidated CI workflow (matrix: Python 3.10–3.13, plus a Docker build-and-probe smoke test)
+- Single consolidated CI workflow (matrix: Python 3.11–3.15, plus a Docker build-and-probe smoke test)
 - Strict `mypy` type checking and `ruff` lint/format in CI
 - Pre-commit hooks (`ruff`, `ruff-format`, whitespace/EOF/yaml/toml checks)
 - Real-SQLite integration tests for the route + DB layer (no `get_db` mocks)
