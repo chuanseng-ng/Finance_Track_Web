@@ -40,6 +40,9 @@ A simple web-based personal finance tracker built with Flask.
 - Admin panel with session-based auth and date-range pre-filtering
 - Expense list with search, category filter, and pagination
 - Inline edit/delete from the expense list
+- Undo for deletes: deleting an expense, recurring expense or budget shows an **Undo**
+  toast; a **Recently deleted** page (navbar) lists deleted rows with Restore and
+  Delete permanently buttons. Deleted rows are removed for good after 30 days
 - Per-category breakdown donut on the dashboard
 - Per-category monthly budgets with dashboard progress bars
 - CSV/XLSX export of the filtered expense table
@@ -149,6 +152,14 @@ again.
   `schema_meta` `money_unit = cents` marker; if a migration ever finds data whose unit
   it cannot tell, it refuses to run (requests and `/healthz` fail, and the log names
   the file and table) rather than risk a 100x error. Restore the file from a backup.
+- **Deletes are soft for 30 days.** Deleting an expense, recurring expense or budget
+  only marks it (`deleted_at`, schema migration v4); it disappears from every total,
+  list, export, chart and alert, and can be restored from **Recently deleted**
+  (`/deleted`). Rows deleted more than 30 days ago are removed permanently at startup
+  and whenever the dashboard or `/deleted` is opened. Re-adding a deleted budget's
+  category for the same year revives that budget with the new amount. Re-importing an
+  Excel workbook brings deleted rows back as new rows (the import's duplicate check
+  only looks at rows that are not deleted).
 
 ## Configuration
 
@@ -410,11 +421,11 @@ Note: Only the latest 5 version histories are kept.
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V5.1 | Undo for deletes | Soft delete (`deleted_at`, migration v4) for expenses, recurring expenses and budgets; Undo toast after a delete; `/deleted` "Recently deleted" page with Restore / Delete permanently; automatic purge after 30 days |
 | V5.0 | Refined-fintech design system | Custom `static/css/app.css` with `--ft-*` design tokens (light/dark) re-mapping Bootstrap variables, Space Grotesk + Inter fonts, emerald accent, hero metrics; `_macros.html` form macros dedupe the dashboard quick-add forms; inline styles extracted to classes |
 | V4.9 | Phase 4 Dark mode | Shared `base.html` layout for all templates, navbar light/dark toggle persisted in `localStorage` via `static/theme.js`, transparent theme-aware Plotly charts |
 | V4.4 | Phase 3 Engineering / CI | Consolidated CI workflow (Python 3.10/3.11/3.12), `pyproject.toml` as sole dependency source, strict `mypy` across `src/`, `pre-commit` hooks, real-SQLite integration tests replacing route-layer mocks |
 | V4.3 | Phase 2 Data & Correctness | Multi-year ATTACH for recurring/salary/custom-plot reads, hand-rolled `PRAGMA user_version` migration runner, `/healthz` endpoint with Docker `HEALTHCHECK`, lazy config accessors (`get_api_url` / `get_admin_credentials`) |
-| V4.2 | Phase 1 Core UX | Expense list with search/filter/pagination, inline edit/delete, per-category breakdown chart, monthly budget management with progress bars, CSV/XLSX export |
 
 ## References
 
