@@ -31,6 +31,7 @@ from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.trash_routes import purge_expired_quietly
+from setup.charts import figure_html
 from setup.notify import send_budget_alert_email
 from setup.setup_db import month_filter, validate_year
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
@@ -133,7 +134,7 @@ def index() -> ResponseReturnValue:
                 plot_bgcolor="rgba(0,0,0,0)",
                 height=300,
             )
-            category_chart_html = fig.to_html(full_html=False, include_plotlyjs=False)
+            category_chart_html = figure_html(fig)
         else:
             category_chart_html = None
 

@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
+from setup.charts import figure_html
 from setup.setup_db import month_filter, validate_year
 
 plot_bp = Blueprint("plot", __name__)
@@ -58,9 +59,7 @@ def plot_expenditure() -> ResponseReturnValue:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
         )
-        month_plot_html: str = month_fig.to_html(
-            full_html=False, include_plotlyjs=False
-        )
+        month_plot_html = figure_html(month_fig)
 
         month_names = [
             "Jan",
@@ -100,7 +99,7 @@ def plot_expenditure() -> ResponseReturnValue:
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
         )
-        year_plot_html: str = year_fig.to_html(full_html=False, include_plotlyjs=False)
+        year_plot_html = figure_html(year_fig)
 
         return render_template(
             "graph_plot.html",
@@ -164,7 +163,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
             plot_bgcolor="rgba(0,0,0,0)",
         )
 
-        plot_html: str = fig.to_html(full_html=False, include_plotlyjs=False)
+        plot_html = figure_html(fig)
 
         return render_template(
             "custom_plot.html",
@@ -209,7 +208,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
                 plot_bgcolor="rgba(0,0,0,0)",
             )
 
-        plot_html = fig.to_html(full_html=False, include_plotlyjs=False)
+        plot_html = figure_html(fig)
         return render_template(
             "category_breakdown.html",
             plot_html=plot_html,
