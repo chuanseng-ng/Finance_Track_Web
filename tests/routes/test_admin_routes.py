@@ -6,12 +6,16 @@ from unittest.mock import patch
 from tests.routes.conftest import seed_expense
 
 
-def test_file_not_found():
+def test_file_not_found(monkeypatch):
     """get_admin_credentials returns (None, None) when config is missing."""
-    with patch("builtins.open", side_effect=FileNotFoundError):
-        from routes.admin_routes import get_admin_credentials
+    import routes.admin_routes as admin_routes
 
-        username, password_hash = get_admin_credentials()
+    for name in ("FINANCE_ADMIN_USERNAME", "FINANCE_ADMIN_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("FINANCE_ADMIN_PASSWORD_HASH", raising=False)
+    monkeypatch.setattr(admin_routes, "_CREDENTIALS_CACHE", {})
+    with patch("builtins.open", side_effect=FileNotFoundError):
+        username, password_hash = admin_routes.get_admin_credentials()
     assert username is None
     assert password_hash is None
 

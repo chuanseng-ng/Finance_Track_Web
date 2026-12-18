@@ -22,6 +22,12 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from setup.config import (
+    admin_env_key,
+    config_file_key,
+    resolve_admin_credentials,
+    warn_plaintext_password,
+)
 from setup.money import rows_money_to_dollars
 from setup.setup_db import get_db
 
@@ -30,24 +36,39 @@ admin_bp = Blueprint("admin", __name__)
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
 
+# Last resolved credentials, keyed on the config file's (mtime, size) and the
+# admin env vars, so a plaintext password is hashed once rather than on every
+# request while edits to user_config.yaml still take effect without a restart.
+_CREDENTIALS_CACHE: dict[tuple[object, ...], tuple[str | None, str | None]] = {}
+
+
 def get_admin_credentials() -> tuple[str | None, str | None]:
-    """Return (username, password_hash) read fresh from user_config.yaml.
+    """Return (username, password_hash) from env vars or user_config.yaml.
+
+    Env vars (``FINANCE_ADMIN_USERNAME``, ``FINANCE_ADMIN_PASSWORD_HASH``,
+    ``FINANCE_ADMIN_PASSWORD``) win over the YAML. A stored hash
+    (``admin_password_hash``) is used as-is; a plaintext ``admin_password`` is
+    hashed once per config change and logs a deprecation warning.
 
     Returns (None, None) when the config file is absent or credentials are unset.
-    Reading fresh on each call means a config change takes effect without restart.
     """
+    key = (config_file_key(CONFIG_PATH), *admin_env_key())
+    cached = _CREDENTIALS_CACHE.get(key)
+    if cached is not None:
+        return cached
     try:
         with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
-            config: dict[str, Any] = yaml.safe_load(fh)
-        username: str | None = config.get("admin_username") or None
-        password: str | None = config.get("admin_password") or None
+            config: dict[str, Any] = yaml.safe_load(fh) or {}
     except FileNotFoundError:
-        username = None
-        password = None
-    return (
-        username,
-        generate_password_hash(password) if password else None,
-    )
+        config = {}
+    username, password_hash, plaintext = resolve_admin_credentials(config)
+    if password_hash is None and plaintext is not None:
+        warn_plaintext_password()
+        password_hash = generate_password_hash(plaintext)
+    result = (username, password_hash)
+    _CREDENTIALS_CACHE.clear()
+    _CREDENTIALS_CACHE[key] = result
+    return result
 
 
 @admin_bp.route("/login", methods=["GET", "POST"])
