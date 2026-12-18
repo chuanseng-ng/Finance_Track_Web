@@ -11,7 +11,7 @@ def _recurring_row(tmp_db_dir, year=2025):
     with closing(sqlite3.connect(str(tmp_db_dir / "finance.db"))) as conn:
         return conn.execute(
             "SELECT id, end_date, ori_price, currency, price_sgd"
-            " FROM recurring_expenses"
+            " FROM recurring_expenses WHERE deleted_at IS NULL"
         ).fetchone()
 
 
@@ -188,13 +188,18 @@ def test_edit_recurring_no_json(logged_in_client):
 
 
 def test_delete_recurring_success(logged_in_client, tmp_db_dir):
-    """Deleting a recurring expense removes the row."""
+    """Deleting a recurring expense soft-deletes it (hidden, restorable)."""
     seed_recurring(logged_in_client)
     rec_id = _recurring_row(tmp_db_dir)[0]
 
     resp = logged_in_client.post(f"/recurring/{rec_id}/delete", json={"year": 2025})
     assert resp.status_code == 200
-    assert resp.json == {"success": True}
+    assert resp.json == {
+        "success": True,
+        "id": rec_id,
+        "type": "recurring",
+        "restore_url": f"/recurring/{rec_id}/restore",
+    }
     assert _recurring_row(tmp_db_dir) is None
 
 

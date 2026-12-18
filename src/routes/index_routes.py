@@ -30,6 +30,7 @@ from repository import budgets as budget_repo
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
+from routes.trash_routes import purge_expired_quietly
 from setup.notify import send_budget_alert_email
 from setup.setup_db import month_filter, validate_year
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
@@ -42,6 +43,9 @@ logger = logging.getLogger(__name__)
 @index_bp.route("/")
 def index() -> ResponseReturnValue:
     """Function to render the index page"""
+    # Permanently remove rows soft-deleted more than RETENTION_DAYS ago (cheap
+    # read-only probe when nothing is due; failures are logged, not raised).
+    purge_expired_quietly()
     try:
         current_year = datetime.now().year
         current_month = datetime.now().strftime("%m")

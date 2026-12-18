@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from contextlib import closing
 
-from repository.common import Money
+from repository.common import Money, deleted_stamp, live_where
 from setup.money import from_cents, to_cents
 from setup.setup_db import database_exists, get_db, read_db
 
@@ -16,7 +16,8 @@ def list_budgets(year: int, ordered: bool = True) -> list[tuple[int, str, float]
     ``ordered`` sorts by category; otherwise rows come in insertion order.
     Read-only: with no database yet this returns no rows.
     """
-    sql = "SELECT id, category, monthly_amount FROM budgets WHERE year = ?"
+    where = live_where("year = ?")
+    sql = f"SELECT id, category, monthly_amount FROM budgets WHERE {where}"
     sql += " ORDER BY category" if ordered else " ORDER BY id"
     with read_db() as conn:
         return [
@@ -25,25 +26,36 @@ def list_budgets(year: int, ordered: bool = True) -> list[tuple[int, str, float]
 
 
 def upsert_budget(year: int, category: str, monthly_amount: Money) -> None:
-    """Create or replace ``category``'s monthly budget for ``year``."""
+    """Create or replace ``category``'s monthly budget for ``year``.
+
+    ``UNIQUE (year, category)`` also covers soft-deleted rows, so re-adding a
+    category whose budget is in "Recently deleted" revives that row (same id,
+    ``deleted_at`` cleared) with the new amount instead of inserting a second
+    one; it then no longer appears under "Recently deleted".
+    """
     cents = to_cents(monthly_amount)
     with closing(get_db()) as conn:
         conn.execute(
             "INSERT INTO budgets (year, category, monthly_amount) VALUES (?, ?, ?) "
             "ON CONFLICT(year, category) DO UPDATE "
-            "SET monthly_amount = excluded.monthly_amount",
+            "SET monthly_amount = excluded.monthly_amount, deleted_at = NULL",
             (year, category, cents),
         )
         conn.commit()
 
 
 def delete_budget(year: int, budget_id: int) -> bool:
-    """Delete ``year``'s budget ``budget_id``; return False when there is none."""
+    """Soft-delete ``year``'s budget ``budget_id`` (set ``deleted_at``).
+
+    Returns False when there is no such live budget.
+    """
     if not database_exists():
         return False
     with closing(get_db()) as conn:
         cursor = conn.execute(
-            "DELETE FROM budgets WHERE id = ? AND year = ?", (budget_id, year)
+            f"UPDATE budgets SET deleted_at = ? WHERE id = ? AND "
+            f"{live_where('year = ?')}",
+            (deleted_stamp(), budget_id, year),
         )
         if cursor.rowcount == 0:
             return False

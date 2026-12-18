@@ -9,6 +9,7 @@ from typing import IO, Any
 
 import pandas as pd
 
+from repository.common import LIVE
 from setup.money import to_cents
 from setup.setup_db import get_db
 
@@ -78,6 +79,10 @@ def update_database_from_excel(source: ExcelSource) -> None:
     - recurring: category, item, location, price and start_date;
     - expenses: date (as YYYY-MM-DD), category, item, location and SGD price.
       Two genuinely identical same-day purchases therefore collapse into one.
+    Only live rows count: a row that was deleted (and sits in "Recently
+    deleted") does not block its re-import, so importing a workbook always
+    makes its rows visible again, whether or not the deleted copy has been
+    purged yet. (Restore the deleted copy instead to keep its id.)
 
     Args:
         source: An uploaded file object (preferred) or a path to the workbook.
@@ -126,7 +131,8 @@ def _import_recurring(cursor: Any, excel_data: pd.ExcelFile) -> None:
         cursor.execute(
             "SELECT COUNT(*) FROM recurring_expenses WHERE"
             " category = ? AND item = ? AND location = ?"
-            " AND ori_price = ? AND start_date = ?",
+            " AND ori_price = ? AND start_date = ?"
+            f" AND {LIVE}",
             (
                 row["Category"],
                 row["Item"],
@@ -190,7 +196,8 @@ def _import_month(cursor: Any, excel_data: pd.ExcelFile, sheet_name: str) -> Non
         cursor.execute(
             "SELECT COUNT(*) FROM expenses WHERE"
             " category = ? AND item = ? AND location = ?"
-            " AND substr(date, 1, 10) = ? AND price_sgd = ?",
+            " AND substr(date, 1, 10) = ? AND price_sgd = ?"
+            f" AND {LIVE}",
             (row["Category"], row["Item"], row["Location"], iso_date, price_sgd_cents),
         )
         if cursor.fetchone()[0] == 0:

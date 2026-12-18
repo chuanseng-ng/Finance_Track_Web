@@ -264,3 +264,31 @@ def test_import_rolls_back_on_error(tmp_db_dir, mock_excel_file):
             update_database_from_excel(mock_excel_file)
     assert _rows("SELECT id FROM recurring_expenses") == []
     assert _rows("SELECT id FROM expenses") == []
+
+
+def test_reimport_brings_back_deleted_rows(tmp_db_dir, mock_excel_file):
+    """Dedupe only considers live rows: a soft-deleted row is imported again."""
+    update_database_from_excel(mock_excel_file)
+    conn = get_db()
+    conn.execute(
+        "UPDATE expenses SET deleted_at = '2026-01-01 00:00:00' "
+        "WHERE item = 'Groceries'"
+    )
+    conn.execute(
+        "UPDATE recurring_expenses SET deleted_at = '2026-01-01 00:00:00' "
+        "WHERE item = 'Electricity'"
+    )
+    conn.commit()
+    conn.close()
+
+    update_database_from_excel(mock_excel_file)
+
+    assert _rows(
+        "SELECT deleted_at IS NULL FROM expenses WHERE item = 'Groceries' ORDER BY id"
+    ) == [(0,), (1,)]
+    assert _rows(
+        "SELECT deleted_at IS NULL FROM recurring_expenses "
+        "WHERE item = 'Electricity' ORDER BY id"
+    ) == [(0,), (1,)]
+    # Rows that stayed live are still deduped.
+    assert len(_rows("SELECT id FROM expenses WHERE item = 'Bus Fare'")) == 1
