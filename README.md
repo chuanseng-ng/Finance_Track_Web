@@ -220,6 +220,38 @@ ruff check        # lint
 ruff format       # format
 ```
 
+### End-to-end browser tests
+
+`tests/e2e/` drives the real UI in Chromium with
+[Playwright](https://playwright.dev/python/) (pytest-playwright): login gate,
+dashboard quick-add, expense edit/move/delete, budgets and the alert banner,
+recurring expenses, CSV export, the admin edit grid, and dark mode + charts.
+Each run starts the app on a free localhost port with a temporary data
+directory and no exchange-rate API key (amounts are stored as SGD, no network
+calls). Any uncaught JavaScript error on a page fails the test.
+
+They are marked `e2e` and **excluded from the default `pytest` run**, so
+`pytest tests` / `make test` need no browser. To run them:
+
+```sh
+python -m playwright install chromium   # once; add --with-deps on a fresh Linux box
+pytest -m e2e tests/e2e -v              # or: make e2e
+pytest -m e2e tests/e2e --headed        # watch the browser
+pytest -m e2e tests/e2e --tracing retain-on-failure  # traces in test-results/
+```
+
+Optional environment variables for restricted machines:
+
+- `E2E_CHROMIUM_PATH=/path/to/chrome` launches an existing Chromium instead of
+  the one `playwright install` downloads.
+- `E2E_CDN_DIR=/path/to/node_modules` serves the pages' CDN assets (Bootstrap,
+  jQuery, DataTables) from local copies when the CDNs are unreachable; Google
+  Fonts get empty CSS. Create it with
+  `npm install bootstrap@5.3.2 jquery@3.6.0 datatables.net@1.13.4 datatables.net-dt@1.13.4`
+  in a scratch directory and point the variable at its `node_modules`.
+
+CI runs them in a separate `e2e` job and uploads traces/screenshots on failure.
+
 ## Docker Setup
 
 **Build:**
