@@ -1,6 +1,14 @@
 """Unit tests for the integer-cents money helpers."""
 
-from setup.money import MONEY_COLUMNS, from_cents, rows_money_to_dollars, to_cents
+import pytest
+
+from setup.money import (
+    MONEY_COLUMNS,
+    from_cents,
+    rows_money_to_dollars,
+    to_cents,
+    to_positive_cents,
+)
 
 
 def test_to_cents_basic():
@@ -47,3 +55,33 @@ def test_money_columns_excludes_threshold():
     assert "threshold" not in MONEY_COLUMNS
     assert "price" in MONEY_COLUMNS
     assert "monthly_amount" in MONEY_COLUMNS
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["abc", "", "  ", None, True, "NaN", "nan", "Infinity", "-inf", "1e400", "1,000"],
+)
+def test_to_cents_rejects_malformed_or_non_finite(bad):
+    """Malformed, non-finite or overflowing input raises ValueError (not
+    decimal.InvalidOperation), so routes can return a 400."""
+    with pytest.raises(ValueError):
+        to_cents(bad)
+
+
+def test_to_cents_accepts_numeric_strings():
+    """Numeric strings (with surrounding whitespace) still convert."""
+    assert to_cents(" 12.345 ") == 1235
+    assert to_cents("-4.5") == -450
+
+
+@pytest.mark.parametrize("bad", [0, "0", -1, "-0.01", "0.004"])
+def test_to_positive_cents_rejects_non_positive(bad):
+    """Amounts that round to <= 0 cents are rejected."""
+    with pytest.raises(ValueError):
+        to_positive_cents(bad)
+
+
+def test_to_positive_cents_ok():
+    """Positive amounts convert like to_cents."""
+    assert to_positive_cents("0.005") == 1
+    assert to_positive_cents(10) == 1000

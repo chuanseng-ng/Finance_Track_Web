@@ -11,7 +11,7 @@ excluded from :data:`MONEY_COLUMNS`.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 # Column names (across all tables) that hold money as integer cents.
@@ -20,9 +20,39 @@ MONEY_COLUMNS: frozenset[str] = frozenset(
 )
 
 
+# Largest magnitude that fits a signed 64-bit SQLite INTEGER.
+_MAX_CENTS = 2**63 - 1
+
+
 def to_cents(value: float | int | str) -> int:
-    """Convert a dollar amount to integer cents, rounding half-up to the cent."""
-    return int(Decimal(str(value)).scaleb(2).to_integral_value(rounding=ROUND_HALF_UP))
+    """Convert a dollar amount to integer cents, rounding half-up to the cent.
+
+    Raises ValueError for anything that is not a finite number (``"abc"``,
+    ``""``, ``None``, booleans, ``NaN``, ``Infinity``) or that would overflow
+    an SQLite INTEGER, so routes can map bad input to a 400.
+    """
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"Invalid amount: {value!r}")
+    try:
+        amount = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        raise ValueError(f"Invalid amount: {value!r}") from None
+    if not amount.is_finite():
+        raise ValueError(f"Invalid amount: {value!r}")
+    if amount.adjusted() > 17:  # cheap guard before materialising a huge int
+        raise ValueError(f"Amount out of range: {value!r}")
+    cents = int(amount.scaleb(2).to_integral_value(rounding=ROUND_HALF_UP))
+    if abs(cents) > _MAX_CENTS:
+        raise ValueError(f"Amount out of range: {value!r}")
+    return cents
+
+
+def to_positive_cents(value: float | int | str) -> int:
+    """Like :func:`to_cents`, but also reject amounts that round to <= 0 cents."""
+    cents = to_cents(value)
+    if cents <= 0:
+        raise ValueError(f"Amount must be greater than zero: {value!r}")
+    return cents
 
 
 def from_cents(cents: int | float | None) -> float:
