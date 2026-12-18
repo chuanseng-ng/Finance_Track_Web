@@ -22,23 +22,65 @@ def test_delete_expense_then_undo(logged_in_page: Page) -> None:
     page = logged_in_page
     before = dashboard_spending(page)
     add_expense_via_dashboard(page, item="Kite", price="21.00", location="Beach")
+    add_expense_via_dashboard(page, item="Yoyo", price="3.00", location="Beach")
 
     open_expenses(page)
+    rows = page.locator("tbody tr")
     row = expense_row(page, "Kite")
     expect(row).to_have_count(1)
+    position = [t.strip() for t in rows.all_inner_texts()].index(
+        row.inner_text().strip()
+    )
+    url = page.url
+    # A marker on window survives only if Undo does not reload the page.
+    page.evaluate("window.__ftNoReload = true")
+
     # The confirm() dialog is accepted by the page fixture.
     row.get_by_role("button", name="Delete").click()
     expect(row).to_have_count(0)
 
     toast = page.locator(".toast", has_text="Expense deleted.")
     expect(toast).to_be_visible()
-    with page.expect_navigation():
-        toast.get_by_role("button", name="Undo").click()
+    toast.get_by_role("button", name="Undo").click()
 
     restored = expense_row(page, "Kite")
     expect(restored).to_have_count(1)
     expect(restored.locator(".cell-price")).to_have_text("21.00")
-    assert dashboard_spending(page) == pytest.approx(before + 21.0)
+    expect(page.locator(".toast", has_text="Restored.")).to_be_visible()
+    expect(toast).to_have_count(0)
+    assert page.evaluate("window.__ftNoReload") is True, "Undo reloaded the page"
+    assert page.url == url
+    texts = [t.strip() for t in rows.all_inner_texts()]
+    assert texts.index(restored.inner_text().strip()) == position
+
+    # Restored on the server too: it survives a reload and counts in totals.
+    page.reload()
+    expect(expense_row(page, "Kite")).to_have_count(1)
+    assert dashboard_spending(page) == pytest.approx(before + 24.0)
+
+
+def test_undo_restores_budget_without_reload(logged_in_page: Page) -> None:
+    page = logged_in_page
+    page.goto("/budgets")
+    page.locator("#b-category").fill("UndoGifts")
+    page.locator("#b-amount").fill("75")
+    with page.expect_navigation():
+        page.get_by_role("button", name="Save Budget").click()
+
+    row = page.locator("#budget-table-body tr", has_text="UndoGifts")
+    expect(row).to_have_count(1)
+    page.evaluate("window.__ftNoReload = true")
+    row.get_by_role("button", name="Delete").click()
+    expect(row).to_have_count(0)
+
+    page.locator(".toast", has_text="deleted.").get_by_role(
+        "button", name="Undo"
+    ).click()
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text("75.00")
+    assert page.evaluate("window.__ftNoReload") is True, "Undo reloaded the page"
+    page.reload()
+    expect(row).to_have_count(1)
 
 
 def test_delete_expense_then_restore_from_recently_deleted(

@@ -5,8 +5,10 @@
 //
 //   <button data-ft-delete="/expense/3/delete" data-ft-year="2025"
 //           data-ft-confirm="Delete this expense?" data-ft-label="Expense">
-//     POSTs {year} with the CSRF header, removes the button's <tr> and shows a
-//     toast whose Undo button POSTs the response's restore_url and reloads.
+//     POSTs {year} with the CSRF header, takes the button's <tr> out of the
+//     table (leaving an invisible placeholder where it was) and shows a toast
+//     whose Undo button POSTs the response's restore_url and puts the same
+//     <tr> back in place: no page reload, scroll position and filters kept.
 //   <button data-ft-restore="/expense/3/restore">   (Recently deleted page)
 //   <button data-ft-purge="/deleted/expense/3/purge" data-ft-confirm="...">
 (function () {
@@ -39,8 +41,14 @@
         return el;
     }
 
+    // Rows taken out by a delete, keyed by their toast's Undo button:
+    // {row, placeholder}. The placeholder is a comment node, so it is
+    // invisible to CSS and selectors but keeps the row's exact position.
+    var removedRows = new WeakMap();
+
     // Show a toast with `message` and, when restoreUrl is given, an Undo button.
-    function showToast(message, restoreUrl) {
+    // `removed` ({row, placeholder}) is the row the Undo button puts back.
+    function showToast(message, restoreUrl, removed) {
         var toast = document.createElement('div');
         toast.className = 'toast ft-toast align-items-center';
         toast.setAttribute('role', 'status');
@@ -60,6 +68,7 @@
             undo.className = 'btn btn-sm btn-success ms-auto';
             undo.textContent = 'Undo';
             undo.setAttribute('data-ft-undo', restoreUrl);
+            if (removed) removedRows.set(undo, removed);
             row.appendChild(undo);
         }
         var close = document.createElement('button');
@@ -89,10 +98,24 @@
             window.alert(result.data.error || 'Delete failed.');
             return;
         }
+        var removed = null;
         var tr = btn.closest('tr');
-        if (tr) tr.remove();
+        if (tr) {
+            var placeholder = document.createComment('ft-deleted-row');
+            tr.replaceWith(placeholder);
+            removed = {row: tr, placeholder: placeholder};
+        }
         var label = btn.getAttribute('data-ft-label') || 'Item';
-        showToast(label + ' deleted.', result.data.restore_url);
+        showToast(label + ' deleted.', result.data.restore_url, removed);
+    }
+
+    function hideToast(toast) {
+        if (!toast) return;
+        if (window.bootstrap && window.bootstrap.Toast) {
+            window.bootstrap.Toast.getOrCreateInstance(toast).hide();
+        } else {
+            toast.remove();
+        }
     }
 
     async function onUndo(btn) {
@@ -103,8 +126,25 @@
             window.alert(result.data.error || 'Undo failed.');
             return;
         }
-        // Reload so totals and the row's position render as before the delete.
-        window.location.reload();
+        var removed = removedRows.get(btn);
+        if (!removed || !removed.placeholder.isConnected) {
+            // The row's place in the page is gone (should not happen without a
+            // navigation); fall back to re-rendering from the server.
+            window.location.reload();
+            return;
+        }
+        removedRows.delete(btn);
+        removed.placeholder.replaceWith(removed.row);
+        // Brief highlight so the reappearing row is easy to spot
+        // (app.css; skipped under prefers-reduced-motion).
+        removed.row.classList.remove('ft-row-restored');
+        void removed.row.offsetWidth; // restart the animation on repeat undos
+        removed.row.classList.add('ft-row-restored');
+        removed.row.addEventListener('animationend', function () {
+            removed.row.classList.remove('ft-row-restored');
+        }, {once: true});
+        hideToast(btn.closest('.toast'));
+        showToast('Restored.', null);
     }
 
     async function onRestoreOrPurge(btn, attr, doneMessage) {
