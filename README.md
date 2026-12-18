@@ -96,9 +96,14 @@ api_key: ""
 # If true and api_key is empty, prices are stored as-is (treated as SGD)
 error_bypass: True
 
-# Admin panel credentials
+# Admin panel credentials. Store a hash, not the password:
+#   cd src && python -m setup.config     # prompts, prints the hash
 admin_username: ""
-admin_password: ""
+admin_password_hash: ""   # quote it, e.g. "scrypt:32768:8:1$..."
+# admin_password: ""      # deprecated plaintext fallback (logs a warning)
+
+# Allow non-localhost access (needed behind a published Docker port)
+allow_remote: false
 
 # Budget alert threshold (percent of budget) that triggers a dashboard alert
 budget_alert_threshold: 90
@@ -113,7 +118,22 @@ smtp_from: ""
 alert_email_to: ""
 ```
 
-`user_config.yaml` is gitignored — do not commit it.
+`user_config.yaml` is gitignored — do not commit it. It is also excluded from
+Docker builds (`.dockerignore`), so it never ends up in an image layer.
+
+**Environment overrides (env wins over the YAML):**
+
+| Variable | Overrides | Notes |
+| --- | --- | --- |
+| `FINANCE_ALLOW_REMOTE` | `allow_remote` | `true`/`false` |
+| `FINANCE_ADMIN_USERNAME` | `admin_username` | |
+| `FINANCE_ADMIN_PASSWORD_HASH` | `admin_password_hash` | werkzeug hash from `python -m setup.config` |
+| `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |
+| `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
+
+At startup the app logs a warning when admin credentials are unset, when
+`allow_remote` is false inside a container, and an error when the data
+directory is not writable.
 
 For stable sessions across restarts, set `FLASK_SECRET_KEY` in the environment; otherwise
 a random key is generated each startup (logging out all active sessions).
@@ -187,28 +207,64 @@ isolated `/opt/venv`; the **runtime** stage copies only that venv plus the app
 source, keeping just the shared runtime libs (`libstdc++`/`libgcc`/`libgomp`).
 This drops the final image from ~1.9 GB to ~645 MB.
 
+Dependencies are installed from `uv.lock` (exact pinned versions with hashes),
+so rebuilding the same commit gives the same image.
+
+**Configure at runtime, never at build time.** `src/cfg/user_config.yaml` is
+excluded from the build context, so secrets are not baked into the image. Pass
+config with `-e` (or bind-mount a YAML read-only, see below). Generate the
+password hash once:
+
+```sh
+docker run --rm -it finance-track-web python -m setup.config
+```
+
 **Run:**
 
 ```sh
-docker run -p 7070:7070 -v finance_data:/app/data finance-track-web
+docker run -d --name finance -p 7070:7070 \
+  -e FINANCE_ALLOW_REMOTE=true \
+  -e FINANCE_ADMIN_USERNAME=admin \
+  -e 'FINANCE_ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...' \
+  -e FLASK_SECRET_KEY="$(openssl rand -hex 32)" \
+  -v finance_data:/app/data \
+  finance-track-web
 ```
 
-App is available at [http://localhost:7070](http://localhost:7070).
+Single-quote the hash so the shell does not expand its `$`. App is available at
+[http://localhost:7070](http://localhost:7070).
 
-The `/app/data` volume persists the SQLite database files across container restarts.
-Set `FLASK_SECRET_KEY` and `FINANCE_DB_DIR` as needed via `-e`.
+The `/app/data` volume persists the SQLite database files across container
+restarts. Set a fixed `FLASK_SECRET_KEY` (otherwise every restart logs everyone
+out). To keep the other settings (API key, SMTP) in a file instead, mount it
+read-only:
+`-v /path/to/user_config.yaml:/app/src/cfg/user_config.yaml:ro`.
 
 > **⚠️ `allow_remote` + published ports:** with the secure default
 > `allow_remote: false`, the localhost guard (`setup/auth.py`) returns **403 for
-> every request** whose source IP isn't `127.0.0.1`/`::1` — *including*
-> `/healthz` and `/login`. When you publish the port (`-p 7070:7070`), browser
-> traffic reaches the app from the Docker bridge gateway (e.g. `172.17.0.1`),
-> which the guard treats as remote, so **every route 403s from your host**. The
-> container's own `HEALTHCHECK` still passes because it calls from inside the
-> container (`127.0.0.1`), so the container reports *healthy* while the UI is
-> unreachable. To use the app through a published port, set
-> **`allow_remote: true`** in `src/cfg/user_config.yaml` before building (or
-> bake/mount a config with it enabled).
+> every request** whose source IP isn't `127.0.0.1`/`::1`, *including*
+> `/healthz` and `/login`. Traffic through a published port (`-p 7070:7070`)
+> comes from the Docker bridge gateway (e.g. `172.17.0.1`), so every route 403s
+> from your host while the container's own `HEALTHCHECK` (which calls from
+> inside) still reports *healthy*. Set `-e FINANCE_ALLOW_REMOTE=true` to use
+> the app through a published port. The startup log warns about this, and the
+> first 403 for each address is logged with the rejected IP.
+
+**Data-directory permissions (`PUID`/`PGID`).** The app runs as `appuser`
+(uid `100`, gid `101`). The container starts as root only long enough for its
+entrypoint (`docker/entrypoint.py`) to `chown` `/app/data` to `PUID:PGID`
+(default `100:101`) when the owner differs, then drops to that uid/gid. A named
+volume needs nothing. For a host-folder bind mount, set `PUID`/`PGID` to the
+folder owner's ids (`id <user>` on the host), e.g.
+`-e PUID=1026 -e PGID=100 -v /srv/finance:/app/data`. If you run with
+`--user`, no chown happens, so make the folder writable yourself
+(`chown -R 100:101 <host dir>`). An unwritable data dir is logged at startup,
+and `/healthz` logs the underlying error and returns 503.
+
+> **Rotate credentials from older images.** Images built before
+> `user_config.yaml` was excluded from the build context contain it in a layer.
+> Rebuild them, delete old copies (registries, `docker save` tarballs), and
+> rotate the admin password, exchange-rate API key and SMTP password they held.
 
 ### Deploying on a Synology NAS
 
@@ -217,31 +273,43 @@ Build the image **on the NAS** so its architecture matches the NAS CPU
 (auto-restart, log/port/volume UI). The first build is slow on NAS hardware
 because some wheels compile from source; later rebuilds are layer-cached.
 
-1. **Prepare config first.** `src/cfg/user_config.yaml` is gitignored and gets
-   baked into the image via `COPY . .`, so it must exist *before* you build.
-   Copy `src/cfg/user_config_copy.yaml` → `user_config.yaml`, fill in
-   `admin_username`/`admin_password` (and `api_key` if using currency
-   conversion), and set **`allow_remote: true`** (required to reach the app
-   through a published NAS port — see the warning above).
+1. **Prepare config outside the image.** Do not create
+   `src/cfg/user_config.yaml` in the build folder (it is excluded from the
+   build anyway). Either use the environment variables below, or copy
+   `src/cfg/user_config_copy.yaml` to a NAS folder such as
+   `/volume1/docker/finance/user_config.yaml`, fill it in, and mount it
+   read-only (step 3).
 2. **Build on the NAS** (SSH in, `cd` into the repo, or use Container Manager's
    *Image → Build* with the project folder as context):
    ```sh
    docker build -t finance-track-web .
    ```
-3. **Run via Container Manager** — create a container from the
+3. **Run via Container Manager**: create a container from the
    `finance-track-web` image with:
    - **Port:** host `7070` → container `7070`
-   - **Volume:** a NAS folder/named volume → **`/app/data`** (only this path —
-     never mount onto `/app` or `/app/src`, which hides `main.py`)
-   - **Environment** `FLASK_SECRET_KEY`: a fixed random string (otherwise
-     sessions/CSRF reset on every restart)
+   - **Volume:** a NAS folder, e.g. `/volume1/docker/finance/data` →
+     **`/app/data`** (only this path: never mount onto `/app` or `/app/src`,
+     which hides `main.py`). Optional second mapping for the config file:
+     `/volume1/docker/finance/user_config.yaml` →
+     `/app/src/cfg/user_config.yaml` (read-only).
+   - **Environment:**
+     - `FINANCE_ALLOW_REMOTE` = `true` (required to reach the app through the
+       published port)
+     - `FINANCE_ADMIN_USERNAME`, `FINANCE_ADMIN_PASSWORD_HASH` (generate the
+       hash with `docker run --rm -it finance-track-web python -m setup.config`)
+     - `FLASK_SECRET_KEY`: a fixed random string (otherwise sessions/CSRF reset
+       on every restart)
+     - `PUID` / `PGID`: the owner of the data folder. Shared folders created in
+       DSM are usually owned by your DSM user (find the ids with `id <user>`
+       over SSH, typically `1026` and `100`). The entrypoint chowns the folder
+       to these ids on start, then drops root.
    - **Auto-restart:** enabled (survives NAS reboots)
+   - Do **not** set a custom user in Container Manager: the entrypoint needs
+     to start as root to fix the folder ownership. If you must, `chown -R`
+     the data folder to that uid/gid yourself.
 
-> **Hot-swappable config (optional):** since config is baked into the image,
-> changing `allow_remote`/credentials later means a rebuild. To avoid that,
-> also mount a host copy of the config over the in-image file (read-only):
-> `-v /volume1/docker/finance/user_config.yaml:/app/src/cfg/user_config.yaml:ro`
-> (in Container Manager, add it as a second volume mapping to that exact path).
+If `/healthz` returns 503 or pages error, check the container log: an
+unwritable `/app/data` is reported at startup with the uid/gid it ran as.
 
 **Where is the built image?** A locally built Docker image is **not a file in
 your repo folder** — it lives in the Docker daemon's storage on the NAS, under
