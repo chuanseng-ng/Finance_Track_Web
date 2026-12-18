@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 from flask import (
     Blueprint,
     flash,
@@ -16,6 +14,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 
 from setup.auth import verify_credentials
+from setup.login_security import safe_next_url
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -28,14 +27,11 @@ def login() -> ResponseReturnValue:
         password = request.form.get("password", "")
         if verify_credentials(username, password):
             session["logged_in"] = True
-            next_url = request.form.get("next") or request.args.get("next") or "/"
-            parsed = urlparse(next_url)
-            if parsed.netloc:
-                next_url = "/"
-            return redirect(next_url)
+            next_url = request.form.get("next") or request.args.get("next")
+            return redirect(safe_next_url(next_url))
         flash("Invalid username or password.", "danger")
 
-    next_url = request.args.get("next", "")
+    next_url = safe_next_url(request.args.get("next"), default="")
     return render_template("login.html", next=next_url)
 
 

@@ -128,6 +128,50 @@ def test_login_next_redirect_blocks_external(mock_creds, client):
     assert response.location == "/"
 
 
+@pytest.mark.parametrize(
+    "malicious_next",
+    [
+        "https:evil.com",
+        "//evil.com",
+        "/\\evil.com",
+        "javascript:alert(1)",
+        "/\t/evil.com",
+        "evil.com",
+    ],
+)
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_next_open_redirect_regressions(mock_creds, client, malicious_next):
+    """Regression for #135: crafted next values never leave the site."""
+    response = client.post(
+        "/login",
+        data={"username": _TEST_USER, "password": _TEST_PASS, "next": malicious_next},
+    )
+    assert response.status_code == 302
+    assert response.location == "/"
+
+
+@patch(
+    "routes.admin_routes.get_admin_credentials", return_value=(_TEST_USER, _TEST_HASH)
+)
+def test_login_next_from_query_string_is_validated(mock_creds, client):
+    """A malicious next in the query string is also rejected."""
+    response = client.post(
+        "/login?next=https:evil.com",
+        data={"username": _TEST_USER, "password": _TEST_PASS},
+    )
+    assert response.status_code == 302
+    assert response.location == "/"
+
+
+def test_login_page_does_not_echo_unsafe_next(client):
+    """GET /login drops an unsafe next instead of rendering it into the form."""
+    response = client.get("/login?next=https:evil.com")
+    assert response.status_code == 200
+    assert b"evil.com" not in response.data
+
+
 # ---------------------------------------------------------------------------
 # Logout
 # ---------------------------------------------------------------------------
