@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Expense Tracker{% endblock %}</title>
-    <script>
+    {#- Inline (not a static file) so it blocks before first paint without an
+        extra request; the CSP nonce lets it run. -#}
+    <script nonce="{{ csp_nonce() }}">
         // Apply the persisted theme before the page paints to avoid a flash of
         // light content when the user has chosen dark mode.
         (function () {
