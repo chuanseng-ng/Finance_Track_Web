@@ -4,6 +4,23 @@
 (function () {
     'use strict';
 
+    // POST helper: returns the parsed JSON reply. A network failure or a
+    // non-JSON body (e.g. a proxy error page) becomes an {error} object so the
+    // caller always has a message to show instead of an unhandled rejection.
+    async function fetchJSON(url, init) {
+        var resp;
+        try {
+            resp = await fetch(url, init);
+        } catch (e) {
+            return {error: 'Network error: could not reach the server.'};
+        }
+        try {
+            return (await resp.json()) || {};
+        } catch (e) {
+            return {error: 'Request failed (HTTP ' + resp.status + ').'};
+        }
+    }
+
     var modalEl = document.getElementById('editModal');
     if (!modalEl) return;
     var editModal = null;
@@ -40,12 +57,11 @@
 
         // One request: the server re-converts price_sgd; if the date's year
         // changes, the row now lists under that year.
-        var resp = await fetch('/expense/' + encodeURIComponent(id) + '/edit', {
+        var data = await fetchJSON('/expense/' + encodeURIComponent(id) + '/edit', {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
             body: JSON.stringify({fields: fields, year: parseInt(year, 10)})
         });
-        var data = await resp.json();
         if (!data.success) {
             errEl.textContent = data.error || 'Save failed.';
             errEl.classList.remove('d-none');

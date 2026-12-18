@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, render_template, url_for
 from flask.typing import ResponseReturnValue
 
 from repository import trash as trash_repo
+from repository.common import deleted_at_iso
 
 trash_bp = Blueprint("trash", __name__)
 
@@ -64,6 +65,7 @@ def deleted_list() -> ResponseReturnValue:
         {
             "item": item,
             "label": KIND_LABELS[item.kind],
+            "deleted_iso": deleted_at_iso(item.deleted_at),
             "restore_url": restore_url(item.kind, item.id),
             "purge_url": url_for("trash.purge_item", kind=item.kind, item_id=item.id),
         }

@@ -3,6 +3,23 @@
 (function () {
     'use strict';
 
+    // POST helper: returns the parsed JSON reply. A network failure or a
+    // non-JSON body (e.g. a proxy error page) becomes an {error} object so the
+    // caller always has a message to show instead of an unhandled rejection.
+    async function fetchJSON(url, init) {
+        var resp;
+        try {
+            resp = await fetch(url, init);
+        } catch (e) {
+            return {error: 'Network error: could not reach the server.'};
+        }
+        try {
+            return (await resp.json()) || {};
+        } catch (e) {
+            return {error: 'Request failed (HTTP ' + resp.status + ').'};
+        }
+    }
+
     var saveBtn = document.getElementById('b-save');
     if (!saveBtn) return;
 
@@ -17,7 +34,7 @@
             errEl.classList.remove('d-none');
             return;
         }
-        var resp = await fetch('/budgets', {
+        var data = await fetchJSON('/budgets', {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
             body: JSON.stringify({
@@ -26,7 +43,6 @@
                 year: parseInt(saveBtn.dataset.year, 10)
             })
         });
-        var data = await resp.json();
         if (data.success) {
             location.reload();
         } else {

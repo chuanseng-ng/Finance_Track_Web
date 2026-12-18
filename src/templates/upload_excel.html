@@ -24,10 +24,6 @@
                                 <input type="file" id="excel_file" name="excel_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
                                 <div class="form-text">Maximum size: {{ max_mb|default(10) }} MB.</div>
                             </div>
-                            <div class="mb-3">
-                                <label for="year" class="form-label">Year:</label>
-                                <input type="number" id="year" name="year" class="form-control" placeholder="e.g., 2024" required>
-                            </div>
                             <button type="submit" class="btn btn-primary w-100">Submit</button>
                         </form>
                         <div class="text-center mt-3">

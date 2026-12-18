@@ -72,8 +72,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   the Python figure generator) with an ETag and a 1-year `immutable` cache; the URL
   carries `?v=<plotly version>` and is exposed to every template as `plotly_js_url`.
   All figures render with `include_plotlyjs=False`; chart templates set `needs_plotly`
-  at top level (outside any block) so `base.html` emits the script tag. The endpoint
-  is login-exempt.
+  at top level (outside any block) so `base.html` emits the script tag (with `defer`,
+  so the ~4.5 MB bundle does not block first paint). The endpoint is login-exempt.
 - **Repository layer** (`src/repository/`): the only place SQL is written for
   routes. It owns **year scoping** (a row's year is its date's — `start_date` for
   recurring, an explicit `year` column for budgets; id lookups for edit/delete are
@@ -185,6 +185,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   only (a soft-deleted row does not block its re-import). `/upload_excel` is
   admin-only (`session["admin_logged_in"]`) and takes a multipart `.xlsx` upload
   (≤ 10 MB; larger gets a friendly 413 page), parsed from memory, never saved to disk.
+  It asks for no year (rows carry their own dates); a legacy `year` form field is
+  accepted and ignored.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`).
   `admin_routes.get_admin_credentials()` returns `(username, password_hash)` from env
   vars or `cfg/user_config.yaml` (see **Configuration**), cached on the file's
@@ -304,10 +306,13 @@ the data dir and the process uid/gid if it cannot be written.
   `setup/charts.py:figure_html(fig)`: a `<div data-ft-plot>` plus the figure as a
   `<script type="application/json">` block (`<`, `>`, `&` JSON-escaped);
   `static/plots.js` (loaded by `base.html` when the template sets `needs_plotly`, before
-  `theme.js`) calls `Plotly.newPlot`.
+  `theme.js`) calls `Plotly.newPlot`. plotly.js, `plots.js` and `theme.js` are all
+  `defer`, so they run in that order after parsing; page scripts in the `scripts`
+  block run earlier (not deferred) and must not use `Plotly`.
 - Page scripts: `dashboard.js` (quick-add forms, custom range, budget notification),
   `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
-  (admin DataTables grid), `plots.js`, `theme.js`, `undo.js`.
+  (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,
+  `theme.js`, `undo.js`.
 - Tests: `tests/setup/test_security_headers.py` (nonce per request and matching the
   page, no unsafe sources, no inline handlers / un-nonced scripts on any page). The e2e
   `page` fixture (`tests/e2e/conftest.py:watch_csp`) fails a test on any console message
@@ -329,8 +334,8 @@ the data dir and the process uid/gid if it cannot be written.
 **Phase 2 changes (Data & Correctness):**
 - **Multi-year reads**: dashboard recurring/salary lookups and the custom-range plot
   query the single `finance.db` by date range (the per-year files and their ATTACH
-  batching are gone). The custom-range plot still rejects ranges spanning more than
-  `MAX_CUSTOM_RANGE_YEARS = 10` years.
+  batching are gone). The custom-range plot has no span cap (it validates only
+  `start <= end`); `range_daily_totals()` is one indexed `GROUP BY date` query.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
@@ -420,6 +425,9 @@ the data dir and the process uid/gid if it cannot be written.
   `base.html` for logged-in users) lists deleted rows of all three kinds, newest
   first; `POST /deleted/<kind>/<id>/purge` permanently deletes one soft-deleted row
   (`kind` is `expense` / `recurring` / `budget`; live rows are never purged).
+  The Deleted column renders `<time datetime="…Z" data-ft-localtime>` (ISO-8601 UTC via
+  `common.deleted_at_iso()`, with `YYYY-MM-DD HH:MM:SS UTC` text as the no-JS fallback
+  and title); `static/localtime.js` rewrites it in the viewer's local time zone.
 - **Retention**: `repository.trash.RETENTION_DAYS` (30). `trash.purge_expired(now)`
   hard-deletes rows with `deleted_at` older than the cutoff; it probes read-only
   first, so it is cheap when nothing is due. Triggered by
