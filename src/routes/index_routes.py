@@ -3,15 +3,27 @@
 from __future__ import annotations
 
 import calendar
+import io
 import logging
 import math
 import sqlite3
+import zipfile
 from contextlib import closing
 from datetime import datetime
 from typing import Any
 
 import plotly.graph_objects as go
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask.typing import ResponseReturnValue
 
 from db_import.db_import import update_database_from_excel
@@ -292,15 +304,44 @@ def _send_budget_alert_emails(
         logging.error("Failed to record/send budget alerts", exc_info=True)
 
 
+# Upper bound for an uploaded workbook; also enforced app-wide via
+# MAX_CONTENT_LENGTH so oversized bodies are rejected before parsing.
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+_XLSX_MAGIC = b"PK\x03\x04"
+
+
+@index_bp.app_errorhandler(413)
+def request_too_large(_err: Exception) -> ResponseReturnValue:
+    """Friendly response when an upload exceeds MAX_CONTENT_LENGTH."""
+    limit = current_app.config.get("MAX_CONTENT_LENGTH") or MAX_UPLOAD_BYTES
+    if request.endpoint != "index.upload_excel":
+        return f"Request too large (limit {limit // (1024 * 1024)} MB).", 413
+    return (
+        render_template(
+            "upload_excel.html", max_mb=limit // (1024 * 1024), too_large=True
+        ),
+        413,
+    )
+
+
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
 def upload_excel() -> ResponseReturnValue:
-    """Render the page to input the Excel file path and handle the upload."""
+    """Upload an .xlsx workbook (admin only) and import it into a year's DB."""
+    if not session.get("admin_logged_in"):
+        flash("Please log in as admin to import Excel data.", "warning")
+        return redirect(url_for("admin.login"))
+
+    max_mb = MAX_UPLOAD_BYTES // (1024 * 1024)
     if request.method == "POST":
-        excel_path = request.form.get("excel_path")
+        upload = request.files.get("excel_file")
         year = request.form.get("year")
 
-        if not excel_path or not year:
-            flash("Please provide both the Excel file path and the year.", "warning")
+        if upload is None or not upload.filename or not year:
+            flash("Please choose an .xlsx file and provide the year.", "warning")
+            return redirect(url_for("index.upload_excel"))
+
+        if not upload.filename.lower().endswith(".xlsx"):
+            flash("Only .xlsx files are supported.", "warning")
             return redirect(url_for("index.upload_excel"))
 
         try:
@@ -311,15 +352,37 @@ def upload_excel() -> ResponseReturnValue:
             flash("Please provide a valid 4-digit year.", "warning")
             return redirect(url_for("index.upload_excel"))
 
+        # Parse from memory only; the uploaded bytes never touch a server path.
+        content = upload.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            return (
+                render_template("upload_excel.html", max_mb=max_mb, too_large=True),
+                413,
+            )
+        if not content.startswith(_XLSX_MAGIC):
+            flash("The uploaded file is not a valid .xlsx workbook.", "warning")
+            return redirect(url_for("index.upload_excel"))
+
         try:
-            update_database_from_excel(excel_path, year_int)
-        except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
-            logging.error("Exception occurred", exc_info=True)
-            return jsonify({"error": "An internal error has occurred!"}), 500
+            update_database_from_excel(io.BytesIO(content), year_int)
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            IndexError,
+            zipfile.BadZipFile,
+            sqlite3.DatabaseError,
+        ):
+            logging.error("Excel import failed", exc_info=True)
+            flash(
+                "Import failed: the workbook could not be read. No rows were imported.",
+                "danger",
+            )
+            return redirect(url_for("index.upload_excel"))
 
         return redirect(url_for("index.index"))
 
-    return render_template("upload_excel.html")
+    return render_template("upload_excel.html", max_mb=max_mb)
 
 
 @index_bp.route("/expenses")
