@@ -18,7 +18,14 @@ from db_import.db_import import update_database_from_excel
 from routes.expense_routes import _query_filtered_expenses
 from setup.money import from_cents
 from setup.notify import send_budget_alert_email
-from setup.setup_db import get_db, get_multi_year_db, list_known_years
+from setup.setup_db import (
+    get_db,
+    list_known_years,
+    month_filter,
+    query_multi_year,
+    read_db,
+    validate_year,
+)
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
 
 index_bp = Blueprint("index", __name__)
@@ -34,20 +41,23 @@ def index() -> ResponseReturnValue:
         month_start = f"{current_year}-{current_month}-01"
         month_end = f"{current_year}-{current_month}-{last_day:02d}"
 
-        with closing(get_db(current_year)) as conn:
+        month_cond, month_key = month_filter(current_year, current_month)
+
+        # Read-only: the dashboard never creates a DB file. Every month-scoped
+        # query filters on year *and* month via month_filter().
+        with read_db(current_year) as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT SUM(price_sgd) FROM expenses WHERE strftime('%m', date) = ?",
-                (current_month,),
+                f"SELECT SUM(price_sgd) FROM expenses WHERE {month_cond}",
+                (month_key,),
             )
             month_spend: float = from_cents(cursor.fetchone()[0])
 
             # Per-currency totals for one-off expenses in the current month.
             cursor.execute(
                 "SELECT currency, SUM(price), SUM(price_sgd) FROM expenses "
-                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
-                "GROUP BY currency",
-                (current_month, str(current_year)),
+                f"WHERE {month_cond} GROUP BY currency",
+                (month_key,),
             )
             expense_currency_rows: list[Any] = [
                 (cur, from_cents(osum), from_cents(ssum))
@@ -57,9 +67,8 @@ def index() -> ResponseReturnValue:
             # Category x currency breakdown for the donut hover tooltips.
             cursor.execute(
                 "SELECT category, currency, SUM(price), SUM(price_sgd) FROM expenses "
-                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
-                "GROUP BY category, currency",
-                (current_month, str(current_year)),
+                f"WHERE {month_cond} GROUP BY category, currency",
+                (month_key,),
             )
             cat_currency_rows: list[Any] = [
                 (cat, cur, from_cents(osum), from_cents(ssum))
@@ -69,9 +78,9 @@ def index() -> ResponseReturnValue:
             # Category breakdown for the donut chart
             cursor.execute(
                 "SELECT category, SUM(price_sgd) FROM expenses "
-                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
+                f"WHERE {month_cond} "
                 "GROUP BY category ORDER BY SUM(price_sgd) DESC",
-                (current_month, str(current_year)),
+                (month_key,),
             )
             cat_rows: list[Any] = [
                 (cat, from_cents(ssum)) for cat, ssum in cursor.fetchall()
@@ -84,54 +93,36 @@ def index() -> ResponseReturnValue:
             ]
 
         # Recurring expenses and salary span year boundaries, so query across
-        # all known year DBs using ATTACH to avoid missing cross-year entries.
-        known_years = list_known_years() or [current_year]
-        with get_multi_year_db(known_years) as (conn, alias_map):
-            cursor = conn.cursor()
+        # all known year DBs (batched ATTACH) and aggregate the cents in Python.
+        known_years = list_known_years()
+        active = "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
+        recur_rows = query_multi_year(
+            known_years,
+            lambda _year, schema: (
+                "SELECT currency, ori_price, price_sgd "
+                f"FROM {schema}.recurring_expenses {active}",
+                (month_end, month_start),
+            ),
+        )
+        month_recur_spend: float = from_cents(sum(r[2] or 0 for r in recur_rows))
+        recur_by_currency: dict[str, list[int]] = {}
+        for cur, ori, sgd in recur_rows:
+            acc = recur_by_currency.setdefault(cur, [0, 0])
+            acc[0] += ori or 0
+            acc[1] += sgd or 0
+        recur_currency_rows: list[Any] = [
+            (cur, from_cents(osum), from_cents(ssum))
+            for cur, (osum, ssum) in recur_by_currency.items()
+        ]
 
-            recur_parts = []
-            recur_params: list[str] = []
-            for alias in alias_map.values():
-                tbl = (
-                    "recurring_expenses"
-                    if alias == "main"
-                    else f"{alias}.recurring_expenses"
-                )
-                recur_parts.append(
-                    f"SELECT currency, ori_price, price_sgd FROM {tbl} "
-                    "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
-                )
-                recur_params.extend([month_end, month_start])
-            union_recur = " UNION ALL ".join(recur_parts)
-            cursor.execute(
-                f"SELECT SUM(price_sgd) FROM ({union_recur})",
-                recur_params,
-            )
-            month_recur_spend: float = from_cents(cursor.fetchone()[0])
-            cursor.execute(
-                f"SELECT currency, SUM(ori_price), SUM(price_sgd) FROM ({union_recur}) "
-                "GROUP BY currency",
-                recur_params,
-            )
-            recur_currency_rows: list[Any] = [
-                (cur, from_cents(osum), from_cents(ssum))
-                for cur, osum, ssum in cursor.fetchall()
-            ]
-
-            sal_parts = []
-            sal_params: list[str] = []
-            for alias in alias_map.values():
-                tbl = "salary" if alias == "main" else f"{alias}.salary"
-                sal_parts.append(
-                    f"SELECT amount FROM {tbl} "
-                    "WHERE start_date <= ? AND (end_date = '' OR end_date >= ?)"
-                )
-                sal_params.extend([month_end, month_start])
-            cursor.execute(
-                f"SELECT SUM(amount) FROM ({' UNION ALL '.join(sal_parts)})",
-                sal_params,
-            )
-            month_salary: float = from_cents(cursor.fetchone()[0])
+        salary_rows = query_multi_year(
+            known_years,
+            lambda _year, schema: (
+                f"SELECT amount FROM {schema}.salary {active}",
+                (month_end, month_start),
+            ),
+        )
+        month_salary: float = from_cents(sum(r[0] or 0 for r in salary_rows))
 
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
@@ -344,11 +335,11 @@ def expenses_list() -> ResponseReturnValue:
         page = 1
 
     try:
-        year_int = int(year_str)
-        if year_int < 1000 or year_int > 9999:
-            raise ValueError
+        year_int = validate_year(year_str)
+        if month:
+            month_filter(year_int, month)  # validates 1-12
     except (TypeError, ValueError):
-        flash("Invalid year.", "danger")
+        flash("Invalid year or month.", "danger")
         return redirect(url_for("index.expenses_list"))
 
     per_page = 20
@@ -361,7 +352,7 @@ def expenses_list() -> ResponseReturnValue:
             q=q or None,
         )
 
-        with closing(get_db(year_int)) as conn:
+        with read_db(year_int) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT DISTINCT category FROM expenses "

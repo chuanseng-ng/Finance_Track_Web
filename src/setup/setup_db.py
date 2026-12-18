@@ -4,11 +4,22 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import closing, contextmanager
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-from setup.migrations import apply_migrations
+from setup.migrations import MIGRATIONS, apply_migrations
+
+# Earliest year accepted anywhere a year is taken from user input.
+MIN_YEAR = 2000
+
+# SQLite's default SQLITE_MAX_ATTACHED is 10; stay below it.
+ATTACH_BATCH_SIZE = 9
+
+# Resolved paths already checked to be at the migration head this process.
+_MIGRATED_PATHS: set[str] = set()
 
 
 def _db_dir() -> Path:
@@ -19,14 +30,48 @@ def _db_dir() -> Path:
     return path
 
 
-def get_db(year: int) -> sqlite3.Connection:
-    """Open expenses_{year}.db from the configured data directory and create tables."""
-    db_path = _db_dir() / f"expenses_{year}.db"
-    conn = sqlite3.connect(str(db_path))
-    # Wait (up to 5s) for a busy DB instead of raising "database is locked"
-    # immediately, and use WAL for better read/write concurrency.
-    conn.execute("PRAGMA busy_timeout = 5000")
-    conn.execute("PRAGMA journal_mode = WAL")
+def _db_path(year: int) -> Path:
+    """Return the path of the per-year DB file (it may not exist)."""
+    return _db_dir() / f"expenses_{year}.db"
+
+
+def validate_year(value: Any) -> int:
+    """Return ``value`` as an int year, or raise ValueError if it is out of range.
+
+    Valid years are MIN_YEAR through next calendar year. Every route that takes
+    a year (query string, JSON body, or derived from a date) goes through this so
+    an arbitrary year can never name, or create, a DB file.
+    """
+    if isinstance(value, bool):
+        raise ValueError("Invalid year")
+    try:
+        year = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError("Invalid year") from None
+    max_year = datetime.now().year + 1
+    if not MIN_YEAR <= year <= max_year:
+        raise ValueError(f"Year must be between {MIN_YEAR} and {max_year}")
+    return year
+
+
+def month_filter(year: int, month: int | str, column: str = "date") -> tuple[str, str]:
+    """Return a (SQL condition, bind value) pair matching one calendar month.
+
+    Filters on year *and* month (``strftime('%Y-%m', col) = 'YYYY-MM'``), so a
+    row whose year does not match its DB file is never counted in another year's
+    month. ``column`` is an internal identifier, never user input.
+    """
+    try:
+        month_int = int(month)
+    except (TypeError, ValueError):
+        month_int = 0
+    if not 1 <= month_int <= 12:
+        raise ValueError("Month must be between 1 and 12")
+    return f"strftime('%Y-%m', {column}) = ?", f"{int(year):04d}-{month_int:02d}"
+
+
+def _create_schema(conn: sqlite3.Connection) -> None:
+    """Create the per-year tables if they do not exist yet."""
     cursor = conn.cursor()
     cursor.execute(
         """CREATE TABLE IF NOT EXISTS expenses (
@@ -74,8 +119,82 @@ def get_db(year: int) -> sqlite3.Connection:
                         UNIQUE(category, period))"""
     )
     conn.commit()
-    apply_migrations(conn)
+
+
+def get_db(year: int) -> sqlite3.Connection:
+    """Open expenses_{year}.db from the configured data directory and create tables.
+
+    This is the *write* path: it creates the file if absent. Read-only handlers
+    must use :func:`read_db` / :func:`query_multi_year` instead.
+    """
+    db_path = _db_path(year)
+    conn = sqlite3.connect(str(db_path))
+    try:
+        # Wait (up to 5s) for a busy DB instead of raising "database is locked"
+        # immediately, and use WAL for better read/write concurrency.
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA journal_mode = WAL")
+        _create_schema(conn)
+        apply_migrations(conn)
+    except BaseException:
+        conn.close()
+        raise
     return conn
+
+
+def db_exists(year: int) -> bool:
+    """Return True if the DB file for ``year`` already exists."""
+    return _db_path(year).is_file()
+
+
+def _ro_uri(path: Path) -> str:
+    """Return a read-only SQLite URI for ``path`` (percent-encoded)."""
+    return path.resolve().as_uri() + "?mode=ro"
+
+
+def _ensure_migrated(year: int) -> None:
+    """Bring an *existing* year file up to the migration head before a read.
+
+    A read-only connection cannot migrate, so a legacy file (e.g. pre-cents
+    REAL dollars) is upgraded once through the write path. Never creates a file.
+    """
+    path = _db_path(year)
+    key = str(path.resolve())
+    if key in _MIGRATED_PATHS or not path.is_file():
+        return
+    with closing(sqlite3.connect(_ro_uri(path), uri=True)) as ro:
+        version = ro.execute("PRAGMA user_version").fetchone()[0]
+    head = MIGRATIONS[-1][0] if MIGRATIONS else 0
+    if version < head:
+        get_db(year).close()
+    _MIGRATED_PATHS.add(key)
+
+
+def open_read_db(year: int) -> sqlite3.Connection:
+    """Open the year's DB read-only; a missing file yields an empty in-memory DB.
+
+    Never creates a DB file, so a GET with an arbitrary year cannot litter the
+    data directory (and ``list_known_years()``) with junk files. The in-memory
+    fallback has the full schema, so callers' queries simply return no rows.
+    """
+    if not db_exists(year):
+        conn = sqlite3.connect(":memory:")
+        _create_schema(conn)
+        return conn
+    _ensure_migrated(year)
+    conn = sqlite3.connect(_ro_uri(_db_path(year)), uri=True)
+    conn.execute("PRAGMA busy_timeout = 5000")
+    return conn
+
+
+@contextmanager
+def read_db(year: int) -> Generator[sqlite3.Connection, None, None]:
+    """Context manager around :func:`open_read_db` that always closes."""
+    conn = open_read_db(year)
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def list_known_years() -> list[int]:
@@ -91,43 +210,39 @@ def list_known_years() -> list[int]:
     return sorted(years)
 
 
-@contextmanager
-def get_multi_year_db(
+def query_multi_year(
     years: Iterable[int],
-) -> Generator[tuple[sqlite3.Connection, dict[int, str]], None, None]:
-    """Open the lowest year's DB as primary and ATTACH the rest as y{year} aliases.
+    build: Callable[[int, str], tuple[str, Sequence[Any]]],
+) -> list[tuple[Any, ...]]:
+    """Run one SELECT per year file and return all rows (read-only, batched).
 
-    Ensures every year DB file exists and is migrated before attaching.
-    Yields (conn, alias_map) where alias_map maps year -> 'main' or 'y{year}'.
-    Callers must not write through attached aliases — writes go through get_db().
+    ``build(year, schema)`` returns ``(sql, params)`` for one year, where
+    ``schema`` is the attached alias to prefix tables with (``f"{schema}.expenses"``).
+    Each part must select the same columns. Missing year files are skipped (no
+    file is created). Years are ATTACHed to an in-memory connection in batches
+    of ``ATTACH_BATCH_SIZE`` because SQLite allows at most 10 attached databases;
+    each batch runs as one ``UNION ALL`` and the rows are concatenated, so any
+    aggregation must happen in the caller.
     """
-    sorted_years = sorted(set(years))
-    if not sorted_years:
-        raise ValueError("years must be non-empty")
-
-    primary_year = sorted_years[0]
-    conn = get_db(primary_year)
-    alias_map: dict[int, str] = {primary_year: "main"}
-    attached: list[str] = []
-
-    try:
-        for year in sorted_years[1:]:
-            # Ensure the file exists and is migrated before attaching.
-            with closing(get_db(year)):
-                pass
-            alias = f"y{year}"
-            db_path = _db_dir() / f"expenses_{year}.db"
-            conn.execute(f"ATTACH DATABASE ? AS {alias}", (str(db_path),))
-            alias_map[year] = alias
-            attached.append(alias)
-        yield conn, alias_map
-    finally:
-        for alias in attached:
-            try:
-                conn.execute(f"DETACH DATABASE {alias}")
-            except Exception:  # pylint: disable=broad-except
-                pass
-        conn.close()
+    existing = [y for y in sorted(set(years)) if db_exists(y)]
+    rows: list[tuple[Any, ...]] = []
+    for i in range(0, len(existing), ATTACH_BATCH_SIZE):
+        batch = existing[i : i + ATTACH_BATCH_SIZE]
+        with closing(sqlite3.connect(":memory:", uri=True)) as conn:
+            conn.execute("PRAGMA busy_timeout = 5000")
+            parts: list[str] = []
+            params: list[Any] = []
+            for year in batch:
+                _ensure_migrated(year)
+                alias = f"y{year}"
+                conn.execute(
+                    f"ATTACH DATABASE ? AS {alias}", (_ro_uri(_db_path(year)),)
+                )
+                sql, part_params = build(year, alias)
+                parts.append(sql)
+                params.extend(part_params)
+            rows.extend(conn.execute(" UNION ALL ".join(parts), params).fetchall())
+    return rows
 
 
 @contextmanager

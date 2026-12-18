@@ -12,8 +12,14 @@ from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
 from setup import setup_stg
-from setup.money import rows_money_to_dollars, to_cents
-from setup.setup_db import get_db, get_multi_year_db, list_known_years
+from setup.money import rows_money_to_dollars, to_cents, to_positive_cents
+from setup.setup_db import (
+    db_exists,
+    get_db,
+    list_known_years,
+    query_multi_year,
+    validate_year,
+)
 
 recurring_bp = Blueprint("recurring", __name__)
 
@@ -22,6 +28,12 @@ _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "curr
 # Fields editable on an existing recurring expense. start_date is immutable because
 # it determines which expenses_{year}.db file the row lives in.
 _EDIT_FIELDS = ["category", "item", "location", "price", "currency"]
+
+_CONVERSION_ERROR = (
+    "Currency conversion failed for '{currency}'. "
+    "Check the currency code or try again later."
+)
+_PRICE_ERROR = "Price must be a number greater than zero."
 
 
 def _compute_monthly_sgd(
@@ -36,8 +48,29 @@ def _compute_monthly_sgd(
         start = datetime.strptime(start_date, "%Y-%m-%d")
         end = datetime.strptime(end_date, "%Y-%m-%d")
         months_count = (end.year - start.year) * 12 + (end.month - start.month) + 1
+        if months_count <= 0:
+            raise ValueError("end_date must not be before start_date")
         return float(price_sgd) / months_count
     return float(price_sgd)
+
+
+def _normalize_date(value: str) -> str:
+    """Return a validated date as zero-padded YYYY-MM-DD ('' stays '')."""
+    if not value:
+        return ""
+    return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
+
+
+def _validate_dates(start_date: str, end_date: str) -> str | None:
+    """Return an error message if the dates are malformed or end < start."""
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else None
+    except (TypeError, ValueError):
+        return "Invalid date; expected YYYY-MM-DD."
+    if end is not None and end < start:
+        return "end_date must not be before start_date."
+    return None
 
 
 @recurring_bp.route("/add_recurring", methods=["POST"])
@@ -53,45 +86,43 @@ def add_recurring() -> ResponseReturnValue:
     if not setup_stg.is_supported_currency(data["currency"]):
         return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
 
+    # Open-ended is stored as '' (not NULL) so the dashboard filter
+    # (end_date = '' OR end_date >= ?) counts it.
+    end_date = data.get("end_date") or ""
+    date_error = _validate_dates(data["start_date"], end_date)
+    if date_error:
+        return jsonify({"error": date_error}), 400
+    start_date = _normalize_date(data["start_date"])
+    end_date = _normalize_date(end_date)
     try:
-        start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
-        # Open-ended is stored as '' (not NULL) so the dashboard filter
-        # (end_date = '' OR end_date >= ?) counts it.
-        end_date = data.get("end_date") or ""
-        if end_date:
-            datetime.strptime(end_date, "%Y-%m-%d")
-        api_url = setup_stg.get_api_url()
-        if api_url:
-            price_sgd = setup_stg.convert_to_sgd(
-                api_url, data["price"], data["currency"]
-            )
-            if price_sgd is None:
-                return jsonify(
-                    {
-                        "error": (
-                            f"Currency conversion failed for '{data['currency']}'. "
-                            "Check the currency code or try again later."
-                        )
-                    }
-                ), 502
-        else:
-            price_sgd = data["price"]
+        start_year = validate_year(start_date[:4])
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        price_cents = to_positive_cents(data["price"])
+    except ValueError:
+        return jsonify({"error": _PRICE_ERROR}), 400
+
+    try:
+        price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
+        if price_sgd is None:
+            return jsonify(
+                {"error": _CONVERSION_ERROR.format(currency=data["currency"])}
+            ), 502
         with closing(get_db(start_year)) as conn:
             cursor = conn.cursor()
-            monthly_price = _compute_monthly_sgd(
-                float(price_sgd), data["start_date"], end_date
-            )
+            monthly_price = _compute_monthly_sgd(float(price_sgd), start_date, end_date)
             cursor.execute(
                 """INSERT INTO recurring_expenses (start_date, end_date, category,
                     item, location, ori_price, currency, price_sgd)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    data["start_date"],
+                    start_date,
                     end_date,
                     data["category"],
                     data["item"],
                     data["location"],
-                    to_cents(data["price"]),
+                    price_cents,
                     data["currency"],
                     to_cents(monthly_price),
                 ),
@@ -106,34 +137,26 @@ def add_recurring() -> ResponseReturnValue:
 @recurring_bp.route("/recurring", methods=["GET"])
 def recurring_list() -> ResponseReturnValue:
     """Render the Active Recurring Expenses management page across all known years."""
-    known_years = list_known_years() or [datetime.now().year]
-    with get_multi_year_db(known_years) as (conn, alias_map):
-        cursor = conn.cursor()
-        parts = []
-        for alias in alias_map.values():
-            tbl = (
-                "recurring_expenses"
-                if alias == "main"
-                else f"{alias}.recurring_expenses"
-            )
-            parts.append(
-                "SELECT id, start_date, end_date, category, item, location, "
-                f"ori_price, currency, price_sgd FROM {tbl}"
-            )
-        union = " UNION ALL ".join(parts)
-        cursor.execute(f"SELECT * FROM ({union}) ORDER BY start_date DESC")
-        columns = [
-            "id",
-            "start_date",
-            "end_date",
-            "category",
-            "item",
-            "location",
-            "ori_price",
-            "currency",
-            "price_sgd",
-        ]
-        rows: list[Any] = rows_money_to_dollars(cursor.fetchall(), columns)
+    columns = [
+        "id",
+        "start_date",
+        "end_date",
+        "category",
+        "item",
+        "location",
+        "ori_price",
+        "currency",
+        "price_sgd",
+    ]
+    raw = query_multi_year(
+        list_known_years(),
+        lambda _year, schema: (
+            f"SELECT {', '.join(columns)} FROM {schema}.recurring_expenses",
+            (),
+        ),
+    )
+    raw.sort(key=lambda r: r[1] or "", reverse=True)
+    rows: list[Any] = rows_money_to_dollars(raw, columns)
     return render_template("recurring_list.html", rows=rows)
 
 
@@ -152,12 +175,20 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
     if not setup_stg.is_supported_currency(data["currency"]):
         return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
 
+    # Open-ended is stored as '' (not NULL) so the dashboard filter counts it.
+    end_date = data.get("end_date") or ""
     try:
-        year_int = int(year)
-        # Open-ended is stored as '' (not NULL) so the dashboard filter counts it.
-        end_date = data.get("end_date") or ""
-        if end_date:
-            datetime.strptime(end_date, "%Y-%m-%d")
+        year_int = validate_year(year)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        price_cents = to_positive_cents(data["price"])
+    except ValueError:
+        return jsonify({"error": _PRICE_ERROR}), 400
+    if not db_exists(year_int):
+        return jsonify({"error": "Record not found."}), 404
+
+    try:
         with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -167,22 +198,15 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
             if existing is None:
                 return jsonify({"error": "Record not found."}), 404
             start_date = existing[0]
-            api_url = setup_stg.get_api_url()
-            if api_url:
-                price_sgd = setup_stg.convert_to_sgd(
-                    api_url, data["price"], data["currency"]
-                )
-                if price_sgd is None:
-                    return jsonify(
-                        {
-                            "error": (
-                                f"Currency conversion failed for '{data['currency']}'. "
-                                "Check the currency code or try again later."
-                            )
-                        }
-                    ), 502
-            else:
-                price_sgd = data["price"]
+            date_error = _validate_dates(start_date, end_date)
+            if date_error:
+                return jsonify({"error": date_error}), 400
+            end_date = _normalize_date(end_date)
+            price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
+            if price_sgd is None:
+                return jsonify(
+                    {"error": _CONVERSION_ERROR.format(currency=data["currency"])}
+                ), 502
             monthly_price = _compute_monthly_sgd(float(price_sgd), start_date, end_date)
             cursor.execute(
                 """UPDATE recurring_expenses SET end_date = ?, category = ?, item = ?,
@@ -193,7 +217,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
                     data["category"],
                     data["item"],
                     data["location"],
-                    to_cents(data["price"]),
+                    price_cents,
                     data["currency"],
                     to_cents(monthly_price),
                     rec_id,
@@ -216,7 +240,12 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
     if not year:
         return jsonify({"error": "Missing year."}), 400
     try:
-        year_int = int(year)
+        year_int = validate_year(year)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if not db_exists(year_int):
+        return jsonify({"error": "Record not found."}), 404
+    try:
         with closing(get_db(year_int)) as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM recurring_expenses WHERE id = ?", (rec_id,))

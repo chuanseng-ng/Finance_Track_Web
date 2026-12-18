@@ -12,8 +12,8 @@ from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from setup import setup_stg
-from setup.money import to_cents
-from setup.setup_db import get_db, list_known_years
+from setup.money import to_cents, to_positive_cents
+from setup.setup_db import get_db, list_known_years, validate_year
 
 salary_bp = Blueprint("salary", __name__)
 
@@ -34,27 +34,31 @@ def add_salary() -> ResponseReturnValue:
         return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
 
     try:
-        start_year = datetime.strptime(data["start_date"], "%Y-%m-%d").year
-        api_url = setup_stg.get_api_url()
-        if api_url:
-            amount_sgd = setup_stg.convert_to_sgd(
-                api_url, data["amount"], data["currency"]
-            )
-            if amount_sgd is None:
-                return jsonify(
-                    {
-                        "error": (
-                            f"Currency conversion failed for '{data['currency']}'. "
-                            "Check the currency code or try again later."
-                        )
-                    }
-                ), 502
-        else:
-            amount_sgd = data["amount"]
+        start = datetime.strptime(str(data["start_date"]), "%Y-%m-%d")
+    except ValueError:
+        return jsonify({"error": "Invalid date; expected YYYY-MM-DD."}), 400
+    try:
+        start_year = validate_year(start.year)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        amount_cents = to_positive_cents(data["amount"])
+    except ValueError:
+        return jsonify({"error": "Amount must be a number greater than zero."}), 400
+
+    try:
+        amount_sgd = setup_stg.to_sgd(data["amount"], data["currency"])
+        if amount_sgd is None:
+            return jsonify(
+                {
+                    "error": (
+                        f"Currency conversion failed for '{data['currency']}'. "
+                        "Check the currency code or try again later."
+                    )
+                }
+            ), 502
         # Close any open-ended salary across all year DBs before inserting the new one.
-        close_date = (
-            datetime.strptime(data["start_date"], "%Y-%m-%d") - timedelta(days=1)
-        ).strftime("%Y-%m-%d")
+        close_date = (start - timedelta(days=1)).strftime("%Y-%m-%d")
         for yr in list_known_years():
             with closing(get_db(yr)) as yr_conn:
                 yr_conn.execute(
@@ -69,10 +73,10 @@ def add_salary() -> ResponseReturnValue:
                 "(start_date, end_date, amount, ori_amount, currency) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (
-                    data["start_date"],
+                    start.strftime("%Y-%m-%d"),
                     "",
                     to_cents(amount_sgd),
-                    to_cents(data["amount"]),
+                    amount_cents,
                     data["currency"],
                 ),
             )

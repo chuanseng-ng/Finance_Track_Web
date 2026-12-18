@@ -217,3 +217,30 @@ def test_expenses_list_invalid_year(logged_in_client):
     """GET /expenses?year=abc redirects rather than crashing."""
     response = logged_in_client.get("/expenses?year=abc", follow_redirects=True)
     assert response.status_code == 200
+
+
+def _insert_raw_expense(year_file, expense_date, cents, category="Food"):
+    """Insert directly into a year file, bypassing the routes (e.g. a misfiled
+    row from an Excel import or an old cross-year edit)."""
+    from contextlib import closing
+
+    from setup.setup_db import get_db
+
+    with closing(get_db(year_file)) as conn:
+        conn.execute(
+            "INSERT INTO expenses (date, category, item, location, price, "
+            "currency, price_sgd) VALUES (?, ?, 'x', 'y', ?, 'SGD', ?)",
+            (expense_date, category, cents, cents),
+        )
+        conn.commit()
+
+
+def test_index_month_queries_filter_by_year(logged_in_client):
+    """A wrong-year row in the current year's file (same month number) must not
+    be counted in this month's spend (#145)."""
+    _insert_raw_expense(_YEAR, f"{_YEAR}-{_MONTH}-02", 1234)
+    _insert_raw_expense(_YEAR, f"{_YEAR - 1}-{_MONTH}-02", 999999, category="Ghost")
+    response = logged_in_client.get("/")
+    assert response.status_code == 200
+    assert b'<span class="metric-unit">SGD</span>12.34' in response.data
+    assert b"Ghost" not in response.data

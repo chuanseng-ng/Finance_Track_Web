@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from contextlib import closing
 from datetime import datetime
 from typing import Any
 
@@ -13,9 +12,12 @@ from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
 from setup.money import from_cents
-from setup.setup_db import get_db, get_multi_year_db
+from setup.setup_db import month_filter, query_multi_year, read_db, validate_year
 
 plot_bp = Blueprint("plot", __name__)
+
+# Longest custom range, in calendar years spanned (inclusive), to bound work.
+MAX_CUSTOM_RANGE_YEARS = 10
 
 
 @plot_bp.route("/plot_expenditure")
@@ -24,13 +26,14 @@ def plot_expenditure() -> ResponseReturnValue:
     try:
         current_year = datetime.now().year
         current_month = datetime.now().strftime("%m")
-        with closing(get_db(current_year)) as conn:
+        month_cond, month_key = month_filter(current_year, current_month)
+        with read_db(current_year) as conn:
             cursor = conn.cursor()
 
             cursor.execute(
                 "SELECT strftime('%d', date) as day, SUM(price_sgd) "
-                "FROM expenses WHERE strftime('%m', date) = ? GROUP BY day",
-                (current_month,),
+                f"FROM expenses WHERE {month_cond} GROUP BY day",
+                (month_key,),
             )
             month_data: list[Any] = cursor.fetchall()
 
@@ -128,30 +131,33 @@ def plot_custom_expenditure() -> ResponseReturnValue:
         if not start_date or not end_date:
             return jsonify({"error": "Start date and end date are required"}), 400
 
-        start_date = datetime.strptime(start_date, "%Y-%m-%d").strftime("%Y-%m-%d")
-        end_date = datetime.strptime(end_date, "%Y-%m-%d").strftime("%Y-%m-%d")
-        start_year = int(start_date.split("-")[0])
-        end_year = int(end_date.split("-")[0])
+        try:
+            start = datetime.strptime(start_date, "%Y-%m-%d")
+            end = datetime.strptime(end_date, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"error": "Dates must be YYYY-MM-DD"}), 400
+        if end < start:
+            return jsonify({"error": "end_date must not be before start_date"}), 400
+        if end.year - start.year + 1 > MAX_CUSTOM_RANGE_YEARS:
+            return jsonify(
+                {"error": f"Date range may span at most {MAX_CUSTOM_RANGE_YEARS} years"}
+            ), 400
+        start_date = start.strftime("%Y-%m-%d")
+        end_date = end.strftime("%Y-%m-%d")
 
-        years = range(start_year, end_year + 1)
-        with get_multi_year_db(years) as (conn, alias_map):
-            union_parts = []
-            params: list[str] = []
-            for year, alias in alias_map.items():
-                year_start = max(start_date, f"{year}-01-01")
-                year_end = min(end_date, f"{year}-12-31")
-                tbl = "expenses" if alias == "main" else f"{alias}.expenses"
-                union_parts.append(
-                    f"SELECT date, price_sgd FROM {tbl} WHERE date BETWEEN ? AND ?"
-                )
-                params.extend([year_start, year_end])
-            cursor = conn.cursor()
-            cursor.execute(
-                f"SELECT date, SUM(price_sgd) FROM ({' UNION ALL '.join(union_parts)}) "
-                "GROUP BY date ORDER BY date",
-                params,
-            )
-            rows: list[Any] = cursor.fetchall()
+        # Read-only and batched: missing year files are skipped, never created.
+        raw = query_multi_year(
+            range(start.year, end.year + 1),
+            lambda year, schema: (
+                f"SELECT date, price_sgd FROM {schema}.expenses "
+                "WHERE date BETWEEN ? AND ?",
+                (max(start_date, f"{year}-01-01"), min(end_date, f"{year}-12-31")),
+            ),
+        )
+        per_date: dict[str, int] = {}
+        for day, cents in raw:
+            per_date[day] = per_date.get(day, 0) + (cents or 0)
+        rows: list[Any] = sorted(per_date.items())
 
         dates = [r[0] for r in rows]
         expenses = [from_cents(r[1]) for r in rows]
@@ -198,14 +204,18 @@ def plot_category_breakdown() -> ResponseReturnValue:
     try:
         year_str = request.args.get("year", datetime.now().strftime("%Y"))
         month_str = request.args.get("month", datetime.now().strftime("%m"))
-        year_int = int(year_str)
-        with closing(get_db(year_int)) as conn:
+        try:
+            year_int = validate_year(year_str)
+            month_cond, month_key = month_filter(year_int, month_str)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        with read_db(year_int) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT category, SUM(price_sgd) FROM expenses "
-                "WHERE strftime('%m', date) = ? AND strftime('%Y', date) = ? "
+                f"WHERE {month_cond} "
                 "GROUP BY category ORDER BY SUM(price_sgd) DESC",
-                (str(month_str).zfill(2), str(year_int)),
+                (month_key,),
             )
             rows = cursor.fetchall()
 
