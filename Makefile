@@ -7,7 +7,7 @@
 # Git Bash (or WSL); they work natively on macOS, Linux, and in CI.
 
 .DEFAULT_GOAL := help
-.PHONY: help install hooks lint format typecheck test precommit ci run docker-build docker-run clean
+.PHONY: help install hooks lint format typecheck test e2e precommit ci run docker-build docker-run clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -31,8 +31,14 @@ format: ## Auto-fix lint issues and reformat code
 typecheck: ## Run strict mypy type checking on src/
 	mypy src
 
-test: ## Run the test suite with coverage
+test: ## Run the test suite with coverage (excludes browser e2e tests)
 	pytest tests -v --cov
+
+# Needs Chromium once: `python -m playwright install chromium` (add --with-deps
+# on a fresh Linux box). See README "End-to-end browser tests" for the
+# E2E_CHROMIUM_PATH / E2E_CDN_DIR knobs.
+e2e: ## Run the Playwright end-to-end browser tests
+	pytest -m e2e tests/e2e -v
 
 precommit: ## Run all pre-commit hooks against every file
 	pre-commit run --all-files

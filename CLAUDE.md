@@ -20,7 +20,7 @@ is the container entrypoint (outside `src/`).
 
 A root `Makefile` wraps the workflows below (run via Git Bash/WSL on Windows; native
 on Linux/CI). `make help` lists targets: `install`, `hooks`, `lint`, `format`,
-`typecheck`, `test`, `precommit`, `ci` (all checks), `run`, `docker-build`,
+`typecheck`, `test`, `e2e`, `precommit`, `ci` (all checks), `run`, `docker-build`,
 `docker-run`, `clean`. `make ci` reproduces the CI `test` job locally. The raw
 commands below remain canonical.
 
@@ -33,6 +33,9 @@ Run the app (from `src/`):
 Tests (from repo root):
 - `pytest tests -v --cov` — full suite with coverage
 - `pytest tests/routes/test_expense_routes.py::test_add_expense_success` — single test
+- `pytest -m e2e tests/e2e` (`make e2e`) — Playwright browser tests (excluded from the
+  default run via `addopts = "-m 'not e2e'"`; needs `python -m playwright install chromium`;
+  `E2E_CHROMIUM_PATH` / `E2E_CDN_DIR` env vars for offline/sandboxed runs — see README)
 
 Lint:
 - `ruff check` and `ruff format --check` — primary linters used in CI
@@ -362,7 +365,8 @@ GitHub Actions: `ci.yml` — matrix `test` job (Python 3.10/3.11/3.12/3.13; `ruf
 + `ruff format --check` + `mypy src` + `pre-commit run --all-files` + `pytest`
 with coverage), a `docker-smoke` job (builds the image, runs it with
 `FINANCE_ALLOW_REMOTE=true` and env-var admin credentials, and probes `/healthz` and
-`/login` from the host through the published port), and a `coverage-publish` job
+`/login` from the host through the published port), an `e2e` job (Playwright browser tests via
+`pytest -m e2e`, traces/screenshots uploaded on failure), and a `coverage-publish` job
 (coverage comment on PRs, Codacy upload + README coverage-block commit). The old
 `pylint.yml`, `python-package-conda.yml`, and `python-code-cov.yml` workflows were
 merged into `ci.yml` in Phase 3 PR1.
