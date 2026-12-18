@@ -12,7 +12,9 @@
     }
 
     // POST `body()` as JSON to `url` when form `formId` is submitted, then
-    // alert the server's message.
+    // alert the server's reply. Success responses carry `message`, error
+    // responses carry `error`; a non-JSON reply (e.g. a proxy error page) or a
+    // network failure falls back to a generic message rather than "undefined".
     function bindQuickAdd(formId, url, body) {
         var form = document.getElementById(formId);
         if (!form) return;
@@ -22,8 +24,17 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                 body: JSON.stringify(body())
-            }).then(function (response) { return response.json(); })
-              .then(function (data) { alert(data.message); });
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    return data || {};
+                }, function () {
+                    return { error: 'Request failed (HTTP ' + response.status + ').' };
+                });
+            }, function () {
+                return { error: 'Network error: could not reach the server.' };
+            }).then(function (data) {
+                alert(data.message || data.error || 'Request failed.');
+            });
         });
     }
 

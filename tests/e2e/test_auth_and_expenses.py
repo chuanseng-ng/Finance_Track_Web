@@ -15,6 +15,7 @@ from tests.e2e.ui import (
     dashboard_spending,
     expense_row,
     open_expenses,
+    this_month_day,
     today,
 )
 
@@ -53,6 +54,45 @@ def test_add_expense_via_dashboard(logged_in_page: Page) -> None:
     expect(row.locator(".cell-price")).to_have_text("12.34")
     expect(row.locator(".cell-currency")).to_have_text("SGD")
     expect(row.locator(".cell-price_sgd")).to_have_text("12.34")
+
+
+def test_quick_add_validation_error_shows_server_message(
+    logged_in_page: Page,
+) -> None:
+    """A rejected quick-add alerts the server's ``error`` text, not "undefined"."""
+    page = logged_in_page
+    messages: list[str] = []
+    page.on("dialog", lambda dialog: messages.append(dialog.message))
+    page.goto("/")
+
+    # Expense form: the browser accepts any currency text; the server rejects it.
+    form = page.locator("#expense-form")
+    form.locator("#date").fill(this_month_day())
+    form.locator("#category").fill("Food")
+    form.locator("#item").fill("Bagel")
+    form.locator("#location").fill("Bakery")
+    form.locator("#price").fill("3.00")
+    form.locator("#currency").fill("XYZ")
+    with page.expect_event("dialog"):
+        form.get_by_role("button", name="Add Expense").click()
+
+    # Recurring form: end date before start date.
+    form = page.locator("#recurring-form")
+    form.locator("#start_date").fill(this_month_day(10))
+    form.locator("#end_date").fill(this_month_day(1))
+    form.locator("#recurring_category").fill("Bills")
+    form.locator("#recurring_item").fill("Phone")
+    form.locator("#recurring_location").fill("Telco")
+    form.locator("#recurring_price").fill("30")
+    with page.expect_event("dialog"):
+        form.get_by_role("button", name="Add Recurring Expense").click()
+
+    assert messages == [
+        "Unsupported currency code: XYZ",
+        "end_date must not be before start_date.",
+    ]
+    open_expenses(page)
+    expect(expense_row(page, "Bagel")).to_have_count(0)
 
 
 def _save_edit_modal(page: Page) -> None:

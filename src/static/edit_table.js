@@ -35,11 +35,11 @@
                         : 'Update successful!');
                     if (response.moved) { row.remove(); }
                 } else {
-                    alert('Error: ' + response.error);
+                    alert('Error: ' + (response.error || 'Update failed.'));
                 }
             }).fail(function (xhr) {
                 var error = xhr.responseJSON && xhr.responseJSON.error;
-                alert('Error: ' + (error || xhr.statusText));
+                alert('Error: ' + (error || xhr.statusText || 'Request failed.'));
             });
         });
     });
