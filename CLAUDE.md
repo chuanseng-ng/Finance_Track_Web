@@ -185,6 +185,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   only (a soft-deleted row does not block its re-import). `/upload_excel` is
   admin-only (`session["admin_logged_in"]`) and takes a multipart `.xlsx` upload
   (≤ 10 MB; larger gets a friendly 413 page), parsed from memory, never saved to disk.
+  It asks for no year (rows carry their own dates); a legacy `year` form field is
+  accepted and ignored.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`).
   `admin_routes.get_admin_credentials()` returns `(username, password_hash)` from env
   vars or `cfg/user_config.yaml` (see **Configuration**), cached on the file's

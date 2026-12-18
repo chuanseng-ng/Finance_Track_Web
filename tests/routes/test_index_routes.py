@@ -165,10 +165,10 @@ def _xlsx_bytes():
     return buf.getvalue()
 
 
-def _upload(client, content, filename="book.xlsx", year="2025"):
+def _upload(client, content, filename="book.xlsx", **extra):
     return client.post(
         "/upload_excel",
-        data={"excel_file": (io.BytesIO(content), filename), "year": year},
+        data={"excel_file": (io.BytesIO(content), filename), **extra},
         content_type="multipart/form-data",
     )
 
@@ -182,6 +182,8 @@ def test_upload_excel_get(admin_client):
     assert b'enctype="multipart/form-data"' in response.data
     assert b'name="csrf_token"' in response.data
     assert b"excel_path" not in response.data
+    # The single finance.db needs no year: rows carry their own dates.
+    assert b'name="year"' not in response.data
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
@@ -214,7 +216,7 @@ def test_upload_excel_ignores_server_path_field(mock_update, admin_client):
     """The legacy excel_path field is no longer honoured."""
     response = admin_client.post(
         "/upload_excel",
-        data={"excel_path": "/etc/passwd", "year": "2025"},
+        data={"excel_path": "/etc/passwd"},
         follow_redirects=True,
     )
     assert response.status_code == 200
@@ -256,7 +258,7 @@ def test_upload_excel_too_large_returns_friendly_413(app, admin_client):
     # a redirect, so the final response is this one).
     with admin_client.post(
         "/upload_excel",
-        data={"excel_file": (io.BytesIO(body), "book.xlsx"), "year": "2025"},
+        data={"excel_file": (io.BytesIO(body), "book.xlsx")},
         content_type="multipart/form-data",
         follow_redirects=True,
     ) as response:
@@ -269,13 +271,14 @@ def test_max_content_length_configured(app):
     assert app.config["MAX_CONTENT_LENGTH"] == 10 * 1024 * 1024
 
 
-@pytest.mark.parametrize("year", ["", "abc", "99"])
+@pytest.mark.parametrize("year", ["", "abc", "99", "2025"])
 @patch("routes.index_routes.update_database_from_excel")
-def test_upload_excel_invalid_year(mock_update, admin_client, year):
-    """Missing or non-4-digit years redirect back without importing."""
+def test_upload_excel_ignores_legacy_year_field(mock_update, admin_client, year):
+    """A year sent by an old form or client is ignored, valid or not."""
     response = _upload(admin_client, _xlsx_bytes(), year=year)
     assert response.status_code == 302
-    mock_update.assert_not_called()
+    assert response.location == "/"
+    mock_update.assert_called_once()
 
 
 def test_expenses_list_empty(logged_in_client):

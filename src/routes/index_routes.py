@@ -257,23 +257,16 @@ def upload_excel() -> ResponseReturnValue:
 
     max_mb = MAX_UPLOAD_BYTES // (1024 * 1024)
     if request.method == "POST":
+        # A legacy ``year`` form field (the pre-single-DB form asked for one)
+        # is accepted and ignored: rows carry their own dates.
         upload = request.files.get("excel_file")
-        year = request.form.get("year")
 
-        if upload is None or not upload.filename or not year:
-            flash("Please choose an .xlsx file and provide the year.", "warning")
+        if upload is None or not upload.filename:
+            flash("Please choose an .xlsx file.", "warning")
             return redirect(url_for("index.upload_excel"))
 
         if not upload.filename.lower().endswith(".xlsx"):
             flash("Only .xlsx files are supported.", "warning")
-            return redirect(url_for("index.upload_excel"))
-
-        try:
-            year_int = int(year)
-            if year_int < 1000 or year_int > 9999:
-                raise ValueError
-        except (TypeError, ValueError):
-            flash("Please provide a valid 4-digit year.", "warning")
             return redirect(url_for("index.upload_excel"))
 
         # Parse from memory only; the uploaded bytes never touch a server path.
@@ -288,7 +281,6 @@ def upload_excel() -> ResponseReturnValue:
             return redirect(url_for("index.upload_excel"))
 
         try:
-            # Rows carry their own dates; the year is only validated.
             update_database_from_excel(io.BytesIO(content))
         except (
             KeyError,
