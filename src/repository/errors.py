@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 class RecordNotFound(LookupError):
-    """The row (or its year's DB file) does not exist (404)."""
+    """The row does not exist, or is not in the given year (404)."""
 
 
 class InvalidEdit(ValueError):
