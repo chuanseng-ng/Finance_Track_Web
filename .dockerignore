@@ -1,5 +1,7 @@
 __pycache__/
+**/__pycache__/
 *.pyc
+**/*.pyc
 *.pyo
 *.pyd
 .env
@@ -17,3 +19,8 @@ data/
 *.db
 .claude/
 *.tar.gz
+*.egg-info/
+# Real config holds secrets (admin password, API key, SMTP password): never
+# bake it into an image layer. Supply it at runtime (env vars or bind mount).
+src/cfg/user_config.yaml
+**/user_config.yaml
