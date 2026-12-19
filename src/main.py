@@ -8,13 +8,20 @@ from datetime import timedelta
 
 from flask import Flask
 from flask_wtf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from routes import register_blueprints
 from routes.admin_routes import admin_bp, get_admin_credentials
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from routes.trash_routes import purge_expired_quietly
-from setup.auth import load_allow_remote, make_localhost_guard, require_login
+from setup.auth import (
+    load_allow_remote,
+    load_trusted_proxies,
+    make_localhost_guard,
+    require_login,
+    warn_on_untrusted_proxy,
+)
 from setup.config import log_startup_warnings
 from setup.security_headers import init_security_headers
 from setup.setup_db import ensure_database
@@ -80,11 +87,22 @@ def create_app() -> Flask:
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
 
+    # Behind N reverse proxies, take the client address and scheme from the
+    # last N X-Forwarded-For / X-Forwarded-Proto entries, so the localhost
+    # guard, the login rate limit and the logs see the real client.
+    trusted_proxies = load_trusted_proxies()
+    if trusted_proxies:
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app, x_for=trusted_proxies, x_proto=trusted_proxies
+        )
+    else:
+        app.before_request(warn_on_untrusted_proxy)
+
     allow_remote = load_allow_remote()
     app.before_request(make_localhost_guard(allow_remote))
     app.before_request(require_login)
 
-    log_startup_warnings(allow_remote, get_admin_credentials())
+    log_startup_warnings(allow_remote, get_admin_credentials(), trusted_proxies)
 
     # One-time merge of legacy per-year DB files into finance.db. A refused
     # merge (e.g. a file the cents guard rejects) stops startup loudly; the

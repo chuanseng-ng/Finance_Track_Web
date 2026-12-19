@@ -39,6 +39,10 @@ API key and admin credentials are re-read from the YAML without a restart
    # Allow non-localhost access (needed behind a published Docker port)
    allow_remote: false
 
+   # Reverse proxies in front of the app (0-5). 0 = none (default). See
+   # docs/remote-access.md before raising it.
+   trusted_proxies: 0
+
    # Budget alert threshold (percent of budget) that triggers a dashboard alert
    budget_alert_threshold: 90
 
@@ -63,6 +67,7 @@ API key and admin credentials are re-read from the YAML without a restart
 | `error_bypass` | `true` | With no key, store amounts as entered (treated as SGD) instead of failing |
 | `admin_username` / `admin_password_hash` | empty | The one login for the app and the admin panel |
 | `allow_remote` | `false` | Answer requests from other machines (required behind a published Docker port) |
+| `trusted_proxies` | `0` | Number of reverse proxies whose `X-Forwarded-For`/`-Proto` to trust (0-5); see [Remote access](remote-access.md) |
 | `budget_alert_threshold` | `90` | Percent of a category budget that raises an alert |
 | `smtp_*`, `alert_email_to` | empty | Optional budget-alert emails (TLS only); off unless `smtp_host` and `alert_email_to` are set |
 
@@ -71,6 +76,7 @@ API key and admin credentials are re-read from the YAML without a restart
 | Variable | Overrides | Notes |
 | --- | --- | --- |
 | `FINANCE_ALLOW_REMOTE` | `allow_remote` | `true`/`false` |
+| `FINANCE_TRUSTED_PROXIES` | `trusted_proxies` | `0`-`5`; anything else counts as `0` (logged) |
 | `FINANCE_ADMIN_USERNAME` | `admin_username` | |
 | `FINANCE_ADMIN_PASSWORD_HASH` | `admin_password_hash` | werkzeug hash from `python -m setup.config` |
 | `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |

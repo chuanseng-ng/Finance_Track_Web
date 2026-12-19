@@ -8,6 +8,7 @@ into the image:
 - ``FINANCE_ADMIN_USERNAME`` overrides ``admin_username``.
 - ``FINANCE_ADMIN_PASSWORD_HASH`` overrides ``admin_password_hash`` (preferred).
 - ``FINANCE_ADMIN_PASSWORD`` overrides ``admin_password`` (plaintext, deprecated).
+- ``FINANCE_TRUSTED_PROXIES`` (``0``-``5``) overrides ``trusted_proxies``.
 
 Run ``python -m setup.config`` (from ``src/``) to generate a password hash.
 """
@@ -33,6 +34,10 @@ ENV_ALLOW_REMOTE = "FINANCE_ALLOW_REMOTE"
 ENV_ADMIN_USERNAME = "FINANCE_ADMIN_USERNAME"
 ENV_ADMIN_PASSWORD = "FINANCE_ADMIN_PASSWORD"
 ENV_ADMIN_PASSWORD_HASH = "FINANCE_ADMIN_PASSWORD_HASH"
+ENV_TRUSTED_PROXIES = "FINANCE_TRUSTED_PROXIES"
+
+# More proxy hops than this is almost certainly a typo.
+MAX_TRUSTED_PROXIES = 5
 
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 _FALSE_VALUES = frozenset({"0", "false", "no", "off"})
@@ -46,6 +51,9 @@ _DOCKERENV = Path("/.dockerenv")
 # from many addresses cannot grow it without limit).
 _LOGGED_REJECTIONS: set[str] = set()
 _MAX_LOGGED_REJECTIONS = 1024
+
+# Set once the untrusted X-Forwarded-For warning has been logged.
+_FORWARDED_WARNING_LOGGED: list[bool] = [False]
 
 FORBIDDEN_BODY = (
     "403 Forbidden: this server only accepts requests from localhost.\n"
@@ -72,6 +80,33 @@ def env_bool(name: str) -> bool | None:
         return False
     logger.warning("Ignoring %s=%r: expected true or false.", name, value)
     return None
+
+
+def parse_trusted_proxies(value: Any, source: str) -> int:
+    """Return the number of trusted proxy hops in *value* (0 when unset).
+
+    Accepts a whole number from 0 to :data:`MAX_TRUSTED_PROXIES`; anything
+    else is logged (naming *source*) and treated as 0, the safe default.
+    """
+    if value is None:
+        return 0
+    if not isinstance(value, bool):  # YAML true/false is not a hop count
+        text = str(value).strip()
+        if not text:
+            return 0
+        try:
+            hops = int(text)
+        except ValueError:
+            hops = -1
+        if 0 <= hops <= MAX_TRUSTED_PROXIES:
+            return hops
+    logger.warning(
+        "Ignoring %s=%r: expected a number of proxies from 0 to %d.",
+        source,
+        value,
+        MAX_TRUSTED_PROXIES,
+    )
+    return 0
 
 
 def is_password_hash(value: str) -> bool:
@@ -201,6 +236,31 @@ def forbidden_response(remote_addr: str | None) -> Response:
     return Response(FORBIDDEN_BODY, status=403, mimetype="text/plain")
 
 
+def warn_untrusted_forwarded_for(
+    remote_addr: str | None, forwarded_for: str | None
+) -> None:
+    """Log once that requests carry X-Forwarded-For while no proxy is trusted.
+
+    That header means a reverse proxy sits in front of the app, so the
+    localhost guard, the login rate limit and the logs all see the proxy's
+    address instead of the client's.
+    """
+    if not forwarded_for or _FORWARDED_WARNING_LOGGED[0]:
+        return
+    _FORWARDED_WARNING_LOGGED[0] = True
+    logger.warning(
+        "Requests arrive with an X-Forwarded-For header (from %s), so a reverse "
+        "proxy appears to be in front of the app, but %s is 0. Every client "
+        "looks like the proxy: the login rate limit is shared by all of them, "
+        "and the localhost guard trusts whatever the proxy's address is. Set "
+        "%s=1 (one proxy) if the app's port is reachable only through that "
+        "proxy. Logged once.",
+        remote_addr or "unknown",
+        ENV_TRUSTED_PROXIES,
+        ENV_TRUSTED_PROXIES,
+    )
+
+
 def is_containerised() -> bool:
     """Best-effort check for running inside a Docker container."""
     return _DOCKERENV.exists()
@@ -243,9 +303,19 @@ def check_data_dir_writable(path: Path | None = None) -> bool:
 
 
 def log_startup_warnings(
-    allow_remote: bool, credentials: tuple[str | None, str | None]
+    allow_remote: bool,
+    credentials: tuple[str | None, str | None],
+    trusted_proxies: int = 0,
 ) -> None:
     """Log configuration problems that otherwise fail silently at runtime."""
+    if trusted_proxies:
+        logger.info(
+            "Trusting %d reverse proxy hop(s): client addresses and the scheme "
+            "come from X-Forwarded-For / X-Forwarded-Proto. Make sure the app's "
+            "own port is reachable only through the proxy; a client that can "
+            "reach it directly can fake its address.",
+            trusted_proxies,
+        )
     if not allow_remote and is_containerised():
         logger.warning(
             "allow_remote is false and the app appears to run in a container: "

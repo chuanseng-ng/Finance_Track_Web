@@ -34,6 +34,36 @@ def load_allow_remote() -> bool:
     return bool(load_yaml_config(_CONFIG_PATH).get("allow_remote", False))
 
 
+def load_trusted_proxies() -> int:
+    """Return how many reverse proxies in front of the app to trust (0 = none).
+
+    ``FINANCE_TRUSTED_PROXIES`` (env) wins over ``trusted_proxies`` in the YAML.
+    Read once at startup.
+    """
+    from setup.config import (  # pylint: disable=C0415
+        ENV_TRUSTED_PROXIES,
+        env_str,
+        load_yaml_config,
+        parse_trusted_proxies,
+    )
+
+    env_value = env_str(ENV_TRUSTED_PROXIES)
+    if env_value is not None:
+        return parse_trusted_proxies(env_value, ENV_TRUSTED_PROXIES)
+    return parse_trusted_proxies(
+        load_yaml_config(_CONFIG_PATH).get("trusted_proxies"), "trusted_proxies"
+    )
+
+
+def warn_on_untrusted_proxy() -> None:
+    """before_request hook (no trusted proxies): flag an unexpected proxy once."""
+    from setup.config import warn_untrusted_forwarded_for  # pylint: disable=C0415
+
+    warn_untrusted_forwarded_for(
+        request.remote_addr, request.headers.get("X-Forwarded-For")
+    )
+
+
 def verify_credentials(username: str, password: str) -> bool:
     """Return True if username/password match the configured admin credentials."""
     import routes.admin_routes as _admin  # late import so monkeypatching works in tests
