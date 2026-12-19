@@ -99,7 +99,9 @@ All settings (API key, credentials, alerts, env-var overrides):
 > [!IMPORTANT]
 > The app only answers requests from `localhost` by default. Behind a published
 > Docker port every request arrives from the Docker bridge and gets **403**, so
-> set `FINANCE_ALLOW_REMOTE=true` (or `allow_remote: true`).
+> set `FINANCE_ALLOW_REMOTE=true` (or `allow_remote: true`). To reach it from
+> outside your home network, use a VPN or an HTTPS reverse proxy, never a bare
+> port forward: see [Remote access](docs/remote-access.md).
 
 ## Documentation
 
@@ -108,6 +110,7 @@ All settings (API key, credentials, alerts, env-var overrides):
 | [Architecture](docs/architecture.md) | Project layout, request flow, data model, money model, migrations |
 | [Configuration](docs/configuration.md) | `user_config.yaml`, environment variables, email alerts |
 | [Deployment](docs/deployment.md) | Docker image, volumes and permissions, Synology NAS |
+| [Remote access](docs/remote-access.md) | VPN vs reverse proxy, HTTPS, `trusted_proxies`, router and firewall checklist |
 | [Data & backups](docs/data.md) | Storage, backups and restores, soft delete, upgrading from per-year files |
 | [Development](docs/development.md) | Setup, `make` targets, tests (unit and browser), CSP rules, CI pipeline |
 | [Changelog](docs/changelog.md) | Version history |

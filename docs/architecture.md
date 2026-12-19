@@ -219,7 +219,9 @@ flowchart LR
 Hardening in place:
 
 - **Login:** hashed admin password, per-IP rate limit (5 failures in 5 minutes
-  → 429), open-redirect guard, session reset on login, `SameSite=Lax` cookies with
+  → 429; behind a reverse proxy the client IP comes from `X-Forwarded-For` only
+  when `trusted_proxies` is set, see [Remote access](remote-access.md)),
+  open-redirect guard, session reset on login, `SameSite=Lax` cookies with
   a 12-hour lifetime.
 - **Browser:** strict Content-Security-Policy with a per-request nonce; no
   `'unsafe-inline'`/`'unsafe-eval'`, inline event handlers and `style=` attributes

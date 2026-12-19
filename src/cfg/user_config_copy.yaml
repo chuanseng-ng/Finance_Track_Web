@@ -17,8 +17,15 @@ admin_password: ""
 # Required to reach the app through a published Docker port.
 allow_remote: false
 
+# Number of reverse proxies in front of the app (default: 0 = none). Set to 1
+# when the app is reached through one proxy (e.g. the Synology DSM reverse
+# proxy) so it sees each client's real address, from X-Forwarded-For.
+# Only do this if the app's own port is reachable ONLY through that proxy;
+# otherwise a client can fake its address. See docs/remote-access.md.
+trusted_proxies: 0
+
 # Environment variables override the values above (env wins):
-#   FINANCE_ALLOW_REMOTE, FINANCE_ADMIN_USERNAME,
+#   FINANCE_ALLOW_REMOTE, FINANCE_TRUSTED_PROXIES, FINANCE_ADMIN_USERNAME,
 #   FINANCE_ADMIN_PASSWORD_HASH (or the deprecated FINANCE_ADMIN_PASSWORD)
 
 # Budget alert threshold as a percent of the monthly budget (default: 90).

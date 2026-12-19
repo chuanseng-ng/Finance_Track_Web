@@ -228,7 +228,8 @@ password — treat it as sensitive. It is gitignored and excluded from Docker bu
 `.dockerignore`. `user_config_copy.yaml` is the template. Keys: `api_key`,
 `error_bypass`, `admin_username`, `admin_password_hash` (werkzeug hash from
 `python -m setup.config`; quote it in YAML), `admin_password` (deprecated plaintext
-fallback), `allow_remote` (bool, default `false`), `budget_alert_threshold` (percent,
+fallback), `allow_remote` (bool, default `false`), `trusted_proxies` (int 0-5, default
+`0`), `budget_alert_threshold` (percent,
 default `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
 `smtp_host` and `alert_email_to` are set).
@@ -241,6 +242,12 @@ Personal overrides belong in the untracked `.claude/settings.local.json`.
 
 **Environment variables** (`src/setup/config.py`; env wins over the YAML):
 - `FINANCE_ALLOW_REMOTE` (`true`/`false`) → `allow_remote`
+- `FINANCE_TRUSTED_PROXIES` (`0`-`5`) → `trusted_proxies`. When > 0, `create_app()`
+  wraps the app in werkzeug `ProxyFix(x_for=n, x_proto=n)` so `request.remote_addr`
+  (localhost guard, login rate limit) is the real client behind a reverse proxy;
+  when 0, a request carrying `X-Forwarded-For` logs a one-time warning
+  (`config.warn_untrusted_forwarded_for`). Only safe if the app's port is reachable
+  solely through the proxy. Guide: `docs/remote-access.md`.
 - `FINANCE_ADMIN_USERNAME` → `admin_username`
 - `FINANCE_ADMIN_PASSWORD_HASH` → `admin_password_hash` (preferred);
   `FINANCE_ADMIN_PASSWORD` → `admin_password` (plaintext, deprecated)
