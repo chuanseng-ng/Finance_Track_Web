@@ -291,6 +291,8 @@ the data dir and the process uid/gid if it cannot be written.
   else falls back to `/` (open-redirect guard).
 - `LoginRateLimiter`: in-memory per-IP sliding window shared by `/login` and
   `/admin/login` (kept in `app.extensions`, so per-process and fresh per `create_app()`).
+  `record_failure()` logs a `Failed login from <ip> ...` warning for every failure
+  (the remote-access guide uses it to check the real client IP behind a proxy).
   5 failures within 300s → 429 until the window passes; a success resets the IP.
 - `setup/auth.py:verify_credentials()` always evaluates both the username check
   (`usernames_match`, constant-time `hmac.compare_digest`) and `check_password_hash`.

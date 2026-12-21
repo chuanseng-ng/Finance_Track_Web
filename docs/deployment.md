@@ -82,8 +82,9 @@ read-only:
 > the app through a published port. The startup log warns about this, and the
 > first 403 for each address is logged with the rejected IP.
 
-To reach the app from outside your network (VPN, or a reverse proxy with
-HTTPS and `FINANCE_TRUSTED_PROXIES=1`), see [Remote access](remote-access.md).
+To reach the app from outside your network (Tailscale, Cloudflare Tunnel, or
+a reverse proxy with HTTPS and `FINANCE_TRUSTED_PROXIES=1`), see
+[Remote access](remote-access.md).
 
 **Data-directory permissions (`PUID`/`PGID`).** The app runs as `appuser`
 (uid `100`, gid `101`). The container starts as root only long enough for its
@@ -148,8 +149,10 @@ If `/healthz` returns 503 or pages error, check the container log: an
 unwritable `/app/data` is reported at startup with the uid/gid it ran as.
 
 **Access from outside your home network.** Do not forward port 7070 on your
-router. Use a VPN, or the DSM reverse proxy with a Let's Encrypt certificate;
-[Remote access](remote-access.md) walks through both and the firewall settings.
+router. Use Tailscale (Package Center), Cloudflare Tunnel (a `cloudflared`
+container next to the app), or the DSM reverse proxy with a Let's Encrypt
+certificate; [Remote access](remote-access.md) walks through each, with a
+Compose file for the tunnel and the firewall settings.
 
 **Where is the built image?** A locally built Docker image is **not a file in
 your repo folder** — it lives in the Docker daemon's storage on the NAS, under

@@ -7,6 +7,7 @@ state across worker processes.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections import deque
@@ -14,6 +15,8 @@ from collections.abc import Callable
 from urllib.parse import urlparse
 
 from flask import current_app, request
+
+logger = logging.getLogger(__name__)
 
 # Failed logins allowed per IP inside the window before further attempts get 429.
 MAX_FAILURES = 5
@@ -82,7 +85,12 @@ class LoginRateLimiter:
             return stamps is not None and len(stamps) >= self.max_failures
 
     def record_failure(self, key: str) -> None:
-        """Record one failed attempt for *key*."""
+        """Record one failed attempt for *key* and log it.
+
+        The log line names the client address, so repeated guessing (and,
+        behind a reverse proxy, whether the real client IP is seen) shows up
+        in the container log.
+        """
         with self._lock:
             now = self._clock()
             if key not in self._failures and len(self._failures) >= _MAX_TRACKED_KEYS:
@@ -94,6 +102,23 @@ class LoginRateLimiter:
             stamps = self._prune(key, now) or deque()
             stamps.append(now)
             self._failures[key] = stamps
+            count = len(stamps)
+        if count >= self.max_failures:
+            logger.warning(
+                "Failed login from %s (%d in %d min): further attempts are "
+                "refused with 429 until the window passes.",
+                key,
+                count,
+                round(self.window_seconds / 60),
+            )
+        else:
+            logger.warning(
+                "Failed login from %s (%d of %d allowed in %d min).",
+                key,
+                count,
+                self.max_failures,
+                round(self.window_seconds / 60),
+            )
 
     def reset(self, key: str) -> None:
         """Forget all failures for *key* (called after a successful login)."""
