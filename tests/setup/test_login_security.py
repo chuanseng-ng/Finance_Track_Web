@@ -1,5 +1,6 @@
 """Unit tests for login hardening helpers."""
 
+import logging
 import threading
 
 import pytest
@@ -105,3 +106,19 @@ def test_limiter_caps_tracked_keys(monkeypatch):
         limiter.record_failure(f"ip{i}")
     assert len(limiter._failures) == 3  # pylint: disable=protected-access
     assert "ip9" in limiter._failures  # pylint: disable=protected-access
+
+
+def test_limiter_logs_each_failure_with_client_address(caplog):
+    """Every failed login is logged with the client address, and the one that
+    triggers the lockout says so (operators use this to spot guessing and to
+    check that the real client IP is seen behind a reverse proxy)."""
+    limiter = LoginRateLimiter(max_failures=2, window_seconds=300, clock=_FakeClock())
+    with caplog.at_level(logging.WARNING, logger="setup.login_security"):
+        limiter.record_failure("203.0.113.9")
+        limiter.record_failure("203.0.113.9")
+    messages = [r.getMessage() for r in caplog.records]
+    assert messages == [
+        "Failed login from 203.0.113.9 (1 of 2 allowed in 5 min).",
+        "Failed login from 203.0.113.9 (2 in 5 min): further attempts are "
+        "refused with 429 until the window passes.",
+    ]
