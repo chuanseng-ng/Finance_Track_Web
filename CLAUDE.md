@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+`AGENTS.md` is the short, tool-neutral summary of these rules for other coding agents;
+update it too when a command, rule or convention here changes.
+
 ## Overview
 
 A Flask web app for personal finance tracking: daily expenses, monthly recurring
