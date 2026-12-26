@@ -48,16 +48,16 @@
 
         {% if rows %}
         <div class="table-responsive">
-            <table class="table table-striped table-hover table-sm align-middle">
+            <table class="table table-striped table-hover table-sm align-middle ft-expense-table">
                 <thead class="table-success">
                     <tr>
-                        <th>ID</th>
+                        <th class="d-none d-md-table-cell">ID</th>
                         <th>Date</th>
                         <th>Category</th>
                         <th>Item</th>
                         <th>Location</th>
-                        <th>Amount</th>
-                        <th>Actions</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -72,18 +72,19 @@
                         data-currency="{{ row[6] }}"
                         data-price_sgd="{{ row[7] }}"
                         data-year="{{ year }}">
-                        <td>{{ row[0] }}</td>
+                        <td class="d-none d-md-table-cell text-muted small">{{ row[0] }}</td>
                         <td class="cell-date">{{ row[1] }}</td>
                         <td class="cell-category">{{ row[2] }}</td>
-                        <td class="cell-item">{{ row[3] }}</td>
-                        <td class="cell-location">{{ row[4] }}</td>
-                        <td class="cell-amount">
-                            <span class="cell-price">{{ "%.2f"|format(row[5]) }}</span>
-                            <span class="cell-currency">{{ row[6] }}</span>
-                            &rarr; SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[7]) }}</span>
+                        <td class="cell-item">{{ row[3] if row[3] else '' }}</td>
+                        <td class="cell-location">{{ row[4] if row[4] else '' }}</td>
+                        <td class="cell-amount text-end">
+                            {% if row[6] and row[6] != 'SGD' %}
+                            <span class="cell-original"><span class="cell-price">{{ "%.2f"|format(row[5]) }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
+                            {% endif %}
+                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[7]) }}</span></span>
                         </td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-primary me-1" data-ft-edit>Edit</button>
+                        <td class="cell-actions text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-ft-edit>Edit</button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     data-ft-delete="{{ url_for('expense.delete_expense', expense_id=row[0]) }}"
                                     data-ft-year="{{ year }}"

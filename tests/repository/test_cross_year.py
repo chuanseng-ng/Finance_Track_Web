@@ -62,6 +62,23 @@ def test_recurring_active_totals_sum_cents(tmp_db_dir):
     )
 
 
+def test_recurring_active_totals_are_per_month(tmp_db_dir):
+    """A spread row reports its monthly share of the original amount too."""
+    # 1200 JPY over Jan-Dec (12 months) = 100 JPY and 1.00 SGD a month.
+    _recurring(start="2025-01-01", end="2025-12-31", ori=1200, cur="JPY", monthly=1)
+    _recurring(start="2025-01-01", ori=5, monthly=5, category="Phone")
+    totals = recurring_repo.active_totals("2025-05-01", "2025-05-31")
+    assert sorted(totals.by_currency) == [("JPY", 100.0, 1.0), ("SGD", 5.0, 5.0)]
+    assert totals.by_category[0] == ("Phone", 5.0)
+
+
+def test_span_months():
+    assert recurring_repo.span_months("2025-01-15", "2025-12-01") == 12
+    assert recurring_repo.span_months("2025-11-01", "2026-02-28") == 4
+    assert recurring_repo.span_months("2025-01-01", "") == 1
+    assert recurring_repo.span_months("2025-01-01", None) == 1
+
+
 def test_recurring_crud(tmp_db_dir):
     """List (newest first, dollars), read start date, update and delete."""
     assert recurring_repo.list_recurring() == []

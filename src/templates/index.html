@@ -30,12 +30,21 @@
                     <div class="card-body">
                         <p class="metric-label">Current Month's Spending</p>
                         <p class="metric-value"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_spending) }}</p>
-                        {% if currency_breakdown %}
-                        <ul class="list-unstyled small text-muted mb-3">
-                            {% for c in currency_breakdown %}
-                            <li>{{ c.currency }} {{ "%.2f"|format(c.original_total) }} &rarr; SGD {{ "%.2f"|format(c.sgd_total) }}</li>
+                        {% if spending_breakdown %}
+                        <dl class="ft-breakdown small mb-3">
+                            {% for g in spending_breakdown %}
+                            <div class="ft-breakdown-row">
+                                <dt>{{ g.label }}</dt>
+                                <dd>SGD {{ "%.2f"|format(g.sgd_total) }}</dd>
+                            </div>
+                            {% for c in g.foreign %}
+                            <div class="ft-breakdown-row is-sub">
+                                <dt>{{ c.currency }} {{ "%.2f"|format(c.original) }}</dt>
+                                <dd>SGD {{ "%.2f"|format(c.sgd) }}</dd>
+                            </div>
                             {% endfor %}
-                        </ul>
+                            {% endfor %}
+                        </dl>
                         {% endif %}
                         <p class="metric-label">Current Month's Balance</p>
                         <p class="metric-value is-accent mb-0"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_balance) }}</p>
@@ -47,6 +56,7 @@
                 <div class="card mb-3">
                     <div class="card-body p-2">
                         {{ category_chart_html | safe }}
+                        {% if pie_caption %}<p class="small text-muted mb-0 px-2">{{ pie_caption }}</p>{% endif %}
                     </div>
                 </div>
             </div>

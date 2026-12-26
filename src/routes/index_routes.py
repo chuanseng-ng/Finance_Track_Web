@@ -40,7 +40,7 @@ from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.trash_routes import purge_expired_quietly
-from setup.charts import figure_html
+from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
 from setup.money import to_cents
 from setup.notify import send_budget_alert_email
 from setup.setup_db import db_path, month_filter, validate_year
@@ -83,66 +83,57 @@ def index() -> ResponseReturnValue:
         total_month_spend = month_spend + month_recur_spend
         total_month_balance = month_salary - total_month_spend
 
-        # Combine one-off + recurring per-currency totals into a single breakdown.
-        currency_totals: dict[str, dict[str, float]] = {}
-        for cur_rows in (expense_currency_rows, recur_currency_rows):
-            for cur_code, ori_sum, sgd_sum in cur_rows:
-                if not cur_code:
-                    continue
-                bucket = currency_totals.setdefault(
-                    cur_code, {"original_total": 0.0, "sgd_total": 0.0}
-                )
-                bucket["original_total"] += ori_sum or 0
-                bucket["sgd_total"] += sgd_sum or 0
-        currency_breakdown: list[dict[str, Any]] = [
+        # The spending total split into everyday and recurring, each with its
+        # foreign-currency amounts (an SGD amount needs no "SGD x -> SGD x").
+        # Kept apart because a recurring row's amounts are this month's share.
+        spending_breakdown = [
             {
-                "currency": code,
-                "original_total": totals["original_total"],
-                "sgd_total": totals["sgd_total"],
+                "label": label,
+                "sgd_total": total,
+                "foreign": [
+                    {"currency": cur, "original": ori or 0, "sgd": sgd or 0}
+                    for cur, ori, sgd in sorted(cur_rows, key=lambda r: -(r[2] or 0))
+                    if cur and cur != "SGD"
+                ],
             }
-            for code, totals in sorted(
-                currency_totals.items(), key=lambda kv: -kv[1]["sgd_total"]
+            for label, total, cur_rows in (
+                ("Everyday expenses", month_spend, expense_currency_rows),
+                ("Recurring (this month)", month_recur_spend, recur_currency_rows),
             )
+            if total or cur_rows
         ]
-        # Hide the breakdown when only SGD is in play — otherwise it's noise.
-        if len(currency_breakdown) <= 1 and all(
-            c["currency"] == "SGD" for c in currency_breakdown
+        # Hide it when it would only repeat the total.
+        if len(spending_breakdown) <= 1 and not any(
+            g["foreign"] for g in spending_breakdown
         ):
-            currency_breakdown = []
+            spending_breakdown = []
 
-        # Build category breakdown chart HTML
+        # Category donut: everyday expenses plus this month's recurring share,
+        # so its slices add up to the spending total.
         category_chart_html: str | None
-        if cat_rows:
-            labels = [r[0] for r in cat_rows]
-            values = [r[1] for r in cat_rows]
-            # Pre-format per-category currency contributions for the hover tooltip.
-            per_cat: dict[str, list[str]] = {label: [] for label in labels}
+        if cat_rows or recurring.by_category:
+            # Per-category foreign-currency contributions for the hover tooltip.
+            per_cat: dict[str, list[str]] = {}
             for cat, cur_code, ori_sum, sgd_sum in cat_currency_rows:
-                if cat not in per_cat or not cur_code:
-                    continue
-                per_cat[cat].append(
-                    f"{cur_code} {ori_sum or 0:.2f} → SGD {sgd_sum or 0:.2f}"
-                )
-            customdata = ["<br>".join(per_cat[label]) or "—" for label in labels]
+                if cur_code and cur_code != "SGD":
+                    per_cat.setdefault(cat, []).append(
+                        f"{cur_code} {ori_sum or 0:.2f} → SGD {sgd_sum or 0:.2f}"
+                    )
             fig = go.Figure(
-                go.Pie(
-                    labels=labels,
-                    values=values,
-                    hole=0.4,
-                    customdata=customdata,
-                    hovertemplate=(
-                        "<b>%{label}</b><br>SGD %{value:.2f}"
-                        "<br>%{customdata}<extra></extra>"
-                    ),
+                category_pie(
+                    cat_rows,
+                    recurring.by_category,
+                    {cat: "<br>".join(lines) for cat, lines in per_cat.items()},
                 )
             )
             fig.update_layout(
+                PIE_LAYOUT,
                 title="This Month's Spending by Category",
                 margin=dict(t=40, b=0, l=0, r=0),
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                height=300,
+                height=320,
             )
             category_chart_html = figure_html(fig)
         else:
@@ -196,7 +187,8 @@ def index() -> ResponseReturnValue:
             budget_progress=budget_progress,
             budget_alerts=budget_alerts,
             budget_alert_threshold=alert_threshold,
-            currency_breakdown=currency_breakdown,
+            spending_breakdown=spending_breakdown,
+            pie_caption=PIE_CAPTION if recurring.by_category else None,
         )
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):

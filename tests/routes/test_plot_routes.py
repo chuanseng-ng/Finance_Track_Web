@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date
 from unittest.mock import patch
 
-from tests.routes.conftest import seed_expense
+from tests.routes.conftest import seed_expense, seed_recurring
 
 _YEAR = date.today().year
 _MONTH = f"{date.today().month:02d}"
@@ -90,3 +90,17 @@ def test_plot_expenditure_month_filters_by_year(logged_in_client):
     assert response.status_code == 200
     assert b"12.34" in response.data
     assert b"9876.54" not in response.data
+
+
+def test_plot_category_breakdown_includes_recurring(logged_in_client, tmp_db_dir):
+    """The month's recurring share is its own, labelled slice."""
+    seed_recurring(
+        logged_in_client,
+        start_date=f"{_YEAR}-01-01",
+        end_date="",
+        category="Phone",
+        price=30.0,
+    )
+    resp = logged_in_client.get(f"/plot_category_breakdown?year={_YEAR}&month={_MONTH}")
+    assert resp.status_code == 200
+    assert "Phone (recurring)" in resp.get_data(as_text=True)

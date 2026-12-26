@@ -63,3 +63,96 @@ def figure_html(fig: go.Figure) -> Markup:
         ' data-ft-height="{h}" data-ft-width="{w}"></div>'
         '<script type="application/json" id="{id}-data">{payload}</script>'
     ).format(id=div_id, h=height, w=width, payload=Markup(payload))
+
+
+# Plotly's default qualitative colours, so a category keeps one colour across
+# its everyday and recurring slices.
+_CATEGORY_COLOURS = (
+    "#636efa",
+    "#EF553B",
+    "#00cc96",
+    "#ab63fa",
+    "#FFA15A",
+    "#19d3f3",
+    "#FF6692",
+    "#B6E880",
+    "#FF97FF",
+    "#FECB52",
+)
+
+RECURRING_SUFFIX = " (recurring)"
+
+
+def category_pie(
+    daily: list[tuple[str, float]],
+    recurring: list[tuple[str, float]] | None = None,
+    daily_hover: dict[str, str] | None = None,
+) -> go.Pie:
+    """Donut of spending by category: everyday expenses plus recurring.
+
+    Recurring slices are labelled ``"<category> (recurring)"`` and hatched in
+    their category's colour, so a recurring payment is never mistaken for a
+    second everyday expense. *daily_hover* adds a line (e.g. per-currency
+    amounts) to an everyday slice's tooltip.
+    """
+    recurring = recurring or []
+    colour: dict[str, str] = {}
+    for category, _ in [*daily, *recurring]:
+        colour.setdefault(
+            category, _CATEGORY_COLOURS[len(colour) % len(_CATEGORY_COLOURS)]
+        )
+    labels, values, colours, patterns, hover = [], [], [], [], []
+    for category, value in daily:
+        labels.append(category)
+        values.append(value)
+        colours.append(colour[category])
+        patterns.append("")
+        hover.append((daily_hover or {}).get(category) or "Everyday expenses")
+    for category, value in recurring:
+        labels.append(category + RECURRING_SUFFIX)
+        values.append(value)
+        colours.append(colour[category])
+        patterns.append("/")
+        hover.append("Recurring: this month's share")
+    return go.Pie(
+        labels=labels,
+        values=values,
+        hole=0.4,
+        sort=False,
+        # Percentages inside the slices only: outside labels for many small
+        # slices squeeze the donut. Layouts set ``uniformtext`` (see
+        # PIE_LAYOUT) so labels too small to read are hidden.
+        textposition="inside",
+        textinfo="label+percent",
+        customdata=hover,
+        # "overlay" keeps the slice's solid colour under light stripes, so
+        # its label stays readable.
+        marker={
+            "colors": colours,
+            "pattern": {
+                "shape": patterns,
+                "fillmode": "overlay",
+                "fgcolor": "#ffffff",
+                "fgopacity": 0.45,
+                "size": 8,
+            },
+        },
+        hovertemplate=(
+            "<b>%{label}</b><br>SGD %{value:.2f}<br>%{customdata}<extra></extra>"
+        ),
+    )
+
+
+# Layout for a category_pie. Slices carry their own names, so there is no
+# legend (one entry per category *and* recurring category does not fit a
+# dashboard card); labels too small to read are hidden and shown on hover.
+# Pages explain the hatching in a caption (PIE_CAPTION).
+PIE_LAYOUT: dict[str, Any] = {
+    "uniformtext": {"minsize": 9, "mode": "hide"},
+    "showlegend": False,
+}
+
+PIE_CAPTION = (
+    "Hatched slices are recurring payments (this month's share). "
+    "Hover over a slice for its amount."
+)

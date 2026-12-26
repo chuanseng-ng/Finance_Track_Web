@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from setup.setup_db import get_db
-from tests.routes.conftest import seed_budget, seed_expense
+from tests.routes.conftest import seed_budget, seed_expense, seed_recurring
 
 _YEAR = date.today().year
 _MONTH = f"{date.today().month:02d}"
@@ -61,9 +61,30 @@ def test_index_multi_currency_shows_breakdown(logged_in_client, tmp_db_dir):
     response = logged_in_client.get("/")
     assert response.status_code == 200
     body = response.data
-    # Both currency codes appear in the rendered breakdown.
-    assert b"JPY" in body
-    assert b"SGD 25.00" in body or b"SGD 8025.00" in body
+    # The foreign amount is listed; the SGD one is not repeated as "SGD -> SGD".
+    assert b"JPY 8000.00" in body
+    assert b"<dt>SGD " not in body
+
+
+def test_index_recurring_is_listed_apart_from_everyday(logged_in_client, tmp_db_dir):
+    """A recurring row shows its monthly share on its own line and chart slice."""
+    seed_expense(logged_in_client, date=f"{_YEAR}-{_MONTH}-01", price=25.0)
+    # 1200 over the 12 months of this year: 100 a month.
+    seed_recurring(
+        logged_in_client,
+        start_date=f"{_YEAR}-01-01",
+        end_date=f"{_YEAR}-12-31",
+        category="Insurance",
+        price=1200.0,
+    )
+    body = logged_in_client.get("/").get_data(as_text=True)
+    assert "Everyday expenses" in body
+    assert "Recurring (this month)" in body
+    assert "SGD 100.00" in body
+    # The whole-span total is not mixed into this month's figures.
+    assert "1200.00" not in body
+    assert "SGD 1225.00" not in body
+    assert "Insurance (recurring)" in body
 
 
 @patch("routes.index_routes.get_smtp_config", return_value=None)
@@ -295,6 +316,19 @@ def test_expenses_list_with_rows(logged_in_client):
     response = logged_in_client.get("/expenses?year=2025")
     assert response.status_code == 200
     assert b"Lunch" in response.data
+
+
+def test_expenses_list_amount_shows_conversion_only_for_other_currencies(
+    logged_in_client,
+):
+    """SGD rows show the amount once; other currencies show original then SGD."""
+    seed_expense(logged_in_client, item="Kopi", price=1.8, currency="SGD")
+    seed_expense(logged_in_client, item="Ramen", price=1200, currency="JPY")
+    page = logged_in_client.get("/expenses?year=2025").get_data(as_text=True)
+    assert page.count('class="cell-original"') == 1
+    assert '<span class="cell-currency">JPY</span>' in page
+    assert '<span class="cell-currency">SGD</span>' not in page
+    assert page.count('class="cell-sgd"') == 2
 
 
 def test_expenses_list_pagination(logged_in_client):
