@@ -10,7 +10,6 @@ venv/
 .git
 .gitignore
 tests/
-.codacy-coverage/
 .pytest_cache/
 .ruff_cache/
 htmlcov/
