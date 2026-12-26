@@ -333,3 +333,19 @@ def test_load_yaml_config_non_mapping_is_empty(tmp_path):
     first["k"] = 99
     assert config.load_yaml_config(path) == {"k": 1}
     config.clear_config_cache()
+
+
+def test_load_yaml_config_unreadable_raises_clear_error(tmp_path, monkeypatch):
+    """An unreadable config raises one clear error, not a bare PermissionError."""
+    import setup.config as config
+
+    path = tmp_path / "user_config.yaml"
+    path.write_text("k: 1\n")
+    config.clear_config_cache()
+
+    def denied(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("builtins.open", denied)
+    with pytest.raises(config.ConfigUnreadableError, match="permission denied"):
+        config.load_yaml_config(path)

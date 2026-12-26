@@ -147,6 +147,15 @@ def config_file_key(path: str | os.PathLike[str]) -> tuple[int, int] | None:
 _YAML_CACHE: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
 
 
+class ConfigUnreadableError(PermissionError):
+    """user_config.yaml exists but this process may not read it."""
+
+
+def _uid() -> str:
+    getuid = getattr(os, "getuid", None)  # absent on Windows
+    return str(getuid()) if getuid else "?"
+
+
 def load_yaml_config(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Return the YAML mapping in ``path`` (``{}`` if absent or not a mapping).
 
@@ -167,6 +176,12 @@ def load_yaml_config(path: str | os.PathLike[str]) -> dict[str, Any]:
     except FileNotFoundError:
         _YAML_CACHE.pop(name, None)
         return {}
+    except PermissionError:
+        raise ConfigUnreadableError(
+            f"Cannot read {name}: permission denied for this process "
+            f"(uid {_uid()}). Make the file readable by that user; in Docker, "
+            "set PUID/PGID to the file's owner. See docs/deployment.md."
+        ) from None
     config: dict[str, Any] = loaded if isinstance(loaded, dict) else {}
     if key is not None:
         _YAML_CACHE[name] = (key, config)
