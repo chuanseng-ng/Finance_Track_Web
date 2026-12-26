@@ -185,14 +185,34 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (mtime, size) changes (`clear_config_cache()` for tests), so edits apply without a
   restart. `setup_stg.get_api_url()` is memoized on the same key; `reload=True` forces
   a re-read.
-- **Legacy import**: `db_import/db_import.py:update_database_from_excel()` parses
-  an Excel workbook (a `Recurring` sheet plus per-month sheets) with pandas and
-  inserts rows, deduplicating by `category` + `item` + `location` against **live** rows
-  only (a soft-deleted row does not block its re-import). `/upload_excel` is
-  admin-only (`session["admin_logged_in"]`) and takes a multipart `.xlsx` upload
-  (≤ 10 MB; larger gets a friendly 413 page), parsed from memory, never saved to disk.
-  It asks for no year (rows carry their own dates); a legacy `year` form field is
-  accepted and ignored.
+- **Legacy import**: `db_import/db_import.py` reads the legacy workbooks in two steps:
+  `parse_workbook()` turns every sheet into records without touching the DB, then
+  `update_database_from_excel(source, price_overrides=None)` writes them in one
+  transaction. Month sheets open with a summary block; the expense table's header is
+  the first row below the first blank column-B cell, and columns are located by the
+  **first** occurrence of each name (the header row also holds a daily-total `Date`
+  column and, in 2020-2023 workbooks, a "Recurring Payments" side table, read by
+  position). `Template`/`Summary` sheets are skipped. Side-table rows merge into one
+  recurring row per run of months; `Recurring` sheets (2024+) take `Price` or
+  `Price (Month)` and month names such as `Sept`. A **positive** recurring price is
+  income and becomes a `salary` period (a new salary closes the previous one, as in
+  the app). Recurring rows store `price_sgd` = monthly SGD and `ori_price` = total
+  over the span, like rows added in the app. A remark such as `316.97 RMB` sets the
+  original amount and currency (`RMB`->`CNY`, `NTD`->`TWD`). Dedupe looks at
+  **live** rows only (a soft-deleted row does not block its re-import): expenses as a
+  multiset on date/category/item/location/SGD price (identical same-day purchases are
+  all kept; re-import adds none); recurring rows are skipped when an existing row
+  covers their months, extended when contiguous, and a later workbook's new price
+  ends the old open-ended row. A blank or non-numeric Price raises `BlankPriceError`
+  (nothing imported). `/upload_excel` is admin-only (`session["admin_logged_in"]`)
+  and takes a multipart `.xlsx` upload (≤ 10 MB; larger gets a friendly 413 page),
+  parsed from memory. When prices are missing it renders `upload_fix.html` with a
+  price box per row and holds the upload in `data/pending_uploads/<token>.xlsx`
+  (token in the session, discarded after an hour, on cancel or on import);
+  `POST /upload_excel/fix` re-reads the held file and imports it with the typed
+  prices (stored as spending), `POST /upload_excel/cancel` drops it. It asks for no
+  year (rows carry their own dates); a legacy `year` form field is accepted and
+  ignored.
 - **Admin panel**: session-based auth (`session["admin_logged_in"]`).
   `admin_routes.get_admin_credentials()` returns `(username, password_hash)` from env
   vars or `cfg/user_config.yaml` (see **Configuration**), cached on the file's
