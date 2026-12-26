@@ -1,11 +1,11 @@
-"""Tests for setup.charts.figure_html (Plotly figures without inline JS)."""
+"""Tests for setup.charts (Plotly figures without inline JS, category donut)."""
 
 import json
 import re
 
 import plotly.graph_objects as go
 
-from setup.charts import figure_html
+from setup.charts import category_pie, figure_html
 
 
 def _payload(html: str) -> dict:
@@ -55,3 +55,19 @@ def test_div_ids_are_unique():
     assert (
         _payload(str(figure_html(fig)))["id"] != _payload(str(figure_html(fig)))["id"]
     )
+
+
+def test_category_pie_marks_recurring_slices():
+    """Recurring slices are labelled, hatched, and share their category's colour."""
+    pie = category_pie(
+        [("Food", 30.0), ("Bills", 5.0)],
+        [("Bills", 50.0)],
+        {"Food": "JPY 100.00 → SGD 1.00"},
+    )
+    assert list(pie.labels) == ["Food", "Bills", "Bills (recurring)"]
+    assert list(pie.values) == [30.0, 5.0, 50.0]
+    colours = list(pie.marker.colors)
+    assert colours[1] == colours[2] != colours[0]
+    assert list(pie.marker.pattern.shape) == ["", "", "/"]
+    assert pie.customdata[0] == "JPY 100.00 → SGD 1.00"
+    assert pie.customdata[2].startswith("Recurring")

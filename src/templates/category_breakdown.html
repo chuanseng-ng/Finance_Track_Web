@@ -25,5 +25,6 @@
             </div>
         </form>
         {{ plot_html | safe }}
+        {% if pie_caption %}<p class="small text-muted">{{ pie_caption }}</p>{% endif %}
     </main>
 {% endblock %}

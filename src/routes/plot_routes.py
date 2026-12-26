@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import logging
 import sqlite3
 from datetime import datetime
@@ -11,7 +12,8 @@ from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
-from setup.charts import figure_html
+from repository import recurring as recurring_repo
+from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
 from setup.setup_db import month_filter, validate_year
 
 plot_bp = Blueprint("plot", __name__)
@@ -183,12 +185,16 @@ def plot_category_breakdown() -> ResponseReturnValue:
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         rows = expense_repo.category_totals(year_int, month_str)
+        month_num = int(month_str)
+        last_day = calendar.monthrange(year_int, month_num)[1]
+        recurring = recurring_repo.active_totals(
+            f"{year_int}-{month_num:02d}-01", f"{year_int}-{month_num:02d}-{last_day}"
+        ).by_category
 
-        if rows:
-            labels = [r[0] for r in rows]
-            values = [r[1] for r in rows]
-            fig = go.Figure(go.Pie(labels=labels, values=values, hole=0.4))
+        if rows or recurring:
+            fig = go.Figure(category_pie(rows, recurring))
             fig.update_layout(
+                PIE_LAYOUT,
                 title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
@@ -207,6 +213,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
         return render_template(
             "category_breakdown.html",
             plot_html=plot_html,
+            pie_caption=PIE_CAPTION if recurring else None,
             year=year_int,
             month=month_str,
         )

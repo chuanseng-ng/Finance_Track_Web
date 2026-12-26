@@ -433,11 +433,18 @@ the data dir and the process uid/gid if it cannot be written.
   so routes skip the live HTTP call.
 
 **Phase 4 changes (Features):**
-- **Multi-currency display**: the dashboard shows per-currency subtotals under
-  the SGD total (hidden when only SGD is in play). The expense list collapses
-  the old `Price | Currency | SGD` columns into a single `Amount` cell of the
-  form `<price> <currency> → SGD <sgd>`. The category-breakdown donut hover
-  tooltip lists per-currency contributions per slice.
+- **Multi-currency display**: under the SGD spending total the dashboard lists
+  "Everyday expenses" and "Recurring (this month)" separately, each with its
+  foreign-currency amounts (`spending_breakdown`; SGD amounts get no
+  `SGD x → SGD x` line; hidden when it would only repeat the total). Recurring
+  amounts are this month's share: `recurring.active_totals()` spreads
+  `ori_price` (a whole-span total) over `span_months()` like `price_sgd`. The
+  expense list's `Amount` cell is `SGD <sgd>`, with `<price> <currency>` above
+  it only for other currencies. Both category donuts (dashboard and
+  `/plot_category_breakdown`) come from `setup/charts.py:category_pie()`:
+  everyday slices plus hatched `"<category> (recurring)"` slices in the
+  category's colour, no legend (`PIE_LAYOUT`) and a `PIE_CAPTION` note;
+  everyday slices' hover lists their foreign-currency amounts.
 - **Salary schema**: `salary` now has `ori_amount` and `currency` columns
   (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
   Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.

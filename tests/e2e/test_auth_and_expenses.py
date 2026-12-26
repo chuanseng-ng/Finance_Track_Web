@@ -51,9 +51,9 @@ def test_add_expense_via_dashboard(logged_in_page: Page) -> None:
     expect(row).to_have_count(1)
     expect(row.locator(".cell-category")).to_have_text("Food")
     expect(row.locator(".cell-location")).to_have_text("Deli")
-    expect(row.locator(".cell-price")).to_have_text("12.34")
-    expect(row.locator(".cell-currency")).to_have_text("SGD")
-    expect(row.locator(".cell-price_sgd")).to_have_text("12.34")
+    # An SGD amount is shown once, without the "12.34 SGD ->" conversion.
+    expect(row.locator(".cell-price")).to_have_count(0)
+    expect(row.locator(".cell-sgd")).to_have_text("SGD 12.34")
 
 
 def test_quick_add_validation_error_shows_server_message(
@@ -115,7 +115,6 @@ def test_edit_expense_price_and_move_to_previous_year(logged_in_page: Page) -> N
     _save_edit_modal(page)
 
     row = expense_row(page, "Coffee")
-    expect(row.locator(".cell-price")).to_have_text("6.25")
     expect(row.locator(".cell-price_sgd")).to_have_text("6.25")
 
     # Changing the date into the previous year lists the row under that year.
@@ -131,7 +130,7 @@ def test_edit_expense_price_and_move_to_previous_year(logged_in_page: Page) -> N
     moved = expense_row(page, "Coffee")
     expect(moved).to_have_count(1)
     expect(moved.locator(".cell-date")).to_have_text(moved_date)
-    expect(moved.locator(".cell-price")).to_have_text("6.25")
+    expect(moved.locator(".cell-price_sgd")).to_have_text("6.25")
 
 
 def test_delete_expense(logged_in_page: Page) -> None:
