@@ -90,7 +90,7 @@ API key and admin credentials are re-read from the YAML without a restart
 | `FINANCE_APP_PASSWORD_HASH` | `app_password_hash` | werkzeug hash; no plaintext form |
 | `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
 | `FLASK_SECRET_KEY` | — | fixed value keeps sessions across restarts (random otherwise) |
-| `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS) |
+| `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS). Then the app works **only** at its `https://` address: over plain `http://` (e.g. the LAN IP) every login fails with "That didn't go through" |
 | `PUID` / `PGID` | — | Docker only: uid/gid the app runs as (default `100`/`101`) |
 
 Set `FLASK_SECRET_KEY` for any long-running deployment. Without it a random key
