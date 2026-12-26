@@ -460,7 +460,10 @@ the data dir and the process uid/gid if it cannot be written.
   `POST /add_salary` writes all three values.
 - **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`
   renders an "Active Recurring Expenses" panel (`templates/recurring_list.html`) listing
-  rows across all years. `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
+  rows across all years. Rows that ended before today (`end_date < today`;
+  open-ended rows always show) are hidden, with a count and a `?show=all` link
+  (`recurring.list_recurring(not_ended_on=...)`, `count_ended()`).
+  `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
   take `year` in the JSON body (the start date's year, as the list shows it). `start_date`
   is immutable; all other fields are editable. A recurring row stores
   `ori_price` (raw total entered) and `price_sgd` (monthly-amortized SGD = total ÷ inclusive

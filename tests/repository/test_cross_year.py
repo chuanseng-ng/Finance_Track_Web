@@ -79,6 +79,17 @@ def test_span_months():
     assert recurring_repo.span_months("2025-01-01", None) == 1
 
 
+def test_list_recurring_not_ended_on(tmp_db_dir):
+    """not_ended_on keeps open-ended rows and rows ending that day or later."""
+    _recurring(start="2024-01-01", end="2025-05-31", item="ended")
+    _recurring(start="2024-01-01", end="2025-06-01", item="ends_today")
+    _recurring(start="2024-01-01", end="", item="open")
+    items = sorted(r[4] for r in recurring_repo.list_recurring("2025-06-01"))
+    assert items == ["ends_today", "open"]
+    assert len(recurring_repo.list_recurring()) == 3
+    assert recurring_repo.count_ended("2025-06-01") == 1
+
+
 def test_recurring_crud(tmp_db_dir):
     """List (newest first, dollars), read start date, update and delete."""
     assert recurring_repo.list_recurring() == []
