@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 import pytest
 
+from setup.setup_db import get_db
 from tests.routes.conftest import seed_budget, seed_expense
 
 _YEAR = date.today().year
@@ -348,3 +349,100 @@ def test_oversized_request_elsewhere_gets_plain_413(app, logged_in_client):
         "/add_expense", data=b"x" * 4096, content_type="application/json"
     )
     assert response.status_code == 413
+
+
+def _blank_price_xlsx():
+    """One priced row and one with a blank Price (legacy layout)."""
+    buf = io.BytesIO()
+    month = {
+        "Date": [None, "Date", "2025-05-01", "2025-05-02"],
+        "Category": [None, "Category", "Food", "Food"],
+        "Item": [None, "Item", "Lunch", "Dinner"],
+        "Location": [None, "Location", "Cafe", "Hawker"],
+        "Price": [None, "Price", 12.5, None],
+        "Remarks": [None, "Remarks", None, None],
+    }
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame(month).to_excel(writer, sheet_name="May", index=False)
+    return buf.getvalue()
+
+
+def _expense_items():
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT item, price_sgd FROM expenses ORDER BY id"
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def _pending_files(tmp_db_dir):
+    return list((tmp_db_dir / "pending_uploads").glob("*.xlsx"))
+
+
+def test_upload_with_blank_price_asks_for_it(admin_client, tmp_db_dir):
+    """A blank Price imports nothing and shows the row with a price box."""
+    response = _upload(admin_client, _blank_price_xlsx())
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "Fill in missing prices" in page
+    assert "nothing has been" in page
+    assert "Dinner" in page and 'name="price_0"' in page
+    assert "Lunch" not in page
+    assert _expense_items() == []
+    assert len(_pending_files(tmp_db_dir)) == 1
+
+
+def test_fix_imports_with_typed_prices(admin_client, tmp_db_dir):
+    _upload(admin_client, _blank_price_xlsx())
+    response = admin_client.post("/upload_excel/fix", data={"price_0": "8.20"})
+    assert response.status_code == 302
+    assert response.location.endswith("/upload_excel")
+    assert _expense_items() == [("Lunch", 1250), ("Dinner", 820)]
+    assert _pending_files(tmp_db_dir) == []
+    page = admin_client.get("/upload_excel").get_data(as_text=True)
+    assert "with the 1 price(s) you entered" in page
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [("", "Enter a price"), ("abc", "Enter a price"), ("-3", "positive number")],
+)
+def test_fix_rejects_bad_prices(admin_client, tmp_db_dir, value, message):
+    _upload(admin_client, _blank_price_xlsx())
+    response = admin_client.post("/upload_excel/fix", data={"price_0": value})
+    assert response.status_code == 400
+    assert message in response.get_data(as_text=True)
+    assert _expense_items() == []
+    assert len(_pending_files(tmp_db_dir)) == 1
+
+
+def test_fix_without_pending_upload_says_expired(admin_client):
+    response = admin_client.post("/upload_excel/fix", data={"price_0": "1"})
+    assert response.status_code == 302
+    page = admin_client.get("/upload_excel").get_data(as_text=True)
+    assert "That upload has expired" in page
+
+
+def test_fix_ignores_a_forged_token(admin_client, tmp_db_dir):
+    with admin_client.session_transaction() as sess:
+        sess["pending_import"] = "../../etc/passwd"
+    response = admin_client.post("/upload_excel/fix", data={"price_0": "1"})
+    assert response.status_code == 302
+    assert _expense_items() == []
+
+
+def test_cancel_discards_the_pending_upload(admin_client, tmp_db_dir):
+    _upload(admin_client, _blank_price_xlsx())
+    response = admin_client.post("/upload_excel/cancel")
+    assert response.status_code == 302
+    assert _pending_files(tmp_db_dir) == []
+    assert _expense_items() == []
+
+
+@pytest.mark.parametrize("path", ["/upload_excel/fix", "/upload_excel/cancel"])
+def test_fix_and_cancel_require_admin(logged_in_client, path):
+    response = logged_in_client.post(path)
+    assert response.status_code == 302
+    assert "/admin/login" in response.location

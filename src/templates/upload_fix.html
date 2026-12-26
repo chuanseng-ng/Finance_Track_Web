@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Fill in missing prices{% endblock %}
+{% block content %}
+    <div class="container mt-5">
+        <div class="card shadow">
+            <div class="card-body">
+                <h2 class="card-title mb-3">Fill in missing prices</h2>
+                <div class="alert alert-danger" role="alert">
+                    {{ rows|length }} row{{ "s" if rows|length != 1 }} in this workbook
+                    {{ "have" if rows|length != 1 else "has" }} no price, so nothing has been
+                    imported yet. Enter the SGD price for each row below and import, or fix
+                    the workbook and upload it again.
+                </div>
+                <form method="POST" action="{{ url_for('index.upload_excel_fix') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Sheet</th>
+                                    <th scope="col">Row</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Item</th>
+                                    <th scope="col">Location</th>
+                                    <th scope="col">Price (SGD)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in rows %}
+                                    {% set error = (errors or {}).get(loop.index0) %}
+                                    <tr>
+                                        <td>{{ row.sheet }}{% if row.kind == "recurring" %} <span class="badge text-bg-secondary">recurring</span>{% endif %}</td>
+                                        <td>{{ row.row }}</td>
+                                        <td>{{ row.date or "—" }}</td>
+                                        <td>{{ row.category or "—" }}</td>
+                                        <td>{{ row.item or "—" }}</td>
+                                        <td>{{ row.location or "—" }}</td>
+                                        <td>
+                                            <label class="visually-hidden" for="price_{{ loop.index0 }}">Price for {{ row.sheet }} row {{ row.row }}</label>
+                                            <input type="text" inputmode="decimal" required
+                                                   id="price_{{ loop.index0 }}" name="price_{{ loop.index0 }}"
+                                                   value="{{ values[loop.index0] if values else '' }}"
+                                                   class="form-control form-control-sm{% if error %} is-invalid{% endif %}"
+                                                   placeholder="0.00"
+                                                   {% if error %}aria-describedby="price_{{ loop.index0 }}_error"{% endif %}>
+                                            {% if error %}
+                                                <div id="price_{{ loop.index0 }}_error" class="invalid-feedback">{{ error }}</div>
+                                            {% elif row.value %}
+                                                <div class="form-text">The sheet has “{{ row.value }}”.</div>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Import with these prices</button>
+                </form>
+                <form method="POST" action="{{ url_for('index.upload_excel_cancel') }}" class="mt-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link px-0">Cancel and discard this upload</button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
