@@ -133,12 +133,10 @@ h3 {
     font-weight: 700;
 }
 
-.brand-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--ft-accent);
-    box-shadow: 0 0 0 4px rgba(var(--ft-accent-rgb), 0.15);
+/* The app icon (static/icons/icon.svg) as the navbar mark. */
+.brand-icon {
+    flex: none;
+    border-radius: 7px;
 }
 
 .navbar .nav-link {

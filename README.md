@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src/static/icons/icon.svg" width="112" height="112" alt="Finance Track icon">
+</p>
+
 # Personal Web Finance Track
 
 [![CI](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml)

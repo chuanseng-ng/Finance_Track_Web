@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Expense Tracker{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='icons/icon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ url_for('static', filename='icons/icon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
+    <meta name="theme-color" content="#0f172a">
     {#- Inline (not a static file) so it blocks before first paint without an
         extra request; the CSP nonce lets it run. -#}
     <script nonce="{{ csp_nonce() }}">
@@ -45,7 +50,7 @@
     <nav class="navbar navbar-expand-lg sticky-top">
         <div class="container">
             <a class="navbar-brand" href="{{ url_for('index.index') }}">
-                <span class="brand-dot" aria-hidden="true"></span>Expense Tracker
+                <img class="brand-icon" src="{{ url_for('static', filename='icons/icon.svg') }}" width="28" height="28" alt="">Expense Tracker
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#navbarNav" aria-controls="navbarNav"

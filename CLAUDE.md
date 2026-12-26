@@ -235,6 +235,13 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   used by the dashboard's quick-add cards
   (`{% from "_macros.html" import field, quick_add_card %}`). Static assets live
   in `src/static/` (served at `/static`).
+- **App icon** (`src/static/icons/`): `icon.svg` is the master (a budget ring on the
+  slate tile, emerald accent); `icon-32.png`, `apple-touch-icon.png` (180),
+  `icon-192.png` and `icon-512.png` are exported from it. `base.html` links the SVG
+  and 32px favicons, the touch icon and `static/site.webmanifest` (installed-app
+  name and icons), and uses the SVG as the navbar mark (`.brand-icon`); `README.md`
+  shows it too. Change the SVG, then re-export the PNGs at the same sizes
+  (`tests/routes/test_app_icon.py` checks the manifest sizes).
 - **Design system** (`src/static/css/app.css`): a "refined-fintech" theme layered on
   Bootstrap. It defines `--ft-*` design tokens (color, shadow, radii) per theme, keyed
   on `data-bs-theme` (light/dark), then re-points Bootstrap's own `--bs-*` variables
