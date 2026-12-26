@@ -128,3 +128,30 @@ def test_invalid_puid_and_missing_command(monkeypatch, fake_os):
     monkeypatch.setenv("PUID", "-1")
     assert entrypoint.main(["app"]) == 2
     assert fake_os == []
+
+
+def test_unreadable_config_exits_with_a_clear_message(
+    monkeypatch, fake_os, tmp_path, capsys
+):
+    """A mounted config the app's user cannot read stops start-up with the fix."""
+    cfg = tmp_path / "user_config.yaml"
+    cfg.write_text("admin_username: x\n")
+    monkeypatch.setattr(entrypoint, "CONFIG_FILE", str(cfg))
+    monkeypatch.setattr(entrypoint.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(entrypoint.os, "access", lambda p, mode: False)
+    assert entrypoint.main(["waitress-serve"]) == 1
+    assert not any(c[0] == "execvp" for c in fake_os)
+    err = capsys.readouterr().err
+    assert "cannot read" in err and "PUID/PGID" in err and "100:101" in err
+
+
+def test_readable_or_absent_config_starts(monkeypatch, fake_os, tmp_path):
+    monkeypatch.setattr(entrypoint.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(entrypoint, "CONFIG_FILE", str(tmp_path / "missing.yaml"))
+    with pytest.raises(_Exec):
+        entrypoint.main(["waitress-serve"])
+    cfg = tmp_path / "user_config.yaml"
+    cfg.write_text("{}\n")
+    monkeypatch.setattr(entrypoint, "CONFIG_FILE", str(cfg))
+    with pytest.raises(_Exec):
+        entrypoint.main(["waitress-serve"])

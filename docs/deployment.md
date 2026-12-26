@@ -164,6 +164,32 @@ because some wheels compile from source; later rebuilds are layer-cached.
 If `/healthz` returns 503 or pages error, check the container log: an
 unwritable `/app/data` is reported at startup with the uid/gid it ran as.
 
+If the container keeps restarting, run `sudo docker logs --tail 30 finance`.
+`entrypoint: error: the app runs as 100:101 and cannot read
+/app/src/cfg/user_config.yaml` means the mounted config file is readable only
+by its owner (your DSM user), while the app runs as `PUID:PGID` (`100:101`
+unless set). Either set `PUID`/`PGID` to the file's owner (`id -u; id -g`
+over SSH), or hand the file to the app's user with
+`sudo chown 100:101 user_config.yaml && sudo chmod 400 user_config.yaml`.
+Avoid `chmod 644`: it makes the passwords readable by every NAS account.
+
+**Updating to a new version.** The data lives in the mounted folder, not in
+the container, so an update is: back up, rebuild, replace the container.
+
+1. Back up the database (see [Data safety](data.md#data-safety)):
+   `sudo docker exec finance python -c "import sqlite3; s=sqlite3.connect('/app/data/finance.db'); d=sqlite3.connect('/app/data/finance-backup.db'); s.backup(d)"`
+2. `git pull` in the repo folder (or replace it with the latest download).
+3. `sudo docker build -t finance-track-web .` (fast: unchanged layers are reused).
+4. Replace the container with the same port, volume, environment and
+   `PUID`/`PGID` as before: in Container Manager, note the old container's
+   settings, delete it (not the image or the folder) and create a new one
+   from `finance-track-web`; or over SSH,
+   `sudo docker stop finance && sudo docker rm finance`, then the same
+   `docker run` as before. Use your container's real name (`sudo docker ps -a`
+   lists them) and keep `FLASK_SECRET_KEY` unchanged so nobody is logged out.
+5. Check `sudo docker logs --tail 30 finance`, then free the old image with
+   `sudo docker image prune`.
+
 **Access from outside your home network.** Do not forward port 7070 on your
 router. Use Tailscale (Package Center), Cloudflare Tunnel (a `cloudflared`
 container next to the app), or the DSM reverse proxy with a Let's Encrypt
