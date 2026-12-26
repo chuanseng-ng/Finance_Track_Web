@@ -62,7 +62,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
 ## Architecture
 
 - **App factory**: `src/main.py:create_app()` builds the Flask app, sets the session
-  secret (`FLASK_SECRET_KEY`, else random with a warning), cookie policy (`HttpOnly`,
+  secret (`FLASK_SECRET_KEY`, else random with a warning), cookie policy (name
+  `finance_session`, not Flask's shared default `session`; `HttpOnly`,
   `SameSite=Lax`, `Secure` only when `FINANCE_SECURE_COOKIES` is truthy), a 12h
   `PERMANENT_SESSION_LIFETIME`, and `MAX_CONTENT_LENGTH` = 10 MB (`MAX_UPLOAD_BYTES` in
   `index_routes.py`); registers blueprints, the localhost guard and login gate, and
@@ -312,7 +313,10 @@ the data dir and the process uid/gid if it cannot be written.
   in via `/admin/login` also sets `logged_in` (no double login required).
 - CSRF protection is provided by `flask-wtf` (`CSRFProtect`). HTML forms include
   a hidden `csrf_token` field; JSON `fetch` calls send `X-CSRFToken` via the
-  `<meta name="csrf-token">` tag in the page head.
+  `<meta name="csrf-token">` tag in the page head. A rejected token is answered by
+  `auth_routes.csrf_error` (400): `csrf_error.html` for forms, JSON
+  `{"success": false, "error": ...}` for `fetch` calls; when `SESSION_COOKIE_SECURE` is
+  on but the request is plain http, the message names `FINANCE_SECURE_COOKIES`.
 - A stable `FLASK_SECRET_KEY` env var is recommended in networked deployments;
   the `os.urandom` fallback invalidates sessions and CSRF tokens on restart.
 

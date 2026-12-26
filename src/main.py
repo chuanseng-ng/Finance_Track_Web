@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 _APP_LOGGERS = ("main", "setup", "routes", "repository", "db_import")
 
 SESSION_LIFETIME = timedelta(hours=12)
+SESSION_COOKIE_NAME = "finance_session"
 
 
 def _env_flag(name: str) -> bool:
@@ -71,6 +72,10 @@ def create_app() -> Flask:
         )
     app.secret_key = secret.encode() if secret else os.urandom(24)
     app.config.update(
+        # A name of its own: browsers share cookies across ports of one host,
+        # so another app on the same NAS using Flask's default "session"
+        # cookie would overwrite this one and break login/CSRF.
+        SESSION_COOKIE_NAME=SESSION_COOKIE_NAME,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         # Off by default: the app is usually served over plain http on a LAN.
