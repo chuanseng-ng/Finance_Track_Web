@@ -38,6 +38,33 @@ All data lives in one SQLite file, `finance.db`, in `data/` by default
   Excel workbook brings deleted rows back as new rows (the import's duplicate check
   only looks at rows that are not deleted).
 
+## Importing Excel workbooks
+
+**Upload Excel File** (admin only) imports a legacy yearly workbook. Every layout from
+2020 on is supported:
+
+| Layout | Expense table | Recurring payments |
+|---|---|---|
+| 2020-2023 | Below the summary block (header on row 5) | "Recurring Payments" table beside the expense table, one copy per month |
+| 2024+ | Below the larger summary block (header on row 9) | `Recurring` sheet (`Price`, or `Price (Month)` from 2026) |
+
+- `Template` and `Summary` sheets are skipped. The daily-total table beside the
+  expense table is ignored.
+- Prices are SGD, with spending entered as negative numbers. A remark such as
+  `316.97 RMB` records the original amount and currency.
+- A recurring payment repeated month after month (2020-2023), or listed again in the
+  next year's workbook, is stored once with its start and end month. When a later
+  workbook gives a new price, the old price ends the month before.
+- A positive amount among the recurring payments (your salary) is imported as a
+  salary period, not as an expense.
+- **Missing prices:** if any row has an empty (or non-numeric) Price, nothing is
+  imported. The app lists those rows (sheet, Excel row number, date, item) with a
+  price box for each. Enter the amounts spent and choose **Import with these
+  prices**, or cancel and fix the workbook instead. The upload waits on the server
+  for up to an hour.
+- Importing the same workbook twice adds nothing. Two identical purchases on the
+  same day are both kept.
+
 ## Soft delete lifecycle
 
 ```mermaid

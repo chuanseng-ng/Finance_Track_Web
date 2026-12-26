@@ -80,7 +80,7 @@ def mock_excel_file(tmp_path):
         "Category": ["Category", "Personal", "Utilities", "Subscription"],
         "Item": ["Item", "Piano Lessons", "Electricity", "Streaming Service"],
         "Location": ["Location", "Music School", "Home", "Online"],
-        "Price": ["Price", 125, 100, 50],
+        "Price": ["Price", -125, -100, -50],
         "Start Month": ["Start Month", "-", "Jan", "Feb"],
         "Start Year": ["Start Year", "-", "2022", "2023"],
         "End Month": ["End Month", "Dec", "Mar", "-"],
@@ -92,7 +92,7 @@ def mock_excel_file(tmp_path):
         "Category": [None, "Category", "Food", "Transport", "Entertainment"],
         "Item": [None, "Item", "Groceries", "Bus Fare", "Day Pass"],
         "Location": [None, "Location", "Supermarket", "City Bus", "Climbing Gym"],
-        "Price": [None, "Price", 50, 20, None],
+        "Price": [None, "Price", 50, 20, 15],
         "Remarks": [None, "Remarks", None, "20 USD", None],
     }
 
@@ -155,16 +155,19 @@ def test_import_from_file_object(tmp_db_dir, mock_excel_file):
         "SELECT category, item, location, ori_price, start_date, end_date"
         " FROM recurring_expenses ORDER BY id",
     )
+    # Imported in start-date order. ori_price is the total over the months
+    # (24 x 125 for the lessons), price_sgd the monthly amount, as for rows
+    # added in the app.
     assert recurring == [
+        ("Utilities", "Electricity", "Home", 150000, "2022-01-01", "2023-03-01"),
         (
             "Personal",
             "Piano Lessons",
             "Music School",
-            12500,
+            300000,
             "2023-01-01",
             "2024-12-01",
         ),
-        ("Utilities", "Electricity", "Home", 10000, "2022-01-01", "2023-03-01"),
         ("Subscription", "Streaming Service", "Online", 5000, "2023-02-01", ""),
     ]
     expenses = _rows(
@@ -173,7 +176,7 @@ def test_import_from_file_object(tmp_db_dir, mock_excel_file):
     assert expenses == [
         ("2023-01-01", "Groceries", 5000, "SGD", 5000),
         ("2023-01-02", "Bus Fare", 2000, "USD", 2000),
-        ("2024-02-24", "Day Pass", 0, "SGD", 0),
+        ("2024-02-24", "Day Pass", 1500, "SGD", 1500),
     ]
 
 
@@ -235,13 +238,13 @@ def test_expense_with_different_price_same_day_is_kept(tmp_db_dir):
 
 
 def test_recurring_price_change_is_imported(tmp_db_dir, mock_excel_file):
-    """A recurring row whose price or start date changed is not skipped."""
+    """A changed price is a new row; the same price continuing extends the old one."""
     update_database_from_excel(mock_excel_file)
     changed = {
         "Category": ["Category", "Utilities", "Utilities"],
         "Item": ["Item", "Electricity", "Electricity"],
         "Location": ["Location", "Home", "Home"],
-        "Price": ["Price", 120, 100],
+        "Price": ["Price", -120, -100],
         "Start Month": ["Start Month", "Jan", "Apr"],
         "Start Year": ["Start Year", "2022", "2023"],
         "End Month": ["End Month", "Mar", "-"],
@@ -249,16 +252,21 @@ def test_recurring_price_change_is_imported(tmp_db_dir, mock_excel_file):
     }
     update_database_from_excel(_excel_bytes(recurring=changed))
     rows = _rows(
-        "SELECT ori_price, start_date FROM recurring_expenses"
+        "SELECT ori_price, price_sgd, start_date, end_date FROM recurring_expenses"
         " WHERE item = 'Electricity' ORDER BY id",
     )
-    assert rows == [(10000, "2022-01-01"), (12000, "2022-01-01"), (10000, "2023-04-01")]
+    assert rows == [
+        # Jan 2022 - Mar 2023, then from Apr 2023 at the same price: one row.
+        (10000, 10000, "2022-01-01", ""),
+        (180000, 12000, "2022-01-01", "2023-03-01"),
+    ]
 
 
 def test_import_rolls_back_on_error(tmp_db_dir, mock_excel_file):
     """A failure mid-import leaves the database untouched."""
     with patch(
-        "db_import.db_import._import_month", side_effect=sqlite3.DatabaseError("boom")
+        "db_import.db_import._import_expenses",
+        side_effect=sqlite3.DatabaseError("boom"),
     ):
         with pytest.raises(sqlite3.DatabaseError):
             update_database_from_excel(mock_excel_file)
