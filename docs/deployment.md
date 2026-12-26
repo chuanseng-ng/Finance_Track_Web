@@ -116,10 +116,25 @@ because some wheels compile from source; later rebuilds are layer-cached.
    `/volume1/docker/finance/user_config.yaml`, fill it in, and mount it
    read-only (step 3).
 2. **Build on the NAS** (SSH in, `cd` into the repo, or use Container Manager's
-   *Image → Build* with the project folder as context):
+   *Image → Build* with the project folder as context). Over SSH, run Docker
+   with **`sudo`**: on Synology only root can use the Docker daemon, so your
+   account needs to be in the DSM *administrators* group, and DSM asks for its
+   password.
    ```sh
-   docker build -t finance-track-web .
+   sudo docker build -t finance-track-web .
    ```
+   - `permission denied while trying to connect to the Docker daemon socket at
+     unix:///var/run/docker.sock` means the command ran without `sudo`. Run it
+     again with `sudo`. Every other `docker` command over SSH (`run`, `compose`,
+     `logs`, `images`) needs it too.
+   - `DEPRECATED: The legacy builder is deprecated ... Install the buildx
+     component` is only a warning: DSM's Docker ships without `buildx`, so it
+     uses the classic builder, which builds this image fine. Nothing needs
+     installing.
+   - Avoid giving your account direct access to `/var/run/docker.sock`
+     (a `docker` group plus `chown` on the socket): DSM resets the socket's
+     owner on reboot and on Container Manager updates, and Docker access is
+     equivalent to root anyway.
 3. **Run via Container Manager**: create a container from the
    `finance-track-web` image with:
    - **Port:** host `7070` → container `7070`
@@ -133,7 +148,8 @@ because some wheels compile from source; later rebuilds are layer-cached.
      - `FINANCE_ALLOW_REMOTE` = `true` (required to reach the app through the
        published port)
      - `FINANCE_ADMIN_USERNAME`, `FINANCE_ADMIN_PASSWORD_HASH` (generate the
-       hash with `docker run --rm -it finance-track-web python -m setup.config`)
+       hash over SSH with
+       `sudo docker run --rm -it finance-track-web python -m setup.config`)
      - `FLASK_SECRET_KEY`: a fixed random string (otherwise sessions/CSRF reset
        on every restart)
      - `PUID` / `PGID`: the owner of the data folder. Shared folders created in
@@ -160,9 +176,9 @@ your repo folder** — it lives in the Docker daemon's storage on the NAS, under
 access it by path; you manage it through Docker/Container Manager. To confirm it
 built and see its size:
 ```sh
-docker images finance-track-web
+sudo docker images finance-track-web
 ```
 It appears in **Container Manager → Image** as `finance-track-web:latest`. To
 move it to another machine without rebuilding, export it with
-`docker save finance-track-web -o finance-track-web.tar` and load it elsewhere
-with `docker load -i finance-track-web.tar`.
+`sudo docker save finance-track-web -o finance-track-web.tar` and load it
+elsewhere with `sudo docker load -i finance-track-web.tar`.

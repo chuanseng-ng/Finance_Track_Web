@@ -122,7 +122,7 @@ on the free plan (the app's Excel import cap is 10 MB).
 ### 2. Run the app and `cloudflared` together
 
 On Synology use *Container Manager → Project → Create* with this
-`compose.yaml` (or `docker compose up -d` elsewhere). Build the
+`compose.yaml` (or `sudo docker compose up -d` over SSH). Build the
 `finance-track-web` image first ([Deployment](deployment.md#docker)).
 
 ```yaml
@@ -159,7 +159,7 @@ rather than in the file itself:
 ```sh
 FLASK_SECRET_KEY='<long random string>'
 FINANCE_ADMIN_USERNAME='<username>'
-FINANCE_ADMIN_PASSWORD_HASH='<hash from: docker run --rm -it finance-track-web python -m setup.config>'
+FINANCE_ADMIN_PASSWORD_HASH='<hash from: sudo docker run --rm -it finance-track-web python -m setup.config>'
 TUNNEL_TOKEN='<token from step 1>'
 ```
 
