@@ -383,3 +383,79 @@ def test_csrf_blocks_post_without_token():
                 headers={"Content-Type": "application/json"},
             )
     assert response.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# Separate everyday app user (app_username / app_password_hash)
+# ---------------------------------------------------------------------------
+
+_APP_USER = "everyday"
+_APP_PASS = "app-pass"
+_APP_HASH = generate_password_hash(_APP_PASS)
+
+
+def _with_users(admin=(_TEST_USER, _TEST_HASH), app=(_APP_USER, _APP_HASH)):
+    return (
+        patch("routes.admin_routes.get_admin_credentials", return_value=admin),
+        patch("routes.admin_routes.get_app_credentials", return_value=app),
+    )
+
+
+def test_app_user_logs_in_to_the_app_only(client):
+    """The app user gets the app session but not the admin one."""
+    admin, app = _with_users()
+    with admin, app:
+        response = client.post(
+            "/login", data={"username": _APP_USER, "password": _APP_PASS}
+        )
+    assert response.status_code == 302
+    with client.session_transaction() as sess:
+        assert sess.get("logged_in") is True
+        assert not sess.get("admin_logged_in")
+
+
+def test_app_user_cannot_open_the_admin_panel(client):
+    admin, app = _with_users()
+    with admin, app:
+        response = client.post(
+            "/admin/login", data={"username": _APP_USER, "password": _APP_PASS}
+        )
+    assert response.status_code == 200
+    assert b"Invalid username or password" in response.data
+    with client.session_transaction() as sess:
+        assert not sess.get("admin_logged_in")
+        assert not sess.get("logged_in")
+
+
+def test_admin_still_logs_in_to_the_app(client):
+    admin, app = _with_users()
+    with admin, app:
+        response = client.post(
+            "/login", data={"username": _TEST_USER, "password": _TEST_PASS}
+        )
+    assert response.status_code == 302
+
+
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [(_APP_USER, _TEST_PASS), (_TEST_USER, _APP_PASS), (_APP_USER, "nope")],
+)
+def test_app_login_does_not_mix_users(client, username, password):
+    """One user's name with the other's password is refused."""
+    admin, app = _with_users()
+    with admin, app:
+        response = client.post(
+            "/login", data={"username": username, "password": password}
+        )
+    assert response.status_code == 200
+    with client.session_transaction() as sess:
+        assert not sess.get("logged_in")
+
+
+def test_app_user_works_without_admin_credentials(client):
+    admin, app = _with_users(admin=(None, None))
+    with admin, app:
+        response = client.post(
+            "/login", data={"username": _APP_USER, "password": _APP_PASS}
+        )
+    assert response.status_code == 302

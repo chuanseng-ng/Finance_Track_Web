@@ -11,7 +11,7 @@ from flask_wtf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from routes import register_blueprints
-from routes.admin_routes import admin_bp, get_admin_credentials
+from routes.admin_routes import admin_bp, get_admin_credentials, get_app_credentials
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from routes.trash_routes import purge_expired_quietly
@@ -102,7 +102,9 @@ def create_app() -> Flask:
     app.before_request(make_localhost_guard(allow_remote))
     app.before_request(require_login)
 
-    log_startup_warnings(allow_remote, get_admin_credentials(), trusted_proxies)
+    log_startup_warnings(
+        allow_remote, get_admin_credentials(), trusted_proxies, get_app_credentials()
+    )
 
     # One-time merge of legacy per-year DB files into finance.db. A refused
     # merge (e.g. a file the cents guard rejects) stops startup loudly; the

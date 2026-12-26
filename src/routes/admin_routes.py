@@ -26,9 +26,11 @@ from repository import expenses as expense_repo
 from setup.auth import usernames_match
 from setup.config import (
     admin_env_key,
+    app_env_key,
     config_file_key,
     load_yaml_config,
     resolve_admin_credentials,
+    resolve_app_credentials,
     warn_plaintext_password,
 )
 from setup.login_security import client_key, get_login_limiter
@@ -68,6 +70,26 @@ def get_admin_credentials() -> tuple[str | None, str | None]:
     result = (username, password_hash)
     _CREDENTIALS_CACHE.clear()
     _CREDENTIALS_CACHE[key] = result
+    return result
+
+
+_APP_CREDENTIALS_CACHE: dict[tuple[object, ...], tuple[str | None, str | None]] = {}
+
+
+def get_app_credentials() -> tuple[str | None, str | None]:
+    """Return (username, password_hash) of the optional everyday app user.
+
+    Read from ``FINANCE_APP_USERNAME`` / ``FINANCE_APP_PASSWORD_HASH`` or
+    ``app_username`` / ``app_password_hash`` in user_config.yaml (env wins),
+    cached like the admin credentials. (None, None) when not configured.
+    """
+    key = (config_file_key(CONFIG_PATH), *app_env_key())
+    cached = _APP_CREDENTIALS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    result = resolve_app_credentials(load_yaml_config(CONFIG_PATH))
+    _APP_CREDENTIALS_CACHE.clear()
+    _APP_CREDENTIALS_CACHE[key] = result
     return result
 
 

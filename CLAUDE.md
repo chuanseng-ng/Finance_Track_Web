@@ -251,7 +251,8 @@ password — treat it as sensitive. It is gitignored and excluded from Docker bu
 `.dockerignore`. `user_config_copy.yaml` is the template. Keys: `api_key`,
 `error_bypass`, `admin_username`, `admin_password_hash` (werkzeug hash from
 `python -m setup.config`; quote it in YAML), `admin_password` (deprecated plaintext
-fallback), `allow_remote` (bool, default `false`), `trusted_proxies` (int 0-5, default
+fallback), `app_username` / `app_password_hash` (optional everyday user for `/login`;
+hash only), `allow_remote` (bool, default `false`), `trusted_proxies` (int 0-5, default
 `0`), `budget_alert_threshold` (percent,
 default `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
@@ -274,6 +275,9 @@ Personal overrides belong in the untracked `.claude/settings.local.json`.
 - `FINANCE_ADMIN_USERNAME` → `admin_username`
 - `FINANCE_ADMIN_PASSWORD_HASH` → `admin_password_hash` (preferred);
   `FINANCE_ADMIN_PASSWORD` → `admin_password` (plaintext, deprecated)
+- `FINANCE_APP_USERNAME` / `FINANCE_APP_PASSWORD_HASH` → `app_username` /
+  `app_password_hash` (`config.resolve_app_credentials`; a half-set pair or a malformed
+  hash is logged and ignored)
 - `FINANCE_DB_DIR` — DB directory (default `data/`; `/app/data` in Docker)
 - `FLASK_SECRET_KEY` — stable session/CSRF key
 - `FINANCE_SECURE_COOKIES` — set the session cookie `Secure` flag (use behind HTTPS)
@@ -299,9 +303,13 @@ the data dir and the process uid/gid if it cannot be written.
   startup warns when the app looks containerised with `allow_remote` false.
 - All routes except `_EXEMPT_ENDPOINTS` in `setup/auth.py` (`/login`, `/admin/login`,
   `/healthz`, `static`, `/vendor/plotly.min.js`) require an authenticated session
-  (`session["logged_in"]`). The login gate at `/login` uses the same admin credentials
-  — no separate app user. Logging in via `/admin/login` also sets this flag (no double
-  login required).
+  (`session["logged_in"]`). The login gate at `/login` accepts the admin credentials
+  and, when configured, the separate everyday app user (`app_username` /
+  `app_password_hash`, read by `admin_routes.get_app_credentials()`;
+  `auth.verify_credentials` checks both in constant time). The app user never gets
+  `session["admin_logged_in"]`: `/admin/login` checks the admin credentials alone, so
+  the everyday password cannot reach raw table edits, Excel import or purge. Logging
+  in via `/admin/login` also sets `logged_in` (no double login required).
 - CSRF protection is provided by `flask-wtf` (`CSRFProtect`). HTML forms include
   a hidden `csrf_token` field; JSON `fetch` calls send `X-CSRFToken` via the
   `<meta name="csrf-token">` tag in the page head.
