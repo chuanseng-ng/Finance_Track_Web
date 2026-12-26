@@ -194,5 +194,7 @@ jobs:
         uses: actions-js/push@968f4695ca558093eadb24ad83cc5891f47e0cdc # v1.6
         with:
           branch: ${{ github.head_ref || github.ref_name }}
-          message: Update coverage in README
+          # [skip ci]: GITHUB_TOKEN pushes never start CI jobs, so without it each
+          # bot commit left an empty CI run that failed when the PR closed.
+          message: Update coverage in README [skip ci]
           github_token: ${{ secrets.GITHUB_TOKEN }}
