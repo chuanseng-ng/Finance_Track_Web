@@ -459,3 +459,64 @@ def test_app_user_works_without_admin_credentials(client):
             "/login", data={"username": _APP_USER, "password": _APP_PASS}
         )
     assert response.status_code == 302
+
+
+# ---------------------------------------------------------------------------
+# Session cookie name and the friendly CSRF error page
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def csrf_app(app):
+    """The full app with CSRF protection switched back on."""
+    app.config["WTF_CSRF_ENABLED"] = True
+    return app
+
+
+def test_session_cookie_has_its_own_name(client):
+    """Not Flask's default "session", which other apps on the host may share."""
+    client.get("/login")
+    assert client.get_cookie("finance_session") is not None
+    assert client.get_cookie("session") is None
+
+
+def test_login_without_session_cookie_explains_what_to_do(csrf_app):
+    with csrf_app.test_client() as c:
+        response = c.post("/login", data={"username": "u", "password": "p"})
+    assert response.status_code == 400
+    page = response.get_data(as_text=True)
+    assert "That didn&#39;t go through" in page or "That didn't go through" in page
+    assert "Reload the page and try again" in page
+    assert "FINANCE_SECURE_COOKIES is on" not in page
+
+
+def test_secure_cookies_over_http_names_the_setting(csrf_app):
+    csrf_app.config["SESSION_COOKIE_SECURE"] = True
+    with csrf_app.test_client() as c:
+        response = c.post("/login", data={"username": "u", "password": "p"})
+    assert response.status_code == 400
+    assert "FINANCE_SECURE_COOKIES is on" in response.get_data(as_text=True)
+
+
+def test_secure_cookies_over_https_get_the_generic_message(csrf_app):
+    csrf_app.config["SESSION_COOKIE_SECURE"] = True
+    with csrf_app.test_client() as c:
+        response = c.post(
+            "/login",
+            data={"username": "u", "password": "p"},
+            base_url="https://localhost",
+        )
+    assert response.status_code == 400
+    assert "FINANCE_SECURE_COOKIES is on" not in response.get_data(as_text=True)
+
+
+def test_json_request_gets_json_error(csrf_app):
+    with csrf_app.test_client() as c:
+        with c.session_transaction() as sess:
+            sess["logged_in"] = True
+        response = c.post(
+            "/expense/1/delete", json={"year": 2025}, headers={"X-CSRFToken": "bad"}
+        )
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["success"] is False and "Reload the page" in body["error"]

@@ -69,7 +69,9 @@ inside the tailnet, but browsers mark it "not secure". To get
    On Synology the CLI is at `/var/packages/Tailscale/target/bin/tailscale` if
    `tailscale` is not on the `PATH`.
 3. Set `FINANCE_SECURE_COOKIES=true`, and publish the container port as
-   `127.0.0.1:7070:7070` so the app is reachable only through `serve`.
+   `127.0.0.1:7070:7070` so the app is reachable only through `serve`. From
+   then on use the `https://…ts.net` address everywhere, at home too: the
+   login cookie is not sent over plain `http://`, so a LAN address cannot log in.
 
 Leave `trusted_proxies` at `0` with Tailscale: only your own devices can
 connect, so a shared login lockout does not matter. If the app logs its

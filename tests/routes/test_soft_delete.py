@@ -505,7 +505,8 @@ def test_new_posts_require_csrf_token(app, url):
         sess["logged_in"] = True
     resp = client.post(url, json={})
     assert resp.status_code == 400
-    assert b"CSRF" in resp.data
+    # The app's CSRF error handler (not a route's own 400) answered.
+    assert "Reload the page and try again" in resp.get_json()["error"]
 
 
 def test_restore_url_rejects_unknown_kind(app):
