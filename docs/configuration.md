@@ -36,6 +36,11 @@ API key and admin credentials are re-read from the YAML without a restart
    admin_password_hash: ""   # quote it, e.g. "scrypt:32768:8:1$..."
    # admin_password: ""      # deprecated plaintext fallback (logs a warning)
 
+   # Optional everyday login for the app only (cannot open the admin panel).
+   # Hash it the same way. Leave both empty to use the admin login everywhere.
+   app_username: ""
+   app_password_hash: ""
+
    # Allow non-localhost access (needed behind a published Docker port)
    allow_remote: false
 
@@ -65,7 +70,8 @@ API key and admin credentials are re-read from the YAML without a restart
 | --- | --- | --- |
 | `api_key` | empty | [exchangerate-api.com](https://www.exchangerate-api.com/) key for converting to SGD |
 | `error_bypass` | `true` | With no key, store amounts as entered (treated as SGD) instead of failing |
-| `admin_username` / `admin_password_hash` | empty | The one login for the app and the admin panel |
+| `admin_username` / `admin_password_hash` | empty | The admin login: the admin panel (raw table edits, Excel import, purge), and the app too |
+| `app_username` / `app_password_hash` | empty | Optional everyday login for the app only; it cannot open the admin panel. Leave empty to use the admin login for everything |
 | `allow_remote` | `false` | Answer requests from other machines (required behind a published Docker port) |
 | `trusted_proxies` | `0` | Number of reverse proxies whose `X-Forwarded-For`/`-Proto` to trust (0-5); see [Remote access](remote-access.md) |
 | `budget_alert_threshold` | `90` | Percent of a category budget that raises an alert |
@@ -80,6 +86,8 @@ API key and admin credentials are re-read from the YAML without a restart
 | `FINANCE_ADMIN_USERNAME` | `admin_username` | |
 | `FINANCE_ADMIN_PASSWORD_HASH` | `admin_password_hash` | werkzeug hash from `python -m setup.config` |
 | `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |
+| `FINANCE_APP_USERNAME` | `app_username` | |
+| `FINANCE_APP_PASSWORD_HASH` | `app_password_hash` | werkzeug hash; no plaintext form |
 | `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
 | `FLASK_SECRET_KEY` | — | fixed value keeps sessions across restarts (random otherwise) |
 | `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS) |

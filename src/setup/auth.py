@@ -65,16 +65,26 @@ def warn_on_untrusted_proxy() -> None:
 
 
 def verify_credentials(username: str, password: str) -> bool:
-    """Return True if username/password match the configured admin credentials."""
+    """Return True if username/password open the app (``/login``).
+
+    Both the admin and the optional app user (``app_username`` /
+    ``app_password_hash``) may log in to the app; only the admin can open the
+    admin panel, which checks the admin credentials alone.
+    """
     import routes.admin_routes as _admin  # late import so monkeypatching works in tests
 
-    admin_username, admin_password_hash = _admin.get_admin_credentials()
-    if admin_username is None or admin_password_hash is None:
-        return False
-    # Evaluate both checks unconditionally so timing does not reveal which failed.
-    username_ok = usernames_match(username, admin_username)
-    password_ok = check_password_hash(admin_password_hash, password)
-    return username_ok and password_ok
+    accepted = False
+    for expected_user, expected_hash in (
+        _admin.get_admin_credentials(),
+        _admin.get_app_credentials(),
+    ):
+        if expected_user is None or expected_hash is None:
+            continue
+        # Evaluate every check so timing does not reveal which one failed.
+        username_ok = usernames_match(username, expected_user)
+        password_ok = check_password_hash(expected_hash, password)
+        accepted = (username_ok and password_ok) or accepted
+    return accepted
 
 
 def usernames_match(supplied: str, expected: str) -> bool:

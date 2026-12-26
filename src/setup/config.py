@@ -8,6 +8,9 @@ into the image:
 - ``FINANCE_ADMIN_USERNAME`` overrides ``admin_username``.
 - ``FINANCE_ADMIN_PASSWORD_HASH`` overrides ``admin_password_hash`` (preferred).
 - ``FINANCE_ADMIN_PASSWORD`` overrides ``admin_password`` (plaintext, deprecated).
+- ``FINANCE_APP_USERNAME`` / ``FINANCE_APP_PASSWORD_HASH`` override
+  ``app_username`` / ``app_password_hash``: an optional everyday user for the app
+  login that cannot open the admin panel.
 - ``FINANCE_TRUSTED_PROXIES`` (``0``-``5``) overrides ``trusted_proxies``.
 
 Run ``python -m setup.config`` (from ``src/``) to generate a password hash.
@@ -34,6 +37,8 @@ ENV_ALLOW_REMOTE = "FINANCE_ALLOW_REMOTE"
 ENV_ADMIN_USERNAME = "FINANCE_ADMIN_USERNAME"
 ENV_ADMIN_PASSWORD = "FINANCE_ADMIN_PASSWORD"
 ENV_ADMIN_PASSWORD_HASH = "FINANCE_ADMIN_PASSWORD_HASH"
+ENV_APP_USERNAME = "FINANCE_APP_USERNAME"
+ENV_APP_PASSWORD_HASH = "FINANCE_APP_PASSWORD_HASH"
 ENV_TRUSTED_PROXIES = "FINANCE_TRUSTED_PROXIES"
 
 # More proxy hops than this is almost certainly a typo.
@@ -124,6 +129,11 @@ def admin_env_key() -> tuple[str | None, ...]:
     )
 
 
+def app_env_key() -> tuple[str | None, ...]:
+    """Return the app-user env vars, for use as part of a cache key."""
+    return (env_str(ENV_APP_USERNAME), env_str(ENV_APP_PASSWORD_HASH))
+
+
 def config_file_key(path: str | os.PathLike[str]) -> tuple[int, int] | None:
     """Return (mtime_ns, size) of the config file, or None when it is absent."""
     try:
@@ -206,6 +216,41 @@ def resolve_admin_credentials(
         )
         password_hash = None
     return username, password_hash, plaintext
+
+
+def resolve_app_credentials(
+    config: Mapping[str, Any],
+) -> tuple[str | None, str | None]:
+    """Return (username, password_hash) of the everyday app user, env first.
+
+    The app user can use the app (``/login``) but not the admin panel. It is
+    optional: (None, None) when unset, or when only one of the two values is
+    set or the hash is malformed (logged), so ``/login`` then accepts the admin
+    credentials alone, as before. There is no plaintext form.
+    """
+    username = env_str(ENV_APP_USERNAME) or _str_or_none(config.get("app_username"))
+    password_hash = env_str(ENV_APP_PASSWORD_HASH) or _str_or_none(
+        config.get("app_password_hash")
+    )
+    if username is None and password_hash is None:
+        return None, None
+    if username is None or password_hash is None:
+        logger.error(
+            "Only one of app_username / app_password_hash (%s / %s) is set; "
+            "the separate app user is disabled.",
+            ENV_APP_USERNAME,
+            ENV_APP_PASSWORD_HASH,
+        )
+        return None, None
+    if not is_password_hash(password_hash):
+        logger.error(
+            "app_password_hash (%s) is not a valid werkzeug password hash; the "
+            "separate app user is disabled. Generate one with: "
+            "python -m setup.config",
+            ENV_APP_PASSWORD_HASH,
+        )
+        return None, None
+    return username, password_hash
 
 
 def warn_plaintext_password() -> None:
@@ -306,6 +351,7 @@ def log_startup_warnings(
     allow_remote: bool,
     credentials: tuple[str | None, str | None],
     trusted_proxies: int = 0,
+    app_credentials: tuple[str | None, str | None] = (None, None),
 ) -> None:
     """Log configuration problems that otherwise fail silently at runtime."""
     if trusted_proxies:
@@ -324,7 +370,15 @@ def log_startup_warnings(
             ENV_ALLOW_REMOTE,
         )
     username, password_hash = credentials
-    if username is None or password_hash is None:
+    if (username is None or password_hash is None) and None not in app_credentials:
+        logger.warning(
+            "Admin credentials are not configured: the app user can log in, but "
+            "nobody can open the admin panel or import Excel. Set %s and %s (or "
+            "admin_username/admin_password_hash in user_config.yaml).",
+            ENV_ADMIN_USERNAME,
+            ENV_ADMIN_PASSWORD_HASH,
+        )
+    elif username is None or password_hash is None:
         logger.warning(
             "Admin credentials are not configured, so nobody can log in. Set "
             "%s and %s (or admin_username/admin_password_hash in "
@@ -337,7 +391,7 @@ def log_startup_warnings(
 
 def main() -> int:
     """CLI: prompt for a password and print its werkzeug hash."""
-    password = getpass.getpass("Admin password: ")
+    password = getpass.getpass("Password to hash: ")
     if not password:
         print("Password must not be empty.", file=sys.stderr)
         return 1

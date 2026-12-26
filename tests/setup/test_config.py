@@ -311,3 +311,64 @@ def test_cli_rejects_empty_or_mismatch(monkeypatch, answers):
     it = iter(answers)
     monkeypatch.setattr(config.getpass, "getpass", lambda _prompt: next(it))
     assert config.main() == 1
+
+
+# --- optional everyday app user -------------------------------------------
+
+_APP_HASH = generate_password_hash("app-pass")
+
+
+@pytest.fixture
+def no_app_env(monkeypatch):
+    monkeypatch.delenv(config.ENV_APP_USERNAME, raising=False)
+    monkeypatch.delenv(config.ENV_APP_PASSWORD_HASH, raising=False)
+
+
+def test_resolve_app_credentials_unset(no_app_env, caplog):
+    with caplog.at_level(logging.ERROR):
+        assert config.resolve_app_credentials({}) == (None, None)
+    assert caplog.text == ""
+
+
+def test_resolve_app_credentials_from_yaml(no_app_env):
+    cfg = {"app_username": " everyday ", "app_password_hash": _APP_HASH}
+    assert config.resolve_app_credentials(cfg) == ("everyday", _APP_HASH)
+
+
+def test_resolve_app_credentials_env_wins(no_app_env, monkeypatch):
+    other = generate_password_hash("other")
+    monkeypatch.setenv(config.ENV_APP_USERNAME, "env-user")
+    monkeypatch.setenv(config.ENV_APP_PASSWORD_HASH, other)
+    cfg = {"app_username": "yaml-user", "app_password_hash": _APP_HASH}
+    assert config.resolve_app_credentials(cfg) == ("env-user", other)
+
+
+@pytest.mark.parametrize(
+    ("cfg", "message"),
+    [
+        ({"app_username": "everyday"}, "Only one of"),
+        ({"app_password_hash": _APP_HASH}, "Only one of"),
+        ({"app_username": "u", "app_password_hash": "plaintext"}, "not a valid"),
+    ],
+)
+def test_resolve_app_credentials_rejects_partial_or_bad(
+    no_app_env, caplog, cfg, message
+):
+    with caplog.at_level(logging.ERROR):
+        assert config.resolve_app_credentials(cfg) == (None, None)
+    assert message in caplog.text
+
+
+def test_get_app_credentials_reads_config(tmp_path, monkeypatch, no_app_env):
+    cfg = tmp_path / "user_config.yaml"
+    cfg.write_text(f"app_username: everyday\napp_password_hash: '{_APP_HASH}'\n")
+    monkeypatch.setattr(admin_routes, "CONFIG_PATH", str(cfg))
+    admin_routes._APP_CREDENTIALS_CACHE.clear()
+    user, pw_hash = admin_routes.get_app_credentials()
+    assert user == "everyday" and check_password_hash(pw_hash, "app-pass")
+
+
+def test_startup_warns_when_only_the_app_user_is_set(caplog):
+    with caplog.at_level(logging.WARNING):
+        config.log_startup_warnings(True, (None, None), 0, ("everyday", _APP_HASH))
+    assert "the app user can log in, but nobody can open the admin panel" in caplog.text
