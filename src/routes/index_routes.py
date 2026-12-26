@@ -6,9 +6,13 @@ import calendar
 import io
 import logging
 import math
+import re
+import secrets
 import sqlite3
+import time
 import zipfile
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import plotly.graph_objects as go
@@ -25,15 +29,21 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 
-from db_import.db_import import update_database_from_excel
+from db_import.db_import import (
+    BlankPrice,
+    BlankPriceError,
+    find_blank_prices,
+    update_database_from_excel,
+)
 from repository import budgets as budget_repo
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.trash_routes import purge_expired_quietly
 from setup.charts import figure_html
+from setup.money import to_cents
 from setup.notify import send_budget_alert_email
-from setup.setup_db import month_filter, validate_year
+from setup.setup_db import db_path, month_filter, validate_year
 from setup.setup_stg import get_budget_alert_threshold, get_smtp_config
 
 index_bp = Blueprint("index", __name__)
@@ -248,6 +258,74 @@ def request_too_large(_err: Exception) -> ResponseReturnValue:
     )
 
 
+# Import failures reported as "could not be read" (logged, nothing imported).
+_IMPORT_ERRORS = (
+    KeyError,
+    ValueError,
+    TypeError,
+    IndexError,
+    zipfile.BadZipFile,
+    sqlite3.DatabaseError,
+)
+# An upload waiting for missing prices is kept this long, then discarded.
+_PENDING_KEY = "pending_import"
+_PENDING_MAX_AGE = 60 * 60
+_TOKEN_RE = re.compile(r"[0-9a-f]{32}")
+
+
+def _pending_dir() -> Path:
+    path = db_path().parent / "pending_uploads"
+    path.mkdir(exist_ok=True)
+    return path
+
+
+def _pending_path(token: object) -> Path | None:
+    """The stored upload for *token*, or None if it is invalid or gone."""
+    if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
+        return None
+    path = _pending_dir() / f"{token}.xlsx"
+    return path if path.is_file() else None
+
+
+def _discard_pending() -> None:
+    path = _pending_path(session.pop(_PENDING_KEY, None))
+    if path is not None:
+        path.unlink(missing_ok=True)
+
+
+def _save_pending(content: bytes) -> str:
+    """Store an upload until its missing prices are filled in; return a token."""
+    _discard_pending()
+    cutoff = time.time() - _PENDING_MAX_AGE
+    for old in _pending_dir().glob("*.xlsx"):
+        if old.stat().st_mtime < cutoff:
+            old.unlink(missing_ok=True)
+    token = secrets.token_hex(16)
+    (_pending_dir() / f"{token}.xlsx").write_bytes(content)
+    return token
+
+
+def _entered_prices(
+    rows: list[BlankPrice],
+) -> tuple[dict[tuple[str, int], str], dict[int, str], list[str]]:
+    """Read the price typed for each row: (overrides, errors by row, values)."""
+    overrides: dict[tuple[str, int], str] = {}
+    errors: dict[int, str] = {}
+    values: list[str] = []
+    for index, row in enumerate(rows):
+        value = request.form.get(f"price_{index}", "").strip()
+        values.append(value)
+        try:
+            if to_cents(value) < 0:
+                errors[index] = "Enter the amount as a positive number."
+                continue
+        except ValueError:
+            errors[index] = "Enter a price, e.g. 12.50."
+            continue
+        overrides[(row.sheet, row.row)] = value
+    return overrides, errors, values
+
+
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
 def upload_excel() -> ResponseReturnValue:
     """Upload an .xlsx workbook (admin only) and import it into the DB."""
@@ -282,14 +360,11 @@ def upload_excel() -> ResponseReturnValue:
 
         try:
             update_database_from_excel(io.BytesIO(content))
-        except (
-            KeyError,
-            ValueError,
-            TypeError,
-            IndexError,
-            zipfile.BadZipFile,
-            sqlite3.DatabaseError,
-        ):
+        except BlankPriceError as exc:
+            # Nothing is imported yet: keep the workbook and ask for the prices.
+            session[_PENDING_KEY] = _save_pending(content)
+            return render_template("upload_fix.html", rows=exc.rows)
+        except _IMPORT_ERRORS:
             logger.exception("Excel import failed")
             flash(
                 "Import failed: the workbook could not be read. No rows were imported.",
@@ -300,6 +375,58 @@ def upload_excel() -> ResponseReturnValue:
         return redirect(url_for("index.index"))
 
     return render_template("upload_excel.html", max_mb=max_mb)
+
+
+@index_bp.route("/upload_excel/fix", methods=["POST"])
+def upload_excel_fix() -> ResponseReturnValue:
+    """Import a held upload with the prices the user typed for its blank rows."""
+    if not session.get("admin_logged_in"):
+        flash("Please log in as admin to import Excel data.", "warning")
+        return redirect(url_for("admin.login"))
+    path = _pending_path(session.get(_PENDING_KEY))
+    if path is None:
+        flash("That upload has expired. Please upload the workbook again.", "warning")
+        return redirect(url_for("index.upload_excel"))
+
+    content = path.read_bytes()
+    try:
+        # Re-read from the stored file: the form only supplies the prices.
+        rows = find_blank_prices(io.BytesIO(content))
+        overrides, errors, values = _entered_prices(rows)
+        if errors:
+            return (
+                render_template(
+                    "upload_fix.html", rows=rows, values=values, errors=errors
+                ),
+                400,
+            )
+        update_database_from_excel(io.BytesIO(content), overrides)
+    except _IMPORT_ERRORS:
+        logger.exception("Excel import failed")
+        _discard_pending()
+        flash(
+            "Import failed: the workbook could not be read. No rows were imported.",
+            "danger",
+        )
+        return redirect(url_for("index.upload_excel"))
+
+    _discard_pending()
+    flash(
+        f"Workbook imported, with the {len(overrides)} price(s) you entered.",
+        "success",
+    )
+    return redirect(url_for("index.upload_excel"))
+
+
+@index_bp.route("/upload_excel/cancel", methods=["POST"])
+def upload_excel_cancel() -> ResponseReturnValue:
+    """Drop a held upload without importing anything."""
+    if not session.get("admin_logged_in"):
+        flash("Please log in as admin to import Excel data.", "warning")
+        return redirect(url_for("admin.login"))
+    _discard_pending()
+    flash("Import cancelled. Nothing was imported.", "info")
+    return redirect(url_for("index.upload_excel"))
 
 
 @index_bp.route("/expenses")
