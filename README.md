@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/security/code-scanning)
-[![Codacy Code Quality](https://app.codacy.com/project/badge/Grade/4ae04aa0ae404916b1c52a7d53557f07)](https://app.codacy.com/gh/chuanseng-ng/Finance_Track_Web/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
-[![Codacy Coverage](https://app.codacy.com/project/badge/Coverage/4ae04aa0ae404916b1c52a7d53557f07)](https://app.codacy.com/gh/chuanseng-ng/Finance_Track_Web/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
 ![Python 3.11–3.15](https://img.shields.io/badge/python-3.11%E2%80%933.15-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-SQLite-059669?logo=flask&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

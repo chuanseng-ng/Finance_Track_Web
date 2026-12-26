@@ -163,24 +163,6 @@ jobs:
           pytest-coverage-path: ./pytest-coverage.txt
           junitxml-path: ./pytest.xml
 
-      - name: Upload coverage report to Codacy
-        if: ${{ github.ref == 'refs/heads/main' }}
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-        # The stored secret has stray whitespace (a trailing newline): passed
-        # through env: verbatim it lands in an HTTP header and the reporter
-        # fails with "Illegal character(s) in message header value". The old
-        # unquoted `export TOKEN=${{ }}` dropped it via word splitting; strip
-        # it explicitly instead (a Codacy token never contains whitespace).
-        run: |
-          CODACY_PROJECT_TOKEN="$(printf '%s' "$CODACY_PROJECT_TOKEN" | tr -d '[:space:]')"
-          export CODACY_PROJECT_TOKEN
-          # Download outside the checkout: the README push step below commits
-          # every change in the workspace, and once swept a copy of this
-          # script into main.
-          curl -fsSL -o "$RUNNER_TEMP/codacy-reporter.sh" https://coverage.codacy.com/get.sh
-          bash "$RUNNER_TEMP/codacy-reporter.sh" report -r coverage.xml
-
       - name: Update README with Coverage HTML
         # The HTML is passed through an env var, not interpolated into the
         # script, so its content can never be executed as shell.

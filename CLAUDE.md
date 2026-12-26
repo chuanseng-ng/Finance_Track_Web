@@ -520,6 +520,6 @@ with coverage), a `docker-smoke` job (builds the image, runs it with
 `FINANCE_ALLOW_REMOTE=true` and env-var admin credentials, and probes `/healthz` and
 `/login` from the host through the published port), an `e2e` job (Playwright browser tests via
 `pytest -m e2e`, traces/screenshots uploaded on failure), and a `coverage-publish` job
-(coverage comment on PRs, Codacy upload + README coverage-block commit). The old
+(coverage comment on PRs + README coverage-block commit). The old
 `pylint.yml`, `python-package-conda.yml`, and `python-code-cov.yml` workflows were
 merged into `ci.yml` in Phase 3 PR1.

@@ -119,7 +119,7 @@ flowchart LR
     end
     DS["docker-smoke<br/>build image, probe /healthz + /login"]
     E["e2e<br/>Playwright in Chromium"]
-    T --> CP["coverage-publish<br/>PR comment · Codacy upload ·<br/>README coverage block (main)"]
+    T --> CP["coverage-publish<br/>PR comment ·<br/>README coverage block"]
 ```
 
 `make ci` reproduces the `test` job locally. Third-party actions are pinned to
