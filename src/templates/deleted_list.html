@@ -17,16 +17,16 @@
         <p id="ft-deleted-empty" class="text-muted{{ ' d-none' if rows }}">Nothing has been deleted recently.</p>
 
         <div id="ft-deleted-table" class="table-responsive{{ ' d-none' if not rows }}">
-            <table class="table table-striped table-hover table-sm align-middle">
+            <table class="table table-striped table-hover table-sm align-middle ft-table">
                 <thead class="table-success">
                     <tr>
                         <th>Type</th>
                         <th>Date</th>
                         <th>Category</th>
                         <th>Description</th>
-                        <th>Amount</th>
+                        <th class="text-end">Amount</th>
                         <th>Deleted</th>
-                        <th>Actions</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -34,10 +34,10 @@
                     {% set item = row.item %}
                     <tr id="deleted-{{ item.kind }}-{{ item.id }}" data-kind="{{ item.kind }}" data-id="{{ item.id }}">
                         <td><span class="badge text-bg-secondary">{{ row.label }}</span></td>
-                        <td class="cell-when">{{ item.when }}</td>
+                        <td class="cell-when cell-nowrap">{{ item.when }}</td>
                         <td class="cell-category">{{ item.category }}</td>
-                        <td class="cell-description">{{ item.description }}</td>
-                        <td class="cell-amount">{{ "%.2f"|format(item.amount) }} {{ item.currency }}</td>
+                        <td class="cell-description cell-wide">{{ item.description }}</td>
+                        <td class="cell-amount cell-num">{{ item.currency }} {{ "%.2f"|format(item.amount) }}</td>
                         <td class="cell-deleted_at">
                             {#- UTC text is the no-JS fallback; static/localtime.js
                                 rewrites it in the viewer's local time. -#}
@@ -47,8 +47,8 @@
                             {{ item.deleted_at }}
                             {%- endif -%}
                         </td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                        <td class="cell-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary"
                                     data-ft-restore="{{ row.restore_url }}">Restore</button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     data-ft-purge="{{ row.purge_url }}"

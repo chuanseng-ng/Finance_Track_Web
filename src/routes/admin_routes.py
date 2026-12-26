@@ -33,7 +33,12 @@ from setup.config import (
     resolve_app_credentials,
     warn_plaintext_password,
 )
-from setup.login_security import client_key, get_login_limiter
+from setup.login_security import (
+    client_key,
+    current_path,
+    get_login_limiter,
+    safe_next_url,
+)
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -93,20 +98,38 @@ def get_app_credentials() -> tuple[str | None, str | None]:
     return result
 
 
+def admin_login_redirect(
+    message: str, next_path: str | None = None
+) -> ResponseReturnValue:
+    """Send a non-admin to the admin login, which returns them to *next_path*.
+
+    *next_path* defaults to the current page; POST-only endpoints pass the
+    page their form lives on instead.
+    """
+    flash(message, "warning")
+    return redirect(url_for("admin.login", next=next_path or current_path()))
+
+
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login() -> ResponseReturnValue:
-    """Admin login page."""
+    """Admin login page; on success, back to the page that asked (``next``)."""
+    # Only same-origin paths survive; anything else means the admin dashboard.
+    next_url = safe_next_url(
+        request.form.get("next") or request.args.get("next"), default=""
+    )
+    if request.method == "GET" and session.get("admin_logged_in"):
+        return redirect(next_url or url_for("admin.dashboard"))
     if request.method == "POST":
         limiter = get_login_limiter()
         key = client_key()
         if limiter.is_blocked(key):
             flash("Too many failed login attempts. Try again later.", "danger")
-            return render_template("admin_login.html"), 429
+            return render_template("admin_login.html", next=next_url), 429
 
         admin_username, admin_password_hash = get_admin_credentials()
         if admin_username is None or admin_password_hash is None:
             flash("Admin credentials are not configured in user_config.yaml.", "danger")
-            return render_template("admin_login.html"), 503
+            return render_template("admin_login.html", next=next_url), 503
 
         username = request.form.get("username", "")
         password = request.form.get("password", "")
@@ -122,20 +145,19 @@ def login() -> ResponseReturnValue:
             session["admin_logged_in"] = True
             session["logged_in"] = True
             flash("Login successful!", "success")
-            return redirect(url_for("admin.dashboard"))
+            return redirect(next_url or url_for("admin.dashboard"))
         else:
             limiter.record_failure(key)
             flash("Invalid username or password.", "danger")
 
-    return render_template("admin_login.html")
+    return render_template("admin_login.html", next=next_url)
 
 
 @admin_bp.route("/edit_table", methods=["GET", "POST"])
 def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-statements
     """Display and edit the SQL database as a table based on a date range."""
     if not session.get("admin_logged_in"):
-        flash("Please log in to access the admin dashboard.", "warning")
-        return redirect(url_for("admin.login"))
+        return admin_login_redirect("Please log in to access the admin dashboard.")
 
     db_year = request.args.get("year")
     start_date = request.args.get("start_date")
@@ -220,7 +242,6 @@ def logout() -> ResponseReturnValue:
 def dashboard() -> ResponseReturnValue:
     """Admin dashboard."""
     if not session.get("admin_logged_in"):
-        flash("Please log in to access the admin dashboard.", "warning")
-        return redirect(url_for("admin.login"))
+        return admin_login_redirect("Please log in to access the admin dashboard.")
 
     return render_template("admin_dashboard.html")

@@ -97,7 +97,7 @@ def test_delete_expense_then_restore_from_recently_deleted(
     expect(page.get_by_role("heading", name="Recently Deleted")).to_be_visible()
     deleted = page.locator("tbody tr").filter(has_text="Lantern @ Market")
     expect(deleted).to_have_count(1)
-    expect(deleted.locator(".cell-amount")).to_have_text("8.40 SGD")
+    expect(deleted.locator(".cell-amount")).to_have_text("SGD 8.40")
 
     deleted.get_by_role("button", name="Restore").click()
     expect(deleted).to_have_count(0)

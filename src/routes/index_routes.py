@@ -39,6 +39,7 @@ from repository import budgets as budget_repo
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
+from routes.admin_routes import admin_login_redirect
 from routes.trash_routes import purge_expired_quietly
 from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
 from setup.money import to_cents
@@ -322,8 +323,10 @@ def _entered_prices(
 def upload_excel() -> ResponseReturnValue:
     """Upload an .xlsx workbook (admin only) and import it into the DB."""
     if not session.get("admin_logged_in"):
-        flash("Please log in as admin to import Excel data.", "warning")
-        return redirect(url_for("admin.login"))
+        return admin_login_redirect(
+            "Please log in as admin to import Excel data.",
+            url_for("index.upload_excel"),
+        )
 
     max_mb = MAX_UPLOAD_BYTES // (1024 * 1024)
     if request.method == "POST":
@@ -373,8 +376,12 @@ def upload_excel() -> ResponseReturnValue:
 def upload_excel_fix() -> ResponseReturnValue:
     """Import a held upload with the prices the user typed for its blank rows."""
     if not session.get("admin_logged_in"):
-        flash("Please log in as admin to import Excel data.", "warning")
-        return redirect(url_for("admin.login"))
+        # POST-only: come back to the upload page (the held file is gone,
+        # as logging in starts a fresh session).
+        return admin_login_redirect(
+            "Please log in as admin to import Excel data.",
+            url_for("index.upload_excel"),
+        )
     path = _pending_path(session.get(_PENDING_KEY))
     if path is None:
         flash("That upload has expired. Please upload the workbook again.", "warning")
@@ -414,8 +421,12 @@ def upload_excel_fix() -> ResponseReturnValue:
 def upload_excel_cancel() -> ResponseReturnValue:
     """Drop a held upload without importing anything."""
     if not session.get("admin_logged_in"):
-        flash("Please log in as admin to import Excel data.", "warning")
-        return redirect(url_for("admin.login"))
+        # POST-only: come back to the upload page (the held file is gone,
+        # as logging in starts a fresh session).
+        return admin_login_redirect(
+            "Please log in as admin to import Excel data.",
+            url_for("index.upload_excel"),
+        )
     _discard_pending()
     flash("Import cancelled. Nothing was imported.", "info")
     return redirect(url_for("index.upload_excel"))

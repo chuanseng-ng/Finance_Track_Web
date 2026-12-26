@@ -40,20 +40,20 @@
         <!-- Existing budgets table -->
         {% if budgets %}
         <div class="table-responsive card-narrow-wide">
-            <table class="table table-striped table-sm align-middle">
+            <table class="table table-striped table-sm align-middle ft-table">
                 <thead class="table-success">
                     <tr>
                         <th>Category</th>
-                        <th>Monthly Budget (SGD)</th>
-                        <th></th>
+                        <th class="text-end">Monthly Budget (SGD)</th>
+                        <th class="text-end"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody id="budget-table-body">
                     {% for bid, bcat, bamt in budgets %}
                     <tr id="brow-{{ bid }}">
                         <td>{{ bcat }}</td>
-                        <td>{{ "%.2f"|format(bamt) }}</td>
-                        <td>
+                        <td class="cell-num">{{ "%.2f"|format(bamt) }}</td>
+                        <td class="cell-actions">
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     data-ft-delete="{{ url_for('budget.delete_budget', budget_id=bid) }}"
                                     data-ft-year="{{ year }}"

@@ -18,13 +18,18 @@
                         <h2 class="card-title text-center mb-3">Edit Table for Year {{ year }}</h2>
                         <p class="text-center">Showing records from <strong>{{ start_date }}</strong> to <strong>{{ end_date }}</strong></p>
                         <div class="table-responsive">
-                            <table id="editableTable" class="display table table-striped table-hover align-middle">
+                            {#- Column alignment, as on the other lists: numbers right-aligned in tabular
+                                figures, dates and codes on one line. -#}
+                            {% set num_cols = ['id', 'price', 'price_sgd'] %}
+                            {% set money_cols = ['price', 'price_sgd'] %}
+                            {% set nowrap_cols = ['date', 'currency'] %}
+                            <table id="editableTable" class="display table table-striped table-hover align-middle ft-table">
                                 <thead class="table-primary">
                                     <tr>
                                         {% for column in columns %}
-                                        <th>{{ column }}</th>
+                                        <th{% if column in num_cols %} class="text-end"{% endif %}>{{ column }}</th>
                                         {% endfor %}
-                                        <th>Actions</th>
+                                        <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -32,13 +37,15 @@
                                     <tr>
                                         {% for cell in row %}
                                         {% set column = columns[loop.index0] %}
+                                        {% set align = 'cell-num' if column in num_cols else ('cell-nowrap' if column in nowrap_cols else '') %}
+                                        {% set shown = ("%.2f"|format(cell)) if column in money_cols and cell is number else (cell if cell is not none else '') %}
                                         {% if column in editable_columns %}
-                                        <td contenteditable="true" data-id="{{ row[0] }}" data-column="{{ column }}">{{ cell if cell is not none else '' }}</td>
+                                        <td contenteditable="true" data-id="{{ row[0] }}" data-column="{{ column }}" class="{{ align }}">{{ shown }}</td>
                                         {% else %}
-                                        <td class="text-body-secondary" data-column="{{ column }}">{{ cell if cell is not none else '' }}</td>
+                                        <td class="text-body-secondary {{ align }}" data-column="{{ column }}">{{ shown }}</td>
                                         {% endif %}
                                         {% endfor %}
-                                        <td>
+                                        <td class="cell-actions">
                                             <button class="btn btn-success btn-sm save-btn" data-id="{{ row[0] }}">Save</button>
                                         </td>
                                     </tr>

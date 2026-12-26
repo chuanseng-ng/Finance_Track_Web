@@ -185,7 +185,6 @@ def test_pages_have_no_inline_handlers_or_unnonced_scripts(logged_in_client, pat
 @pytest.mark.parametrize(
     "path",
     [
-        "/admin/login",
         "/admin/dashboard",
         "/admin/edit_table",
         "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31",
@@ -197,6 +196,11 @@ def test_admin_pages_are_csp_clean(admin_client, path):
 
 def test_login_page_is_csp_clean(client):
     _assert_page_csp_clean(client.get("/login"))
+
+
+def test_admin_login_page_is_csp_clean(logged_in_client):
+    """Shown to a non-admin (an admin is sent on to the dashboard)."""
+    _assert_page_csp_clean(logged_in_client.get("/admin/login?next=/upload_excel"))
 
 
 def _assert_page_csp_clean(response):

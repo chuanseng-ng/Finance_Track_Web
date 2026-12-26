@@ -365,28 +365,36 @@ h3 {
     font-weight: 400;
 }
 
-/* Expense list: one line per cell for the short columns, figures aligned. */
-.ft-expense-table .cell-date,
-.ft-expense-table .cell-amount,
-.ft-expense-table .cell-actions {
+/* Data tables (`.ft-table`): shared cell helpers so every list lines up the
+ * same way. Short values (dates, money, timestamps, buttons) stay on one line;
+ * money is right-aligned in tabular figures; free text takes the wrap. */
+.ft-table .cell-nowrap {
     white-space: nowrap;
 }
 
-.ft-expense-table .cell-amount {
+.ft-table .cell-num {
+    text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
-.ft-expense-table .cell-original {
+.ft-table .cell-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ft-table .cell-actions .btn + .btn {
+    margin-left: 0.25rem;
+}
+
+/* A secondary line inside a cell, e.g. the original-currency amount. */
+.ft-table .cell-sub {
     display: block;
     font-size: 0.8em;
     color: var(--ft-muted);
 }
 
-.ft-expense-table .cell-actions .btn + .btn {
-    margin-left: 0.25rem;
-}
-
-.ft-expense-table .cell-item {
+.ft-table .cell-wide {
     min-width: 12rem;
 }
 
