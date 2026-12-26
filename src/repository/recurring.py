@@ -96,18 +96,41 @@ def add_recurring(
         conn.commit()
 
 
-def list_recurring() -> list[list[Any]]:
-    """Return every live recurring row, newest start first.
+# A row has not ended on a day when it is open-ended (end_date '' or NULL)
+# or its end_date is that day or later.
+_NOT_ENDED = "(end_date IS NULL OR end_date = '' OR end_date >= ?)"
 
+
+def list_recurring(not_ended_on: str | None = None) -> list[list[Any]]:
+    """Return live recurring rows, newest start first.
+
+    With *not_ended_on* (``YYYY-MM-DD``), only rows that have not ended by
+    that day (open-ended, or end_date on or after it); otherwise every row.
     Columns are :data:`LIST_COLUMNS`; money is in dollars.
     """
     select = ", ".join(LIST_COLUMNS)
+    where, params = (
+        (live_where(_NOT_ENDED), (not_ended_on,)) if not_ended_on else (LIVE, ())
+    )
     with read_db() as conn:
         raw = conn.execute(
-            f"SELECT {select} FROM recurring_expenses WHERE {LIVE} "
-            "ORDER BY COALESCE(start_date, '') DESC, id"
+            f"SELECT {select} FROM recurring_expenses WHERE {where} "
+            "ORDER BY COALESCE(start_date, '') DESC, id",
+            params,
         ).fetchall()
     return rows_money_to_dollars(raw, LIST_COLUMNS)
+
+
+def count_ended(on: str) -> int:
+    """Number of live recurring rows whose end_date is before *on*."""
+    with read_db() as conn:
+        return int(
+            conn.execute(
+                "SELECT COUNT(*) FROM recurring_expenses "
+                f"WHERE {live_where(f'NOT {_NOT_ENDED}')}",
+                (on,),
+            ).fetchone()[0]
+        )
 
 
 def get_start_date(year: int, rec_id: int) -> str:

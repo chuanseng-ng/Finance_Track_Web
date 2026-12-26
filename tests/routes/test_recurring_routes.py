@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from datetime import date, timedelta
 
 from tests.routes.conftest import seed_recurring
 
@@ -211,8 +212,38 @@ def test_delete_recurring_not_found(logged_in_client):
 
 def test_recurring_list_view(logged_in_client):
     """GET /recurring renders the management page with seeded rows."""
-    seed_recurring(logged_in_client)
+    seed_recurring(logged_in_client, end_date="")
     resp = logged_in_client.get("/recurring")
     assert resp.status_code == 200
     assert b"Service" in resp.data
     assert b"Active Recurring Expenses" in resp.data
+
+
+def test_recurring_list_hides_rows_that_ended_before_today(logged_in_client):
+    """Ended rows are hidden (with a count and a link); ?show=all lists them."""
+    today = date.today()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    seed_recurring(
+        logged_in_client, start_date="2020-01-01", end_date=yesterday, item="Gone"
+    )
+    seed_recurring(
+        logged_in_client,
+        start_date="2020-01-01",
+        end_date=today.isoformat(),
+        item="LastDay",
+    )
+    seed_recurring(
+        logged_in_client, start_date="2020-01-01", end_date="", item="Ongoing"
+    )
+
+    page = logged_in_client.get("/recurring").get_data(as_text=True)
+    assert "LastDay" in page  # ends today: still shown
+    assert "Ongoing" in page  # open-ended
+    assert "Gone" not in page
+    assert "1 that ended before today is hidden" in page
+    assert "/recurring?show=all" in page
+
+    page = logged_in_client.get("/recurring?show=all").get_data(as_text=True)
+    assert all(item in page for item in ("Gone", "LastDay", "Ongoing"))
+    assert "All Recurring Expenses" in page
+    assert "Hide ended ones" in page

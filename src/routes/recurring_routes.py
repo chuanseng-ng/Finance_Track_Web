@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request, url_for
@@ -119,9 +119,19 @@ def add_recurring() -> ResponseReturnValue:
 
 @recurring_bp.route("/recurring", methods=["GET"])
 def recurring_list() -> ResponseReturnValue:
-    """Render the Active Recurring Expenses management page (all years)."""
-    rows: list[Any] = recurring_repo.list_recurring()
-    return render_template("recurring_list.html", rows=rows)
+    """Render the recurring expenses page (all years).
+
+    Rows that ended before today are hidden unless ``?show=all``.
+    """
+    today = date.today().isoformat()
+    show_all = request.args.get("show") == "all"
+    rows: list[Any] = recurring_repo.list_recurring(None if show_all else today)
+    return render_template(
+        "recurring_list.html",
+        rows=rows,
+        show_all=show_all,
+        ended_count=recurring_repo.count_ended(today),
+    )
 
 
 @recurring_bp.route("/recurring/<int:rec_id>/edit", methods=["POST"])
