@@ -558,6 +558,9 @@ with coverage), a `docker-smoke` job (builds the image, runs it with
 `FINANCE_ALLOW_REMOTE=true` and env-var admin credentials, and probes `/healthz` and
 `/login` from the host through the published port), an `e2e` job (Playwright browser tests via
 `pytest -m e2e`, traces/screenshots uploaded on failure), and a `coverage-publish` job
-(coverage comment on PRs + README coverage-block commit). The old
+(coverage comment on PRs + README coverage-block commit, titled `[skip ci]` so it
+starts no CI run of its own; CodeQL still checks it). Never write that
+marker (or `[ci skip]`, `[no ci]`) in another commit's message, even to describe it:
+GitHub then skips CI for that commit too. The old
 `pylint.yml`, `python-package-conda.yml`, and `python-code-cov.yml` workflows were
 merged into `ci.yml` in Phase 3 PR1.
