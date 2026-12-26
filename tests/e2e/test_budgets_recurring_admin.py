@@ -127,7 +127,7 @@ def test_admin_grid_edit_and_move(logged_in_page: Page) -> None:
     row = _grid_row(page, "Stapler")
     expect(row).to_have_count(1)
     price_cell = row.locator('td[data-column="price"]')
-    expect(price_cell).to_have_text("7.0")
+    expect(price_cell).to_have_text("7.00")
     price_cell.fill("8.75")
     with page.expect_event("dialog") as dialog_info:
         row.get_by_role("button", name="Save").click()

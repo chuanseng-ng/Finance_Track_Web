@@ -245,3 +245,52 @@ def test_edit_table_get_marks_only_whitelisted_cells_editable(admin_client):
     assert 'contenteditable="true" data-id="1" data-column="item"' in page
     assert 'contenteditable="true" data-id="1" data-column="id"' not in page
     assert 'contenteditable="true" data-id="1" data-column="price_sgd"' not in page
+
+
+def test_upload_page_sends_admin_login_back_to_it(logged_in_client):
+    """A non-admin opening /upload_excel is sent to admin login with next."""
+    resp = logged_in_client.get("/upload_excel")
+    assert resp.status_code == 302
+    assert resp.location.endswith("/admin/login?next=/upload_excel")
+    page = logged_in_client.get(resp.location).get_data(as_text=True)
+    assert 'name="next" value="/upload_excel"' in page
+
+
+def test_upload_fix_post_sends_admin_login_to_upload_page(logged_in_client):
+    """POST-only import steps return to the upload page, not to themselves."""
+    resp = logged_in_client.post("/upload_excel/cancel")
+    assert resp.location.endswith("/admin/login?next=/upload_excel")
+
+
+def test_edit_table_next_keeps_query_string(logged_in_client):
+    resp = logged_in_client.get("/admin/edit_table?year=2025")
+    assert "next=/admin/edit_table?year%3D2025" in resp.location
+
+
+@patch("routes.admin_routes.get_admin_credentials", return_value=("admin", "hashed"))
+@patch("routes.admin_routes.check_password_hash", return_value=True)
+def test_login_success_returns_to_next(mock_hash, mock_creds, client):
+    """A successful admin login goes back to the page that asked for it."""
+    resp = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "pass", "next": "/upload_excel"},
+    )
+    assert resp.status_code == 302
+    assert resp.location.endswith("/upload_excel")
+
+
+@patch("routes.admin_routes.get_admin_credentials", return_value=("admin", "hashed"))
+@patch("routes.admin_routes.check_password_hash", return_value=True)
+def test_login_ignores_offsite_next(mock_hash, mock_creds, client):
+    """An off-site next falls back to the admin dashboard (open-redirect guard)."""
+    resp = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "pass", "next": "//evil.example/x"},
+    )
+    assert resp.location.endswith("/admin/dashboard")
+
+
+def test_admin_login_page_when_already_admin_moves_on(admin_client):
+    assert admin_client.get("/admin/login").location.endswith("/admin/dashboard")
+    resp = admin_client.get("/admin/login?next=/upload_excel")
+    assert resp.location.endswith("/upload_excel")

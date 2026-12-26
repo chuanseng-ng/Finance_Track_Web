@@ -45,6 +45,13 @@ def is_safe_next_url(target: str | None) -> bool:
     return not parsed.scheme and not parsed.netloc
 
 
+def current_path() -> str:
+    """The current request's path and query string, as a ``next`` target."""
+    from flask import request
+
+    return request.full_path.rstrip("?")
+
+
 def safe_next_url(target: str | None, default: str = "/") -> str:
     """Return *target* if it is a safe local path, otherwise *default*."""
     return target if target is not None and is_safe_next_url(target) else default

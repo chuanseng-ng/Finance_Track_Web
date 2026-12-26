@@ -325,7 +325,7 @@ def test_expenses_list_amount_shows_conversion_only_for_other_currencies(
     seed_expense(logged_in_client, item="Kopi", price=1.8, currency="SGD")
     seed_expense(logged_in_client, item="Ramen", price=1200, currency="JPY")
     page = logged_in_client.get("/expenses?year=2025").get_data(as_text=True)
-    assert page.count('class="cell-original"') == 1
+    assert page.count('class="cell-original cell-sub"') == 1
     assert '<span class="cell-currency">JPY</span>' in page
     assert '<span class="cell-currency">SGD</span>' not in page
     assert page.count('class="cell-sgd"') == 2

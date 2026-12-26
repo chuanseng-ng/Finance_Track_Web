@@ -243,7 +243,11 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   base with a single emerald accent (`#059669` light / `#34d399` dark); Space Grotesk
   display + Inter body; tabular-figure hero metrics (`.metric-label` / `.metric-value`).
   Add classes/tokens here: inline `style=` attributes are blocked by the CSP
-  (`style-src-attr 'none'`).
+  (`style-src-attr 'none'`). Every data table carries `.ft-table` and marks its cells
+  with the shared helpers: `cell-nowrap` (dates, codes), `cell-num` (money/ids:
+  right-aligned, tabular, one line; its `<th>` gets `text-end`), `cell-actions`
+  (buttons side by side, right-aligned), `cell-wide` (free text that should take
+  the wrap) and `cell-sub` (a muted second line, e.g. the original-currency amount).
 
 ## Configuration
 
@@ -311,6 +315,11 @@ the data dir and the process uid/gid if it cannot be written.
   `session["admin_logged_in"]`: `/admin/login` checks the admin credentials alone, so
   the everyday password cannot reach raw table edits, Excel import or purge. Logging
   in via `/admin/login` also sets `logged_in` (no double login required).
+  Admin-only pages redirect through `admin_routes.admin_login_redirect()`, which adds
+  `?next=<page>` (POST-only import steps pass the upload page); `/admin/login`
+  carries it in a hidden field and returns there after login (`safe_next_url`,
+  same-origin only; otherwise the admin dashboard). A GET of `/admin/login` by an
+  admin goes straight on.
 - CSRF protection is provided by `flask-wtf` (`CSRFProtect`). HTML forms include
   a hidden `csrf_token` field; JSON `fetch` calls send `X-CSRFToken` via the
   `<meta name="csrf-token">` tag in the page head. A rejected token is answered by
