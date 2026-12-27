@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Builder stage: compile/install deps into an isolated venv ----
-FROM python:3.13-alpine AS builder
+FROM python:3.15-alpine AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -41,7 +41,7 @@ RUN /usr/local/bin/python -m pip install --no-cache-dir "uv==${UV_VERSION}" && \
         -r /tmp/requirements.txt
 
 # ---- Runtime stage: slim image with just the venv + app source ----
-FROM python:3.13-alpine
+FROM python:3.15-alpine
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
