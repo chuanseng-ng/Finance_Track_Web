@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import category_select %}
+{% from "_macros.html" import category_select, currency_select %}
 {% block title %}Expense List{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -136,19 +136,19 @@
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Item</label>
-                        <input type="text" id="edit-item" class="form-control">
+                        <input type="text" id="edit-item" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Location</label>
-                        <input type="text" id="edit-location" class="form-control">
+                        <input type="text" id="edit-location" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Price</label>
-                        <input type="number" id="edit-price" class="form-control" step="0.01" min="0">
+                        <input type="number" id="edit-price" class="form-control" step="0.01" min="0" inputmode="decimal">
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Currency</label>
-                        <input type="text" id="edit-currency" class="form-control">
+                        {{ currency_select('edit-currency', remember=false) }}
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Price SGD</label>

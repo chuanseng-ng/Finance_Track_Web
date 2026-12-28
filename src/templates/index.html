@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set needs_plotly = category_chart_html %}
-{% from "_macros.html" import category_field, field, quick_add_card %}
+{% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field, quick_add_card %}
 {% block title %}Expense Tracker{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -10,6 +10,10 @@
 {% endblock %}
 {% block content %}
     <main class="container mt-5">
+        {#- Re-rendered in place after a quick add (dashboard.js fetches this
+            page and swaps #ft-dashboard-live), so totals, the donut and the
+            budget bars update without a reload. -#}
+        <div id="ft-dashboard-live">
         {% if budget_alerts %}
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <strong>Budget alert:</strong>
@@ -17,7 +21,7 @@
             over {{ budget_alert_threshold | round(0, 'floor') | int }}% of budget this month.
             <ul class="mb-0 mt-2">
                 {% for a in budget_alerts %}
-                <li>{{ a.category }}: {{ a.spent | round(2) }} / {{ a.budget | round(2) }} SGD ({{ a.pct }}%)</li>
+                <li>{{ a.category }}: {{ budget_figures(a.spent, a.budget, a.pct) }}</li>
                 {% endfor %}
             </ul>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -51,16 +55,33 @@
                     </div>
                 </div>
             </div>
-            {% if category_chart_html %}
             <div class="col-md-4">
                 <div class="card mb-3">
+                    {% if category_chart_html %}
                     <div class="card-body p-2">
                         {{ category_chart_html | safe }}
+                        {% if category_totals %}
+                        <ul class="ft-legend list-unstyled small mb-2 px-2" aria-label="Spending by category">
+                            {% for c in category_totals %}
+                            <li class="ft-legend-row">
+                                <span class="ft-legend-swatch" data-ft-color="{{ c.colour }}" aria-hidden="true"></span>
+                                <span class="ft-legend-name">{{ c.category }}</span>
+                                <span class="cell-num">SGD {{ "%.2f"|format(c.total) }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
                         {% if pie_caption %}<p class="small text-muted mb-0 px-2">{{ pie_caption }}</p>{% endif %}
                     </div>
+                    {% else %}
+                    <div class="card-body ft-empty-state" id="ft-empty-state">
+                        <h5 class="card-title">Nothing spent this month yet</h5>
+                        <p class="text-muted mb-0">Add your first expense below and this card shows where your money goes, by category.
+                        {%- if not budget_progress %} Set a monthly limit per category under <a href="{{ url_for('budget.budgets_list') }}">Budgets</a> to track it here.{% endif %}</p>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
-            {% endif %}
             {% if budget_progress %}
             <div class="col-md-4">
                 <div class="card mb-3">
@@ -68,14 +89,15 @@
                         <h5 class="card-title">Budget Progress</h5>
                         {% for b in budget_progress %}
                         <div class="mb-2">
-                            <div class="d-flex justify-content-between small">
+                            <div class="d-flex justify-content-between small gap-2">
                                 <span>{{ b.category }}</span>
-                                <span>{{ b.spent | round(2) }} / {{ b.budget | round(2) }} SGD ({{ b.pct }}%)</span>
+                                <span class="ft-figures">{{ budget_figures(b.spent, b.budget, b.pct) }}</span>
                             </div>
                             <div class="progress progress-thin">
                                 <div class="progress-bar {{ b.color }}" role="progressbar"
                                      data-pct="{{ b.pct }}"
-                                     aria-valuenow="{{ b.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                     aria-valuenow="{{ [b.pct, 100] | min }}" aria-valuemin="0" aria-valuemax="100"
+                                     aria-label="{{ b.category }}: {{ '%.1f'|format(b.pct) }}% of budget"></div>
                             </div>
                         </div>
                         {% endfor %}
@@ -85,28 +107,29 @@
             </div>
             {% endif %}
         </div>
+        </div>
         <div class="row g-4">
             {% call quick_add_card('Add an Expense', 'expense-form', 'Add Expense') %}
                 {{ field('Date', 'date', type='date') }}
-                {{ category_field('Category', 'category') }}
-                {{ field('Item', 'item', pattern='[A-Za-z ]+', title='Only letters and spaces are allowed') }}
-                {{ field('Location', 'location', pattern='[A-Za-z ]+', title='Only letters and spaces are allowed') }}
-                {{ field('Cost', 'price', type='number', step='0.01', min=0) }}
-                {{ field('Currency', 'currency', value='SGD') }}
+                {{ category_field('Category', 'category', remember=true) }}
+                {{ field('Item', 'item', maxlength=max_text_length) }}
+                {{ field('Location', 'location', maxlength=max_text_length) }}
+                {{ money_field('Cost', 'price') }}
+                {{ currency_field('Currency', 'currency') }}
             {% endcall %}
             {% call quick_add_card('Add a Recurring Expense', 'recurring-form', 'Add Recurring Expense') %}
                 {{ field('Start Date', 'start_date', type='date') }}
                 {{ field('End Date', 'end_date', type='date', required=false) }}
                 {{ category_field('Category', 'recurring_category') }}
-                {{ field('Item', 'recurring_item') }}
-                {{ field('Location', 'recurring_location') }}
-                {{ field('Cost', 'recurring_price', type='number', step='0.01') }}
-                {{ field('Currency', 'recurring_currency', value='SGD') }}
+                {{ field('Item', 'recurring_item', maxlength=max_text_length) }}
+                {{ field('Location', 'recurring_location', maxlength=max_text_length) }}
+                {{ money_field('Cost', 'recurring_price') }}
+                {{ currency_field('Currency', 'recurring_currency') }}
             {% endcall %}
             {% call quick_add_card('Add Salary', 'salary-form', 'Add Salary') %}
                 {{ field('New Salary Start Date', 'salary_start_date', type='date') }}
-                {{ field('Amount', 'salary_amount', type='number', step='0.01') }}
-                {{ field('Currency', 'salary_currency', value='SGD') }}
+                {{ money_field('Amount', 'salary_amount') }}
+                {{ currency_field('Currency', 'salary_currency') }}
             {% endcall %}
         </div>
         <div class="row mt-5">

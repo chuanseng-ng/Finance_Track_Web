@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set own_flashes = true %}
+{% from "_macros.html" import flash_messages %}
 {% block title %}Upload Excel{% endblock %}
 {% block content %}
     <div class="container mt-5">
@@ -12,11 +14,7 @@
                                 The file is too large. The maximum upload size is {{ max_mb|default(10) }} MB.
                             </div>
                         {% endif %}
-                        {% with messages = get_flashed_messages(with_categories=true) %}
-                            {% for category, message in messages %}
-                                <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
-                            {% endfor %}
-                        {% endwith %}
+                        {{ flash_messages() }}
                         <form method="POST" action="{{ url_for('index.upload_excel') }}" enctype="multipart/form-data">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3">

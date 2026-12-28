@@ -11,6 +11,7 @@ from tests.e2e.conftest import PASSWORD, USERNAME
 from tests.e2e.ui import (
     add_expense_via_dashboard,
     ensure_category,
+    expect_toast,
     this_month_day,
     today,
 )
@@ -41,7 +42,7 @@ def test_budget_and_alert_banner(logged_in_page: Page) -> None:
     page.goto("/")
     banner = page.locator(".alert-danger", has_text="Budget alert")
     expect(banner).to_be_visible()
-    expect(banner).to_contain_text("Gadgets: 95.0 / 100.0 SGD (95.0%)")
+    expect(banner).to_contain_text("Gadgets: SGD 95.00 of 100.00 (95.0%)")
 
 
 def _recurring_row(page: Page, item: str) -> Locator:
@@ -62,9 +63,8 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     form.locator("#recurring_item").fill("Music")
     form.locator("#recurring_location").fill("Online")
     form.locator("#recurring_price").fill("12")
-    with page.expect_event("dialog") as dialog_info:
-        form.get_by_role("button", name="Add Recurring Expense").click()
-    assert dialog_info.value.message == "Recurring expense added successfully"
+    form.get_by_role("button", name="Add Recurring Expense").click()
+    expect_toast(page, "Recurring expense added successfully")
 
     page.goto("/recurring")
     row = _recurring_row(page, "Music")
@@ -137,9 +137,8 @@ def test_admin_grid_edit_and_move(logged_in_page: Page) -> None:
     price_cell = row.locator('td[data-column="price"]')
     expect(price_cell).to_have_text("7.00")
     price_cell.fill("8.75")
-    with page.expect_event("dialog") as dialog_info:
-        row.get_by_role("button", name="Save").click()
-    assert dialog_info.value.message == "Update successful!"
+    row.get_by_role("button", name="Save").click()
+    expect_toast(page, "Saved.")
 
     page.reload()
     row = _grid_row(page, "Stapler")
@@ -150,12 +149,8 @@ def test_admin_grid_edit_and_move(logged_in_page: Page) -> None:
     prev_year = year - 1
     moved_date = f"{prev_year}-11-20"
     row.locator('td[data-column="date"]').fill(moved_date)
-    with page.expect_event("dialog") as dialog_info:
-        row.get_by_role("button", name="Save").click()
-    assert (
-        dialog_info.value.message
-        == f"Update successful! The expense moved to {prev_year}."
-    )
+    row.get_by_role("button", name="Save").click()
+    expect_toast(page, f"Saved. The expense moved to {prev_year}.")
     expect(row).to_have_count(0)
     page.reload()
     expect(_grid_row(page, "Stapler")).to_have_count(0)

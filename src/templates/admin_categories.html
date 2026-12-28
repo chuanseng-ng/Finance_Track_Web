@@ -1,14 +1,10 @@
 {% extends "base.html" %}
+{% set own_flashes = true %}
+{% from "_macros.html" import flash_messages %}
 {% block title %}Categories{% endblock %}
 {% block content %}
     <main class="container mt-4">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for cat, msg in messages %}
-        <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">
-            {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-        {% endfor %}
-        {% endwith %}
+        {{ flash_messages() }}
 
         <h3>Categories</h3>
         <p class="text-muted small">

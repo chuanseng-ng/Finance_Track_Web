@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import recurring as recurring_repo
 from repository import trash as trash_repo
+from repository.common import check_text_length
 from setup import setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -97,6 +98,7 @@ def add_recurring() -> ResponseReturnValue:
     except ValueError:
         return jsonify({"error": _PRICE_ERROR}), 400
     try:
+        check_text_length(item=data["item"], location=data["location"])
         category = categories.canonical(data["category"])
     except InvalidEdit as exc:
         return jsonify({"error": str(exc)}), 400

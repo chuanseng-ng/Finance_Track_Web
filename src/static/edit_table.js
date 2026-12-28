@@ -30,16 +30,16 @@
                 data: JSON.stringify({ id: rowId, fields: fields })
             }).done(function (response) {
                 if (response.success) {
-                    alert(response.moved
-                        ? 'Update successful! The expense moved to ' + response.year + '.'
-                        : 'Update successful!');
+                    window.FTUndo.showToast(response.moved
+                        ? 'Saved. The expense moved to ' + response.year + '.'
+                        : 'Saved.');
                     if (response.moved) { row.remove(); }
                 } else {
-                    alert('Error: ' + (response.error || 'Update failed.'));
+                    window.FTUndo.showError('Error: ' + (response.error || 'Update failed.'));
                 }
             }).fail(function (xhr) {
                 var error = xhr.responseJSON && xhr.responseJSON.error;
-                alert('Error: ' + (error || xhr.statusText || 'Request failed.'));
+                window.FTUndo.showError('Error: ' + (error || xhr.statusText || 'Request failed.'));
             });
         });
     });

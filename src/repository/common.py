@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any
 
+from repository.errors import InvalidEdit
 from setup.migrations import SOFT_DELETE_TABLES
 from setup.setup_db import read_db, validate_year
 
@@ -89,3 +90,17 @@ def active_rows(
             f"SELECT {select} FROM {table} WHERE {where} ORDER BY id",
             (range_end, range_start),
         ).fetchall()
+
+
+# Longest item / location text accepted from a form (the inputs carry the same
+# maxlength). Any characters are allowed.
+MAX_TEXT_LENGTH = 100
+
+
+def check_text_length(**values: Any) -> None:
+    """Raise InvalidEdit if any value is longer than :data:`MAX_TEXT_LENGTH`."""
+    for name, value in values.items():
+        if len(str(value or "").strip()) > MAX_TEXT_LENGTH:
+            raise InvalidEdit(
+                f"{name.capitalize()} must be at most {MAX_TEXT_LENGTH} characters."
+            )

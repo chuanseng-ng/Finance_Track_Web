@@ -69,6 +69,11 @@
         restylePlots(theme);
     }
 
+    // dashboard.js recolours charts it swaps in after a quick add.
+    window.FTTheme = {
+        restylePlots: function () { restylePlots(currentTheme()); }
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
         var theme = currentTheme();
         setIcon(theme);

@@ -83,6 +83,16 @@ _CATEGORY_COLOURS = (
 RECURRING_SUFFIX = " (recurring)"
 
 
+def category_colours(categories: list[str]) -> dict[str, str]:
+    """Colour per category, in first-seen order, as :func:`category_pie` uses."""
+    colour: dict[str, str] = {}
+    for category in categories:
+        colour.setdefault(
+            category, _CATEGORY_COLOURS[len(colour) % len(_CATEGORY_COLOURS)]
+        )
+    return colour
+
+
 def category_pie(
     daily: list[tuple[str, float]],
     recurring: list[tuple[str, float]] | None = None,
@@ -96,11 +106,7 @@ def category_pie(
     amounts) to an everyday slice's tooltip.
     """
     recurring = recurring or []
-    colour: dict[str, str] = {}
-    for category, _ in [*daily, *recurring]:
-        colour.setdefault(
-            category, _CATEGORY_COLOURS[len(colour) % len(_CATEGORY_COLOURS)]
-        )
+    colour = category_colours([category for category, _ in [*daily, *recurring]])
     labels, values, colours, patterns, hover = [], [], [], [], []
     for category, value in daily:
         labels.append(category)

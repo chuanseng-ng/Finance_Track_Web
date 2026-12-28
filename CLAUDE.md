@@ -264,7 +264,15 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `templates/_macros.html` provides the shared `field` and `quick_add_card` form macros
   used by the dashboard's quick-add cards
   (`{% from "_macros.html" import field, quick_add_card %}`), plus the category
-  drop-down macros `category_select` / `category_field`. Static assets live
+  drop-down macros `category_select` / `category_field`, `currency_select` /
+  `currency_field` (`setup_stg.COMMON_CURRENCIES`, Jinja global `common_currencies`),
+  `money_field` (decimal keypad), `budget_figures` (`SGD 155.57 of 150.00 (103.7%)`:
+  the real percentage; only the bar width is capped) and `flash_messages`. `base.html`
+  shows flashed notices at the top of every page unless the page sets `own_flashes`
+  and calls `flash_messages()` next to its form. Item/location text is any characters
+  up to `repository.common.MAX_TEXT_LENGTH` (100; `check_text_length()`, Jinja global
+  `max_text_length`); an expense edit checks it only when the value changes. Toasts:
+  `FTUndo.showToast` / `FTUndo.showError` (`undo.js`); no `alert()`. Static assets live
   in `src/static/` (served at `/static`).
 - **App icon** (`src/static/icons/`): `icon.svg` is the master (a budget ring on the
   slate tile, emerald accent); `icon-32.png`, `apple-touch-icon.png` (180),
@@ -420,7 +428,11 @@ the data dir and the process uid/gid if it cannot be written.
   `theme.js`) calls `Plotly.newPlot`. plotly.js, `plots.js` and `theme.js` are all
   `defer`, so they run in that order after parsing; page scripts in the `scripts`
   block run earlier (not deferred) and must not use `Plotly`.
-- Page scripts: `dashboard.js` (quick-add forms, custom range, budget notification),
+- Page scripts: `dashboard.js` (quick-add forms with toasts; after an add it re-fetches
+  `/` and swaps `#ft-dashboard-live`, then calls `FTPlots.render` / `FTTheme.restylePlots`;
+  custom range, budget notification), `forms.js` (every page: `data-ft-remember-currency` /
+  `data-ft-remember-category` selects remember the last choice in `localStorage`, and the
+  item name suggests its last category),
   `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
   (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,
   `theme.js`, `undo.js`.

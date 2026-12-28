@@ -17,7 +17,14 @@ from datetime import datetime
 from typing import Any
 
 from repository import categories as category_repo
-from repository.common import LIVE, Money, deleted_stamp, live_where, year_of
+from repository.common import (
+    LIVE,
+    Money,
+    check_text_length,
+    deleted_stamp,
+    live_where,
+    year_of,
+)
 from repository.errors import ConversionFailed, InvalidEdit, RecordNotFound
 from setup import setup_stg
 from setup.money import from_cents, rows_money_to_dollars, to_cents, to_positive_cents
@@ -333,6 +340,14 @@ def edit_expense(
     for column in _TEXT_COLUMNS:
         if column in fields:
             new[column] = str(fields[column] or "").strip()
+    # Length is checked only on a change, so an old long value can stay.
+    check_text_length(
+        **{
+            c: new[c]
+            for c in ("item", "location")
+            if new[c] != str(current[c] or "").strip()
+        }
+    )
     if new["category"] != str(current["category"] or "").strip():
         # A changed category must be a listed one (stored spelling); an
         # unchanged one is kept as it is.

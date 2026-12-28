@@ -145,7 +145,6 @@ def login() -> ResponseReturnValue:
             session.permanent = True
             session["admin_logged_in"] = True
             session["logged_in"] = True
-            flash("Login successful!", "success")
             return redirect(next_url or url_for("admin.dashboard"))
         else:
             limiter.record_failure(key)

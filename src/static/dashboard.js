@@ -1,5 +1,6 @@
-// Dashboard (index.html): quick-add forms, the custom-range plot form, and the
-// browser notification for budget alerts. Loaded as a static file so the page
+// Dashboard (index.html): quick-add forms (results as toasts; the totals,
+// donut and budget bars refresh in place), the custom-range plot form, and
+// the browser notification for budget alerts. Loaded as a static file so the page
 // needs no inline script under the strict Content-Security-Policy.
 (function () {
     'use strict';
@@ -11,33 +12,111 @@
         return document.getElementById(id).value;
     }
 
-    // POST `body()` as JSON to `url` when form `formId` is submitted, then
-    // alert the server's reply. Success responses carry `message`, error
-    // responses carry `error`; a non-JSON reply (e.g. a proxy error page) or a
-    // network failure falls back to a generic message rather than "undefined".
-    function bindQuickAdd(formId, url, body) {
+    function toast(message, isError) {
+        if (window.FTUndo) {
+            if (isError) window.FTUndo.showError(message);
+            else window.FTUndo.showToast(message, null);
+        }
+    }
+
+    // Local (not UTC) date as YYYY-MM-DD, for the date inputs' default.
+    function today() {
+        var d = new Date();
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function defaultDate() {
+        var date = document.getElementById('date');
+        if (date && !date.value) date.value = today();
+    }
+
+    // Size budget bars and colour the category legend under `root`. The CSP's
+    // style-src-attr 'none' blocks style="..." in markup, so widths and
+    // colours come from data-* attributes and are set through the CSSOM
+    // (not governed by CSP). A bar's label shows the real percentage; its
+    // width stops at 100%.
+    function applyStyles(root) {
+        root.querySelectorAll('.progress-bar[data-pct]').forEach(function (bar) {
+            var pct = parseFloat(bar.getAttribute('data-pct'));
+            if (!isNaN(pct)) bar.style.width = Math.max(0, Math.min(pct, 100)) + '%';
+        });
+        root.querySelectorAll('[data-ft-color]').forEach(function (el) {
+            el.style.backgroundColor = el.getAttribute('data-ft-color');
+        });
+    }
+
+    // Re-render the totals, donut and budget bars after a quick add: fetch the
+    // dashboard again and swap in its #ft-dashboard-live section. Falls back
+    // to a reload when the new section has a chart but plotly.js is not on
+    // this page (it is only loaded when the page first rendered a chart).
+    function refreshSummary() {
+        var live = document.getElementById('ft-dashboard-live');
+        if (!live) return Promise.resolve();
+        return fetch(window.location.pathname, {credentials: 'same-origin'}).then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.text();
+        }).then(function (html) {
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var fresh = doc.getElementById('ft-dashboard-live');
+            if (!fresh) return;
+            if (fresh.querySelector('[data-ft-plot]') && !window.Plotly) {
+                window.location.reload();
+                return;
+            }
+            var node = document.importNode(fresh, true);
+            live.replaceWith(node);
+            applyStyles(node);
+            if (window.FTPlots) window.FTPlots.render(node);
+            if (window.FTTheme) window.FTTheme.restylePlots();
+        }).catch(function () {
+            // The add worked; only the refresh failed. A reload shows the
+            // new totals.
+            toast('Saved, but the totals could not refresh. Reload the page to see them.', true);
+        });
+    }
+
+    // POST `body()` as JSON to `url` when form `formId` is submitted. Success
+    // replies carry `message`, errors `error`; a non-JSON reply (e.g. a proxy
+    // error page) or a network failure gets a generic message. Results show
+    // as toasts; on success `afterSave(form, sent)` resets the form.
+    function bindQuickAdd(formId, url, body, afterSave) {
         var form = document.getElementById(formId);
         if (!form) return;
         form.addEventListener('submit', function (e) {
             e.preventDefault();
+            var submit = form.querySelector('button[type="submit"]');
+            if (submit) submit.disabled = true;
+            var sent = body();
             fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-                body: JSON.stringify(body())
+                body: JSON.stringify(sent)
             }).then(function (response) {
                 return response.json().then(function (data) {
-                    return data || {};
+                    data = data || {};
+                    data.ok = response.ok && !data.error;
+                    return data;
                 }, function () {
                     return { error: 'Request failed (HTTP ' + response.status + ').' };
                 });
             }, function () {
                 return { error: 'Network error: could not reach the server.' };
             }).then(function (data) {
-                alert(data.message || data.error || 'Request failed.');
+                if (submit) submit.disabled = false;
+                if (!data.ok) {
+                    toast(data.error || 'Request failed.', true);
+                    return;
+                }
+                toast(data.message || 'Saved.');
+                afterSave(form, sent);
+                refreshSummary();
             });
         });
     }
 
+    // Keep Date, Category, Location and Currency for the next entry (often
+    // the same day and shop); clear what changes every time.
     bindQuickAdd('expense-form', '/add_expense', function () {
         return {
             date: value('date'),
@@ -47,7 +126,18 @@
             price: value('price'),
             currency: value('currency')
         };
+    }, function (form, sent) {
+        if (window.FTForms) window.FTForms.rememberItemCategory(sent.item, sent.category);
+        document.getElementById('item').value = '';
+        document.getElementById('price').value = '';
+        document.getElementById('item').focus();
     });
+
+    function resetForm(form) {
+        form.reset();
+        if (window.FTForms) window.FTForms.applyRemembered(form);
+        defaultDate();
+    }
 
     bindQuickAdd('recurring-form', '/add_recurring', function () {
         return {
@@ -59,7 +149,7 @@
             price: value('recurring_price'),
             currency: value('recurring_currency')
         };
-    });
+    }, resetForm);
 
     bindQuickAdd('salary-form', '/add_salary', function () {
         return {
@@ -67,7 +157,21 @@
             amount: value('salary_amount'),
             currency: value('salary_currency')
         };
+    }, resetForm);
+
+    // The Clear buttons (type=reset) put back the defaults: today's date and
+    // the remembered currency / category. reset fires before the fields
+    // change, so apply them on the next tick.
+    document.querySelectorAll('#expense-form, #recurring-form, #salary-form').forEach(function (form) {
+        form.addEventListener('reset', function () {
+            setTimeout(function () {
+                if (window.FTForms) window.FTForms.applyRemembered(form);
+                defaultDate();
+            }, 0);
+        });
     });
+
+    defaultDate();
 
     var rangeForm = document.getElementById('custom-range-form');
     if (rangeForm) {
@@ -117,14 +221,5 @@
         }
     })();
 
-    // Budget progress bars: the width comes from data-pct because the CSP's
-    // style-src-attr 'none' blocks style="width: ..." in markup. Setting it
-    // through the CSSOM is not governed by CSP.
-    Array.prototype.forEach.call(
-        document.querySelectorAll('.progress-bar[data-pct]'),
-        function (bar) {
-            var pct = parseFloat(bar.getAttribute('data-pct'));
-            if (!isNaN(pct)) bar.style.width = Math.max(0, Math.min(pct, 100)) + '%';
-        }
-    );
+    applyStyles(document);
 })();

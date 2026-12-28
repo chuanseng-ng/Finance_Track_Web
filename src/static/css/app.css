@@ -363,6 +363,49 @@ h3 {
     font-weight: 400;
 }
 
+/* Dashboard: category totals under the donut, in the donut's colours (the
+ * swatch colour comes from data-ft-color, set by dashboard.js). */
+.ft-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.1rem 0;
+}
+
+.ft-legend-swatch {
+    flex: 0 0 auto;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 3px;
+    background-color: var(--ft-muted);
+}
+
+.ft-legend-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ft-legend-row .cell-num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Budget figures ("SGD 155.57 of 150.00 (103.7%)"), right-aligned beside
+ * the category name. */
+.ft-figures {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* Dashboard card shown before anything is spent this month. */
+.ft-empty-state {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 12rem;
+}
+
 /* Data tables (`.ft-table`): shared cell helpers so every list lines up the
  * same way. Short values (dates, money, timestamps, buttons) stay on one line;
  * money is right-aligned in tabular figures; free text takes the wrap. */
@@ -464,6 +507,10 @@ h3 {
     --bs-toast-border-radius: var(--ft-radius-sm);
     --bs-toast-box-shadow: var(--ft-shadow-lg);
     border-left: 4px solid var(--ft-accent);
+}
+
+.ft-toast.is-error {
+    border-left-color: var(--bs-danger);
 }
 
 /* A row put back by Undo briefly glows in the accent colour (undo.js). The

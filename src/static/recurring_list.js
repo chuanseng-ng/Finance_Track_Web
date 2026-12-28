@@ -30,9 +30,10 @@
         return editModal;
     }
 
-    // Select the row's category in the category <select>: match it
-    // case-insensitively; a category no longer in the list is added as an
-    // option so the row can still be saved unchanged.
+    // Select the row's value in a <select> (category or currency): match it
+    // case-insensitively; a value not in the list (a category no longer
+    // listed, an uncommon currency) is added as an option so the row can
+    // still be saved unchanged.
     function selectCategory(select, value) {
         var wanted = (value || '').trim().toLowerCase();
         var match = Array.prototype.find.call(select.options, function (o) {
@@ -54,7 +55,7 @@
         document.getElementById('edit-item').value = row.dataset.item;
         document.getElementById('edit-location').value = row.dataset.location;
         document.getElementById('edit-price').value = row.dataset.price;
-        document.getElementById('edit-currency').value = row.dataset.currency;
+        selectCategory(document.getElementById('edit-currency'), row.dataset.currency);
         document.getElementById('edit-error').classList.add('d-none');
         modal().show();
     }
