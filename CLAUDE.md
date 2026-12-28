@@ -294,6 +294,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   right-aligned, tabular, one line; its `<th>` gets `text-end`), `cell-actions`
   (buttons side by side, right-aligned), `cell-wide` (free text that should take
   the wrap) and `cell-sub` (a muted second line, e.g. the original-currency amount).
+  `.ft-list` (the expense list) turns each row into a two-line grid below 768px;
+  row buttons use the `edit_icon_button` / `delete_icon_button` macros (`.ft-icon-btn`).
 
 ## Configuration
 
@@ -433,7 +435,8 @@ the data dir and the process uid/gid if it cannot be written.
   custom range, budget notification), `forms.js` (every page: `data-ft-remember-currency` /
   `data-ft-remember-category` selects remember the last choice in `localStorage`, and the
   item name suggests its last category),
-  `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals), `edit_table.js`
+  `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals; on `/expenses` a
+  tap on a `tr.ft-row-clickable` opens Edit and the filter drop-downs submit on change), `edit_table.js`
   (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,
   `theme.js`, `undo.js`.
 - Tests: `tests/setup/test_security_headers.py` (nonce per request and matching the
