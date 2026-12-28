@@ -270,21 +270,34 @@ def categories() -> ResponseReturnValue:
 
 @admin_bp.route("/categories/<int:category_id>/rename", methods=["POST"])
 def rename_category(category_id: int) -> ResponseReturnValue:
-    """Rename a category and every expense, recurring row and budget using it."""
+    """Rename a category (merging it into a listed one of that name) and its rows."""
     if not session.get("admin_logged_in"):
         return admin_login_redirect(
             "Please log in as admin to manage categories.", url_for("admin.categories")
         )
     try:
-        name, renamed = category_repo.rename(category_id, request.form.get("name", ""))
+        done = category_repo.rename(category_id, request.form.get("name", ""))
     except InvalidEdit as exc:
         flash(str(exc), "danger")
     except RecordNotFound:
         flash("That category no longer exists.", "warning")
     else:
-        rows = f"{renamed} row{'s' if renamed != 1 else ''}"
-        flash(f"Renamed to '{name}' ({rows} updated).", "success")
+        flash(_renamed_message(done), "success")
     return redirect(url_for("admin.categories"))
+
+
+def _renamed_message(done: category_repo.Renamed) -> str:
+    rows = f"{done.rows} row{'s' if done.rows != 1 else ''}"
+    if not done.merged:
+        return f"Renamed to '{done.name}' ({rows} updated)."
+    message = f"Merged into '{done.name}' ({rows} moved)."
+    if done.budgets_dropped:
+        years = ", ".join(str(y) for y in done.budgets_dropped)
+        message += (
+            f" Both categories had a budget for {years}; "
+            f"'{done.name}' kept one and the other was removed."
+        )
+    return message
 
 
 @admin_bp.route("/categories/<int:category_id>/remove", methods=["POST"])

@@ -109,8 +109,8 @@ def test_rename_updates_every_row_that_uses_it(tmp_db_dir):
     budget_repo.delete_budget(2025, budget_repo.list_budgets(2025)[0][0])
 
     (food_id,) = _ids(["Food"])
-    name, renamed = category_repo.rename(food_id, "Groceries")
-    assert (name, renamed) == ("Groceries", 4)
+    done = category_repo.rename(food_id, "Groceries")
+    assert done == category_repo.Renamed("Groceries", 4, merged=False)
 
     with _db(tmp_db_dir) as conn:
         expense_cats = dict(conn.execute("SELECT item, category FROM expenses"))
@@ -129,14 +129,103 @@ def test_rename_updates_every_row_that_uses_it(tmp_db_dir):
     assert "Food" not in category_repo.names()
 
 
-def test_rename_allows_a_case_change_but_not_a_clash(tmp_db_dir):
-    """'Food' -> 'FOOD' is fine; renaming onto another listed name is refused."""
-    food_id, transport_id = _ids(["Food", "Transport"])
-    assert category_repo.rename(food_id, "FOOD")[0] == "FOOD"
-    with pytest.raises(InvalidEdit, match="already exists"):
-        category_repo.rename(transport_id, "food")
+def test_case_only_rename_is_not_a_merge(tmp_db_dir):
+    """'Food' -> 'FOOD' renames the same category."""
+    (food_id,) = _ids(["Food"])
+    _expense("Food")
+    done = category_repo.rename(food_id, "FOOD")
+    assert done == category_repo.Renamed("FOOD", 1, merged=False)
+    assert "FOOD" in category_repo.names()
     with pytest.raises(RecordNotFound):
         category_repo.rename(99999, "Anything")
+
+
+def _alert(conn, category, period):
+    conn.execute(
+        "INSERT INTO budget_alert_log (category, period, threshold, sent_at)"
+        " VALUES (?, ?, 90, '2025-05-20T10:00:00')",
+        (category, period),
+    )
+
+
+def test_rename_onto_a_listed_name_merges_the_two(tmp_db_dir):
+    """Rows move to the existing category (its spelling); the renamed one goes."""
+    _expense("Transport", item="Bus")
+    _expense("Food", item="Lunch")
+    recurring_repo.add_recurring(
+        start_date="2025-01-01",
+        end_date="",
+        category="Transport",
+        item="Pass",
+        location="Online",
+        ori_price=30,
+        currency="SGD",
+        monthly_sgd=30,
+    )
+    with _db(tmp_db_dir) as conn:
+        _alert(conn, "Transport", "2025-05")  # both alerted in May: one is kept
+        _alert(conn, "Food", "2025-05")
+        _alert(conn, "Transport", "2025-06")  # moves
+        conn.commit()
+
+    (transport_id,) = _ids(["Transport"])
+    done = category_repo.rename(transport_id, " food ")
+    assert done == category_repo.Renamed("Food", 2, merged=True)
+
+    assert "Transport" not in category_repo.names()
+    uses = {c.name: c.uses for c in category_repo.list_with_usage()}
+    assert uses["Food"] == 3
+    with _db(tmp_db_dir) as conn:
+        assert sorted(
+            conn.execute("SELECT category, period FROM budget_alert_log")
+        ) == [
+            ("Food", "2025-05"),
+            ("Food", "2025-06"),
+        ]
+
+
+def test_merge_keeps_one_budget_per_year(tmp_db_dir):
+    """Where both budget a year, the live one stays (the target's if both live)."""
+    budget_repo.upsert_budget(2024, "Transport", 100)  # only source: moves
+    budget_repo.upsert_budget(2025, "Transport", 150)  # both live: target's kept
+    budget_repo.upsert_budget(2025, "Food", 600)
+    budget_repo.upsert_budget(2026, "Transport", 200)  # target deleted: source's kept
+    budget_repo.upsert_budget(2026, "Food", 500)
+    food_2026 = next(r[0] for r in budget_repo.list_budgets(2026) if r[1] == "Food")
+    budget_repo.delete_budget(2026, food_2026)
+
+    (transport_id,) = _ids(["Transport"])
+    done = category_repo.rename(transport_id, "Food")
+    assert done.merged and done.budgets_dropped == (2025, 2026)
+
+    with _db(tmp_db_dir) as conn:
+        budgets = conn.execute(
+            "SELECT year, category, monthly_amount, deleted_at IS NULL FROM budgets"
+            " ORDER BY year"
+        ).fetchall()
+    assert budgets == [
+        (2024, "Food", 10000, 1),
+        (2025, "Food", 60000, 1),
+        (2026, "Food", 20000, 1),
+    ]
+
+
+def test_failed_merge_changes_nothing(tmp_db_dir, monkeypatch):
+    """A merge is one transaction: an error part-way leaves every row as it was."""
+    _expense("Transport", item="Bus")
+    (transport_id,) = _ids(["Transport"])
+
+    def boom(*_args):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(category_repo, "_drop_clashing_budgets", boom)
+    with pytest.raises(sqlite3.OperationalError):
+        category_repo.rename(transport_id, "Food")
+    assert "Transport" in category_repo.names()
+    with _db(tmp_db_dir) as conn:
+        assert conn.execute("SELECT category FROM expenses").fetchone() == (
+            "Transport",
+        )
 
 
 def test_remove_only_unused_categories(tmp_db_dir):

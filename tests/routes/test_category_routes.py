@@ -3,7 +3,12 @@
 import re
 
 from repository import categories as category_repo
-from tests.routes.conftest import ensure_category, seed_expense, seed_recurring
+from tests.routes.conftest import (
+    ensure_category,
+    seed_budget,
+    seed_expense,
+    seed_recurring,
+)
 
 _EXPENSE = {
     "date": "2025-05-01",
@@ -173,6 +178,37 @@ def test_admin_adds_renames_and_removes_categories(admin_client):
         "/admin/categories/99999/rename", data={"name": "X"}, follow_redirects=True
     )
     assert "no longer exists" in resp.get_data(as_text=True)
+
+
+def test_admin_merges_a_category_into_another(admin_client):
+    """Renaming onto a listed name merges; Remove on a used one says how."""
+    seed_expense(admin_client, category="Transport", item="Bus")
+    seed_budget(admin_client, category="Transport", monthly_amount=150, year=2025)
+    seed_budget(admin_client, category="Food", monthly_amount=600, year=2025)
+    transport_id = _category_id("Transport")
+
+    page = admin_client.get("/admin/categories").get_data(as_text=True)
+    assert 'data-ft-rename="Transport"' in page
+    assert "/static/admin_categories.js" in page
+
+    resp = admin_client.post(
+        f"/admin/categories/{transport_id}/remove", follow_redirects=True
+    )
+    body = resp.get_data(as_text=True)
+    assert "cannot be removed" in body
+    assert "rename it to that category&#39;s name" in body
+
+    resp = admin_client.post(
+        f"/admin/categories/{transport_id}/rename",
+        data={"name": "food"},
+        follow_redirects=True,
+    )
+    body = resp.get_data(as_text=True)
+    assert "Merged into &#39;Food&#39; (1 row moved)." in body
+    assert "had a budget for 2025" in body
+    assert "Transport" not in category_repo.names()
+    expenses = admin_client.get("/expenses?year=2025").get_data(as_text=True)
+    assert 'data-category="Food"' in expenses
 
 
 def test_admin_dashboard_links_to_categories(admin_client):
