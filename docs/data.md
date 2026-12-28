@@ -39,8 +39,11 @@ All data lives in one SQLite file, `finance.db`, in `data/` by default
   only looks at rows that are not deleted).
 - **Categories are a fixed list.** The category boxes are drop-downs of the list kept
   under **Admin > Categories**, where an admin adds, renames or removes categories.
-  Renaming one renames it on every row that uses it; one still in use (including by
-  rows in Recently deleted) cannot be removed. Upgrading to schema migration v5 fills
+  Renaming one renames it on every row that uses it. Renaming it to the name of
+  another listed category **merges** the two (after a confirmation): its rows move to
+  that category and it leaves the list; if both had a budget for the same year, the
+  existing category's budget is kept and the message names the year. One still in use
+  (including by rows in Recently deleted) cannot be removed: merge it instead. Upgrading to schema migration v5 fills
   the list with the categories your data already uses (a new database starts with
   Bills, Entertainment, Food, Health, Other, Personal, Shopping and Transport), and
   importing an Excel workbook adds the categories it uses.

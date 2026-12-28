@@ -191,8 +191,15 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (`selectCategory`) adds such a value as an extra option. Admin > Categories
   (`GET/POST /admin/categories`, `POST /admin/categories/<id>/rename|remove`,
   `templates/admin_categories.html`) manages the list: a rename also rewrites every
-  expense, recurring row, budget and alert-log row using it (live and deleted); a
-  category in use (deleted rows included) cannot be removed. The Excel importer calls
+  expense, recurring row, budget and alert-log row using it (live and deleted).
+  Renaming onto another listed name (case-insensitive) **merges**: rows move to that
+  category's spelling and the renamed entry is deleted; `rename()` returns a
+  `Renamed` record (`merged`, `rows`, `budgets_dropped`). Where both have a budget
+  for a year (`UNIQUE(year, category)`), one is kept (the live one, else the
+  target's) and the year is named in the flash; an alert-log month both had keeps
+  the target's row. `static/admin_categories.js` confirms a merge before submit. A
+  category in use (deleted rows included) cannot be removed; Remove stays clickable
+  and its flash says to merge instead. The Excel importer calls
   `sync_categories()` in its transaction, so a workbook's categories join the list.
   Route tests: the seed helpers in `tests/routes/conftest.py` list their category
   first (`ensure_category`); e2e tests add theirs via Admin > Categories

@@ -13,9 +13,11 @@
         <h3>Categories</h3>
         <p class="text-muted small">
             Every category drop-down (new and edited expenses, recurring expenses and budgets)
-            offers only these. Renaming one renames it on every row that uses it; a category
-            can be removed only when no row uses it, including rows in Recently deleted.
-            Importing an Excel workbook adds the categories it uses.
+            offers only these. Renaming one renames it on every row that uses it.
+            Renaming it to another category's name <strong>merges</strong> the two: its rows
+            move to that category and it leaves the list. A category can be removed only when
+            no row uses it, including rows in Recently deleted; to get rid of one in use,
+            merge it into another. Importing an Excel workbook adds the categories it uses.
         </p>
 
         <div class="card mb-4 card-narrow">
@@ -48,7 +50,8 @@
                         <td class="cell-name">{{ c.name }}</td>
                         <td class="cell-uses cell-num">{{ c.uses }}</td>
                         <td>
-                            <form method="post" action="{{ url_for('admin.rename_category', category_id=c.id) }}" class="d-flex gap-2">
+                            <form method="post" action="{{ url_for('admin.rename_category', category_id=c.id) }}" class="d-flex gap-2"
+                                  data-ft-rename="{{ c.name }}" data-ft-uses="{{ c.uses }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <label for="rename-{{ c.id }}" class="visually-hidden">New name for {{ c.name }}</label>
                                 <input type="text" id="rename-{{ c.id }}" name="name" value="{{ c.name }}"
@@ -60,7 +63,8 @@
                             <form method="post" action="{{ url_for('admin.remove_category', category_id=c.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-danger btn-sm"
-                                        {% if c.uses %}disabled title="In use: rename it instead"{% endif %}>Remove</button>
+                                        {% if c.uses %}aria-describedby="in-use-{{ c.id }}"{% endif %}>Remove</button>
+                                {% if c.uses %}<span id="in-use-{{ c.id }}" class="visually-hidden">In use: merge it into another category instead.</span>{% endif %}
                             </form>
                         </td>
                     </tr>
@@ -74,4 +78,8 @@
 
         <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">Back to Admin Dashboard</a>
     </main>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='admin_categories.js') }}"></script>
 {% endblock %}

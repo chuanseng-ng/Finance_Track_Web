@@ -211,3 +211,24 @@ def _wait_chart_font(page: Page, color: str) -> None:
         }""",
         arg=color,
     )
+
+
+def test_category_rename_onto_existing_name_merges_after_confirm(
+    logged_in_page: Page,
+) -> None:
+    page = logged_in_page
+    ensure_category(page, "MergeFrom")
+    ensure_category(page, "MergeInto")
+    add_expense_via_dashboard(page, item="Widget", price="4.00", category="MergeFrom")
+
+    page.goto("/admin/categories")
+    row = page.locator("tbody tr", has_text=re.compile(r"^\s*MergeFrom\b"))
+    row.locator("input[name=name]").fill("mergeinto")
+    with page.expect_event("dialog") as dialog_info:
+        row.get_by_role("button", name="Rename").click()
+    assert dialog_info.value.message.startswith('Merge "MergeFrom" into "MergeInto"?')
+
+    expect(page.locator(".alert-success")).to_contain_text(
+        "Merged into 'MergeInto' (1 row moved)."
+    )
+    expect(page.locator("td.cell-name", has_text="MergeFrom")).to_have_count(0)

@@ -4,7 +4,8 @@ Names are case-insensitive (``COLLATE NOCASE``) and trimmed. :func:`canonical`
 maps what a client sent to the stored spelling (or raises
 :class:`~repository.errors.InvalidEdit`), so every new or edited row uses a
 listed category. Admins edit the list (:func:`add`, :func:`rename`,
-:func:`remove`); the Excel importer adds the categories its workbooks use
+:func:`remove`; renaming onto a listed name merges the two); the Excel
+importer adds the categories its workbooks use
 (:func:`setup.migrations.sync_categories`).
 """
 
@@ -119,47 +120,86 @@ def _name_of(conn: sqlite3.Connection, category_id: int) -> str:
     return str(row[0])
 
 
-def rename(category_id: int, value: object) -> tuple[str, int]:
+@dataclass(frozen=True)
+class Renamed:
+    """What :func:`rename` did."""
+
+    name: str  # the category's name now (the target's spelling after a merge)
+    rows: int  # expenses, recurring rows and budgets moved to ``name``
+    merged: bool  # True when renamed onto another listed category
+    budgets_dropped: tuple[int, ...] = ()  # years whose duplicate budget went
+
+
+def rename(category_id: int, value: object) -> Renamed:
     """Rename a category and every row that uses it, in one transaction.
 
-    Returns ``(new name, rows renamed)``, counting expenses, recurring rows
-    and budgets (live and deleted). A case-only change ("food" -> "Food") is
-    allowed; renaming onto another listed category is not (InvalidEdit).
-    RecordNotFound for an unknown id.
+    Renaming onto another listed category (in any case) merges the two: every
+    row moves to that category (its stored spelling) and the renamed entry
+    leaves the list. Where both had a budget for the same year, one is kept:
+    the live one, and the target's when both are live or both deleted; the
+    other is dropped and its year reported. A case-only change of the same
+    category ("food" -> "Food") is a plain rename. Rows are counted live and
+    deleted. RecordNotFound for an unknown id.
     """
     new = clean_name(value)
     with closing(get_db()) as conn:
-        old = _name_of(conn, category_id)
-        clash = conn.execute(
-            f"SELECT 1 FROM {CATEGORY_TABLE} WHERE name = ? AND id <> ?",
-            (new, category_id),
-        ).fetchone()
-        if clash:
-            raise InvalidEdit(f"Category '{new}' already exists.")
         try:
-            conn.execute(
-                f"UPDATE {CATEGORY_TABLE} SET name = ? WHERE id = ?",
-                (new, category_id),
-            )
-            renamed = sum(
-                conn.execute(
-                    f"UPDATE {table} SET category = ? WHERE {_USES}", (new, old)
-                ).rowcount
-                for table in CATEGORY_TABLES
-            )
-            # Keep the alert dedupe log in step (one email per category/month).
-            conn.execute(
-                f"UPDATE OR IGNORE budget_alert_log SET category = ? WHERE {_USES}",
-                (new, old),
-            )
-        except sqlite3.IntegrityError:
+            result = _rename(conn, category_id, new)
+        except BaseException:
             conn.rollback()
-            raise InvalidEdit(
-                f"Cannot rename '{old}' to '{new}': a budget for '{new}' "
-                "already exists in the same year."
-            ) from None
+            raise
         conn.commit()
-    return new, renamed
+    return result
+
+
+def _rename(conn: sqlite3.Connection, category_id: int, new: str) -> Renamed:
+    old = _name_of(conn, category_id)
+    target = conn.execute(
+        f"SELECT name FROM {CATEGORY_TABLE} WHERE name = ? AND id <> ?",
+        (new, category_id),
+    ).fetchone()
+    dropped: list[int] = []
+    if target is None:
+        conn.execute(
+            f"UPDATE {CATEGORY_TABLE} SET name = ? WHERE id = ?", (new, category_id)
+        )
+    else:
+        new = str(target[0])
+        dropped = _drop_clashing_budgets(conn, old, new)
+        conn.execute(f"DELETE FROM {CATEGORY_TABLE} WHERE id = ?", (category_id,))
+    rows = sum(
+        conn.execute(
+            f"UPDATE {table} SET category = ? WHERE {_USES}", (new, old)
+        ).rowcount
+        for table in CATEGORY_TABLES
+    )
+    # Keep the alert dedupe log in step (one email per category/month); a month
+    # both categories already alerted on keeps the target's entry.
+    conn.execute(
+        f"UPDATE OR IGNORE budget_alert_log SET category = ? WHERE {_USES}", (new, old)
+    )
+    conn.execute(f"DELETE FROM budget_alert_log WHERE {_USES}", (old,))
+    return Renamed(new, rows, target is not None, tuple(dropped))
+
+
+def _drop_clashing_budgets(conn: sqlite3.Connection, old: str, new: str) -> list[int]:
+    """Before a merge, keep one budget per year that both categories budget.
+
+    ``UNIQUE(year, category)`` covers deleted rows too. The live budget is kept
+    (the target's if both are live, or both deleted); returns the years whose
+    other budget was deleted.
+    """
+    clashes = conn.execute(
+        "SELECT s.year, s.id, s.deleted_at IS NULL, t.id, t.deleted_at IS NULL "
+        "FROM budgets s JOIN budgets t ON t.year = s.year "
+        "WHERE TRIM(s.category) = ? COLLATE NOCASE "
+        "AND TRIM(t.category) = ? COLLATE NOCASE ORDER BY s.year",
+        (old, new),
+    ).fetchall()
+    for _year, source_id, source_live, target_id, target_live in clashes:
+        lose = target_id if source_live and not target_live else source_id
+        conn.execute("DELETE FROM budgets WHERE id = ?", (lose,))
+    return [int(row[0]) for row in clashes]
 
 
 def remove(category_id: int) -> str:
@@ -180,8 +220,8 @@ def remove(category_id: int) -> str:
         if uses:
             raise InvalidEdit(
                 f"'{name}' is used by {uses} row{'s' if uses != 1 else ''} "
-                "(including Recently deleted), so it cannot be removed. "
-                "Rename it instead."
+                "(including Recently deleted), so it cannot be removed. To fold "
+                "it into another category, rename it to that category's name."
             )
         conn.execute(f"DELETE FROM {CATEGORY_TABLE} WHERE id = ?", (category_id,))
         conn.commit()
