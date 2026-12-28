@@ -157,7 +157,7 @@ jobs:
         id: coverageComment
         # Third-party actions are pinned to a full commit SHA (tag in the comment):
         # this job has contents/pull-requests write access.
-        uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
+        uses: MishaKav/pytest-coverage-comment@d53394554e0efd725797e51f94621a8fddac72ad # v1.13.2
         with:
           default-branch: main
           pytest-coverage-path: ./pytest-coverage.txt
