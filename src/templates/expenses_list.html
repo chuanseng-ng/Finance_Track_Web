@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import category_select %}
 {% block title %}Expense List{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -130,8 +131,8 @@
                         <input type="date" id="edit-date" class="form-control">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Category</label>
-                        <input type="text" id="edit-category" class="form-control">
+                        <label class="form-label" for="edit-category">Category</label>
+                        {{ category_select('edit-category') }}
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Item</label>

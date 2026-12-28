@@ -22,6 +22,7 @@ from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
+from repository import categories as category_repo
 from repository import expenses as expense_repo
 from setup.auth import usernames_match
 from setup.config import (
@@ -245,3 +246,60 @@ def dashboard() -> ResponseReturnValue:
         return admin_login_redirect("Please log in to access the admin dashboard.")
 
     return render_template("admin_dashboard.html")
+
+
+@admin_bp.route("/categories", methods=["GET", "POST"])
+def categories() -> ResponseReturnValue:
+    """The category list behind every category drop-down: view and add."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect("Please log in as admin to manage categories.")
+    if request.method == "POST":
+        try:
+            name = category_repo.add(request.form.get("name", ""))
+        except InvalidEdit as exc:
+            flash(str(exc), "danger")
+        else:
+            flash(f"Added category '{name}'.", "success")
+        return redirect(url_for("admin.categories"))
+    return render_template(
+        "admin_categories.html",
+        categories=category_repo.list_with_usage(),
+        max_length=category_repo.MAX_NAME_LENGTH,
+    )
+
+
+@admin_bp.route("/categories/<int:category_id>/rename", methods=["POST"])
+def rename_category(category_id: int) -> ResponseReturnValue:
+    """Rename a category and every expense, recurring row and budget using it."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect(
+            "Please log in as admin to manage categories.", url_for("admin.categories")
+        )
+    try:
+        name, renamed = category_repo.rename(category_id, request.form.get("name", ""))
+    except InvalidEdit as exc:
+        flash(str(exc), "danger")
+    except RecordNotFound:
+        flash("That category no longer exists.", "warning")
+    else:
+        rows = f"{renamed} row{'s' if renamed != 1 else ''}"
+        flash(f"Renamed to '{name}' ({rows} updated).", "success")
+    return redirect(url_for("admin.categories"))
+
+
+@admin_bp.route("/categories/<int:category_id>/remove", methods=["POST"])
+def remove_category(category_id: int) -> ResponseReturnValue:
+    """Remove a category that no row uses."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect(
+            "Please log in as admin to manage categories.", url_for("admin.categories")
+        )
+    try:
+        name = category_repo.remove(category_id)
+    except InvalidEdit as exc:
+        flash(str(exc), "danger")
+    except RecordNotFound:
+        flash("That category no longer exists.", "warning")
+    else:
+        flash(f"Removed category '{name}'.", "success")
+    return redirect(url_for("admin.categories"))

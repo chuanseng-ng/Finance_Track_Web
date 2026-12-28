@@ -68,7 +68,7 @@ def test_quick_add_validation_error_shows_server_message(
     # Expense form: the browser accepts any currency text; the server rejects it.
     form = page.locator("#expense-form")
     form.locator("#date").fill(this_month_day())
-    form.locator("#category").fill("Food")
+    form.locator("#category").select_option("Food")
     form.locator("#item").fill("Bagel")
     form.locator("#location").fill("Bakery")
     form.locator("#price").fill("3.00")
@@ -80,7 +80,7 @@ def test_quick_add_validation_error_shows_server_message(
     form = page.locator("#recurring-form")
     form.locator("#start_date").fill(this_month_day(10))
     form.locator("#end_date").fill(this_month_day(1))
-    form.locator("#recurring_category").fill("Bills")
+    form.locator("#recurring_category").select_option("Bills")
     form.locator("#recurring_item").fill("Phone")
     form.locator("#recurring_location").fill("Telco")
     form.locator("#recurring_price").fill("30")

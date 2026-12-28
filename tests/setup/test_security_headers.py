@@ -186,6 +186,7 @@ def test_pages_have_no_inline_handlers_or_unnonced_scripts(logged_in_client, pat
     "path",
     [
         "/admin/dashboard",
+        "/admin/categories",
         "/admin/edit_table",
         "/admin/edit_table?year=2025&start_date=2025-01-01&end_date=2025-12-31",
     ],

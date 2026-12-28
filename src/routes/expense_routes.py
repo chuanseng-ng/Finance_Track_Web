@@ -10,7 +10,7 @@ from typing import Any
 from flask import Blueprint, jsonify, request, url_for
 from flask.typing import ResponseReturnValue
 
-from repository import ConversionFailed, InvalidEdit, RecordNotFound
+from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import expenses as expense_repo
 from repository import trash as trash_repo
 from setup import setup_stg
@@ -69,7 +69,8 @@ def add_expense() -> ResponseReturnValue:
         expense_date = _parse_date(data["date"])
         _parse_year(expense_date.year)
         _check_price(data["price"])
-    except _BadRequest as exc:
+        category = categories.canonical(data["category"])
+    except (_BadRequest, InvalidEdit) as exc:
         return jsonify({"error": str(exc)}), 400
 
     try:
@@ -78,7 +79,7 @@ def add_expense() -> ResponseReturnValue:
             return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
         expense_repo.add_expense(
             date=expense_date.strftime("%Y-%m-%d"),
-            category=data["category"],
+            category=category,
             item=data["item"],
             location=data["location"],
             price=data["price"],

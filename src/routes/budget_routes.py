@@ -10,6 +10,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask.typing import ResponseReturnValue
 
 from repository import budgets as budget_repo
+from repository import categories
 from repository import trash as trash_repo
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -46,7 +47,7 @@ def upsert_budget() -> ResponseReturnValue:
     data: Any = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Request body must be JSON"}), 400
-    category = data.get("category", "").strip()
+    category = str(data.get("category") or "").strip()
     monthly_amount = data.get("monthly_amount")
     year = data.get("year")
     if not category or monthly_amount is None or not year:
@@ -61,7 +62,8 @@ def upsert_budget() -> ResponseReturnValue:
         ), 400
     try:
         year_int = validate_year(year)
-    except ValueError as exc:
+        category = categories.canonical(category)
+    except ValueError as exc:  # incl. InvalidEdit (unknown category)
         return jsonify({"error": str(exc)}), 400
     try:
         budget_repo.upsert_budget(year_int, category, monthly_amount)

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from repository import categories as category_repo
 from repository.common import LIVE, Money, deleted_stamp, live_where, year_of
 from repository.errors import ConversionFailed, InvalidEdit, RecordNotFound
 from setup import setup_stg
@@ -305,7 +306,8 @@ def edit_expense(
 ) -> EditResult:
     """Apply ``fields`` to ``year``'s expense ``expense_id``, keeping it consistent.
 
-    - Only :data:`EDITABLE_COLUMNS` may change; text is stripped, the date is
+    - Only :data:`EDITABLE_COLUMNS` may change; text is stripped, a changed
+      category must be listed (:func:`repository.categories.canonical`), the date is
       normalised to YYYY-MM-DD, price must be > 0, currency must be ISO 4217.
     - Changing price or currency re-runs conversion (``convert``, default
       :func:`setup.setup_stg.to_sgd`) and updates price_sgd with them.
@@ -331,6 +333,10 @@ def edit_expense(
     for column in _TEXT_COLUMNS:
         if column in fields:
             new[column] = str(fields[column] or "").strip()
+    if new["category"] != str(current["category"] or "").strip():
+        # A changed category must be a listed one (stored spelling); an
+        # unchanged one is kept as it is.
+        new["category"] = category_repo.canonical(new["category"])
     target_year = year
     if "date" in fields:
         new_date = _parse_date(fields["date"])

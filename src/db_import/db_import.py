@@ -29,6 +29,7 @@ from typing import IO, Any
 import pandas as pd
 
 from repository.common import LIVE
+from setup.migrations import sync_categories
 from setup.money import to_cents
 from setup.setup_db import get_db
 
@@ -271,6 +272,8 @@ def update_database_from_excel(
             cursor = conn.cursor()
             _import_recurring(cursor, book.recurring)
             _import_expenses(cursor, book.expenses)
+            # The categories the workbook uses join the category list.
+            sync_categories(cursor)
             conn.commit()
         except Exception:
             conn.rollback()

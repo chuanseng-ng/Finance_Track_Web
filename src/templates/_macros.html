@@ -5,6 +5,9 @@
   body of fields into the dashboard's quick-add card chrome (title, form,
   submit + clear buttons). The input `id`s are passed through unchanged so the
   page's existing JS (which looks them up by id) keeps working.
+
+  `category_select` renders a <select> of the listed categories (Admin >
+  Categories); `category_field` wraps it in a labelled row like `field`.
 #}
 
 {% macro field(label, id, type='text', value='', required=true, step=none, min=none, pattern=none, title=none) -%}
@@ -34,5 +37,26 @@
             </form>
         </div>
     </div>
+</div>
+{%- endmacro %}
+
+
+{% macro category_select(id, selected='', required=true, placeholder='Choose a category') -%}
+{%- set names = category_names() -%}
+<select id="{{ id }}" class="form-select" {% if required %}required{% endif %}{% if not names %} disabled{% endif %}>
+    <option value=""{% if not selected %} selected{% endif %}>{{ placeholder if names else 'No categories yet' }}</option>
+    {%- for name in names %}
+    <option value="{{ name }}"{% if selected and name|lower == selected|lower %} selected{% endif %}>{{ name }}</option>
+    {%- endfor %}
+</select>
+{%- if not names %}
+<div class="form-text">An admin can add categories under <a href="{{ url_for('admin.categories') }}">Admin &rsaquo; Categories</a>.</div>
+{%- endif %}
+{%- endmacro %}
+
+{% macro category_field(label, id) -%}
+<div class="mb-3">
+    <label for="{{ id }}" class="form-label">{{ label }}</label>
+    {{ category_select(id) }}
 </div>
 {%- endmacro %}

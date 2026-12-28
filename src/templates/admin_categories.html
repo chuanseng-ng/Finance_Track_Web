@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block content %}
+    <main class="container mt-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">
+            {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endwith %}
+
+        <h3>Categories</h3>
+        <p class="text-muted small">
+            Every category drop-down (new and edited expenses, recurring expenses and budgets)
+            offers only these. Renaming one renames it on every row that uses it; a category
+            can be removed only when no row uses it, including rows in Recently deleted.
+            Importing an Excel workbook adds the categories it uses.
+        </p>
+
+        <div class="card mb-4 card-narrow">
+            <div class="card-body">
+                <h5 class="card-title">Add a category</h5>
+                <form method="post" action="{{ url_for('admin.categories') }}" class="d-flex gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="new-category" class="visually-hidden">New category</label>
+                    <input type="text" id="new-category" name="name" class="form-control"
+                           maxlength="{{ max_length }}" required placeholder="e.g. Groceries">
+                    <button type="submit" class="btn btn-success">Add</button>
+                </form>
+            </div>
+        </div>
+
+        {% if categories %}
+        <div class="table-responsive">
+            <table class="table table-striped table-sm align-middle ft-table">
+                <thead class="table-success">
+                    <tr>
+                        <th scope="col">Category</th>
+                        <th scope="col" class="text-end">Rows</th>
+                        <th scope="col">Rename</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in categories %}
+                    <tr data-category-id="{{ c.id }}">
+                        <td class="cell-name">{{ c.name }}</td>
+                        <td class="cell-uses cell-num">{{ c.uses }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin.rename_category', category_id=c.id) }}" class="d-flex gap-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label for="rename-{{ c.id }}" class="visually-hidden">New name for {{ c.name }}</label>
+                                <input type="text" id="rename-{{ c.id }}" name="name" value="{{ c.name }}"
+                                       class="form-control form-control-sm cell-input" maxlength="{{ max_length }}" required>
+                                <button type="submit" class="btn btn-outline-success btn-sm">Rename</button>
+                            </form>
+                        </td>
+                        <td class="cell-actions">
+                            <form method="post" action="{{ url_for('admin.remove_category', category_id=c.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm"
+                                        {% if c.uses %}disabled title="In use: rename it instead"{% endif %}>Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">No categories yet. Add one above.</div>
+        {% endif %}
+
+        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">Back to Admin Dashboard</a>
+    </main>
+{% endblock %}

@@ -8,15 +8,21 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from tests.e2e.conftest import PASSWORD, USERNAME
-from tests.e2e.ui import add_expense_via_dashboard, this_month_day, today
+from tests.e2e.ui import (
+    add_expense_via_dashboard,
+    ensure_category,
+    this_month_day,
+    today,
+)
 
 pytestmark = pytest.mark.e2e
 
 
 def test_budget_and_alert_banner(logged_in_page: Page) -> None:
     page = logged_in_page
+    ensure_category(page, "Gadgets")
     page.goto("/budgets")
-    page.locator("#b-category").fill("Gadgets")
+    page.locator("#b-category").select_option("Gadgets")
     page.locator("#b-amount").fill("100")
     with page.expect_navigation():
         page.get_by_role("button", name="Save Budget").click()
@@ -46,12 +52,13 @@ def _recurring_row(page: Page, item: str) -> Locator:
 
 def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     page = logged_in_page
+    ensure_category(page, "Streaming")
     start = f"{today().year}-01-01"
 
     page.goto("/")
     form = page.locator("#recurring-form")
     form.locator("#start_date").fill(start)
-    form.locator("#recurring_category").fill("Streaming")
+    form.locator("#recurring_category").select_option("Streaming")
     form.locator("#recurring_item").fill("Music")
     form.locator("#recurring_location").fill("Online")
     form.locator("#recurring_price").fill("12")

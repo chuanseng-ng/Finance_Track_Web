@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
@@ -75,8 +76,11 @@ def test_deleted_expense_hidden_from_list(logged_in_client, deleted_expense):
     body = logged_in_client.get(f"/expenses?year={_YEAR}").data
     assert b"Kept" in body
     assert b"Gone" not in body
-    # Its category no longer appears in the filter dropdown either.
-    assert b"Toys" not in body
+    # Its category no longer appears in the filter dropdown either (it is
+    # still a listed category, so the edit dialog's drop-down offers it).
+    filter_select = re.search(rb'<select name="category".*?</select>', body, re.S)
+    assert filter_select is not None
+    assert b"Toys" not in filter_select.group(0)
 
 
 def test_deleted_expense_hidden_from_export(logged_in_client, deleted_expense):

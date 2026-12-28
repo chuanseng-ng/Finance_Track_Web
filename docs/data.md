@@ -37,6 +37,13 @@ All data lives in one SQLite file, `finance.db`, in `data/` by default
   category for the same year revives that budget with the new amount. Re-importing an
   Excel workbook brings deleted rows back as new rows (the import's duplicate check
   only looks at rows that are not deleted).
+- **Categories are a fixed list.** The category boxes are drop-downs of the list kept
+  under **Admin > Categories**, where an admin adds, renames or removes categories.
+  Renaming one renames it on every row that uses it; one still in use (including by
+  rows in Recently deleted) cannot be removed. Upgrading to schema migration v5 fills
+  the list with the categories your data already uses (a new database starts with
+  Bills, Entertainment, Food, Health, Other, Personal, Shopping and Transport), and
+  importing an Excel workbook adds the categories it uses.
 
 ## Importing Excel workbooks
 

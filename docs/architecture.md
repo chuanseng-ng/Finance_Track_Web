@@ -155,12 +155,18 @@ erDiagram
         text key PK
         text value
     }
+    categories {
+        int id PK
+        text name "unique, case-insensitive"
+    }
     budgets ||--o{ expenses : "category + year"
     budgets ||--o{ budget_alert_log : "one email per category per month"
 ```
 
 The relationships are logical (matched on `category` and date); there are no
-foreign keys.
+foreign keys. `categories` is the list the category drop-downs offer; the server
+refuses a new or changed category that is not on it (case-insensitive), and an
+admin manages it under **Admin > Categories**.
 
 ## Money model
 

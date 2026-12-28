@@ -396,6 +396,11 @@ h3 {
     min-width: 12rem;
 }
 
+/* An input inside a cell (Admin > Categories rename) keeps a usable width. */
+.ft-table .cell-input {
+    min-width: 10rem;
+}
+
 /* ----------------------------------------------------------------------------
  * Progress bars
  * ------------------------------------------------------------------------- */

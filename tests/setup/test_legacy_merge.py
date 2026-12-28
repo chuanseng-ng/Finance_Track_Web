@@ -15,7 +15,12 @@ from setup.legacy_merge import (
     legacy_files,
     merge_legacy_databases,
 )
-from setup.migrations import MIGRATIONS, MigrationSafetyError, apply_migrations
+from setup.migrations import (
+    DEFAULT_CATEGORIES,
+    MIGRATIONS,
+    MigrationSafetyError,
+    apply_migrations,
+)
 
 HEAD = MIGRATIONS[-1][0]
 
@@ -600,3 +605,21 @@ def test_legacy_file_at_previous_head_merges_live(tmp_db_dir, caplog, monkeypatc
             assert conn.execute(
                 f"SELECT COUNT(*), COUNT(deleted_at) FROM {table}"
             ).fetchone() == (1, 0)
+
+
+def test_merged_category_list_is_the_merged_data_s_categories(three_years):
+    """The new file lists the categories the merged rows use, not the defaults."""
+    report = merge_legacy_databases(three_years)
+    assert report is not None
+    with _db(three_years / "finance.db") as conn:
+        names = sorted(r[0] for r in conn.execute("SELECT name FROM categories"))
+    assert names == ["Bills", "Food", "Fun"]
+
+
+def test_merge_of_files_without_categories_gets_the_defaults(tmp_db_dir):
+    """Legacy files with no categorised rows still leave a usable list."""
+    make_legacy(tmp_db_dir, 2025)
+    assert merge_legacy_databases(tmp_db_dir) is not None
+    with _db(tmp_db_dir / "finance.db") as conn:
+        names = {r[0] for r in conn.execute("SELECT name FROM categories")}
+    assert names == set(DEFAULT_CATEGORIES)

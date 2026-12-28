@@ -10,6 +10,7 @@ from flask import Flask
 from flask_wtf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from repository import categories
 from routes import register_blueprints
 from routes.admin_routes import admin_bp, get_admin_credentials, get_app_credentials
 from routes.auth_routes import auth_bp
@@ -89,6 +90,9 @@ def create_app() -> Flask:
     init_security_headers(app)
 
     register_blueprints(app)
+    # The listed categories, for the category drop-downs (called only by the
+    # templates that render one).
+    app.jinja_env.globals["category_names"] = categories.names
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
 
