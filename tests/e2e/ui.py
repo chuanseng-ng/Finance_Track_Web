@@ -72,10 +72,19 @@ def add_expense_via_dashboard(
     form.locator("#item").fill(item)
     form.locator("#location").fill(location)
     form.locator("#price").fill(price)
-    form.locator("#currency").fill(currency)
-    with page.expect_event("dialog") as dialog_info:
-        form.get_by_role("button", name="Add Expense").click()
-    assert dialog_info.value.message == "Expense added successfully"
+    form.locator("#currency").select_option(currency)
+    form.get_by_role("button", name="Add Expense").click()
+    expect_toast(page, "Expense added successfully")
+    # The form clears Item once the add is done, then the totals refresh.
+    expect(form.locator("#item")).to_have_value("")
+    expect(page.locator("body[data-ft-refreshing]")).to_have_count(0)
+
+
+def expect_toast(page: Page, text: str) -> Locator:
+    """The newest toast (quick adds, saves, errors) says *text*."""
+    toast = page.locator(".ft-toast").last
+    expect(toast).to_contain_text(text)
+    return toast
 
 
 def expense_row(page: Page, item: str) -> Locator:

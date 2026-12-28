@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import expenses as expense_repo
 from repository import trash as trash_repo
+from repository.common import check_text_length
 from setup import setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -69,6 +70,7 @@ def add_expense() -> ResponseReturnValue:
         expense_date = _parse_date(data["date"])
         _parse_year(expense_date.year)
         _check_price(data["price"])
+        check_text_length(item=data["item"], location=data["location"])
         category = categories.canonical(data["category"])
     except (_BadRequest, InvalidEdit) as exc:
         return jsonify({"error": str(exc)}), 400

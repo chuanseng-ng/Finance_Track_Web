@@ -41,7 +41,13 @@ from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.admin_routes import admin_login_redirect
 from routes.trash_routes import purge_expired_quietly
-from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
+from setup.charts import (
+    PIE_CAPTION,
+    PIE_LAYOUT,
+    category_colours,
+    category_pie,
+    figure_html,
+)
 from setup.money import to_cents
 from setup.notify import send_budget_alert_email
 from setup.setup_db import db_path, month_filter, validate_year
@@ -140,6 +146,19 @@ def index() -> ResponseReturnValue:
         else:
             category_chart_html = None
 
+        # Totals per category (everyday + this month's recurring share) for the
+        # list beside the donut, in the donut's colours.
+        cat_totals: dict[str, float] = {}
+        for cat, amount in [*cat_rows, *recurring.by_category]:
+            cat_totals[cat] = cat_totals.get(cat, 0) + (amount or 0)
+        colours = category_colours(
+            [cat for cat, _ in [*cat_rows, *recurring.by_category]]
+        )
+        category_totals = [
+            {"category": cat, "total": total, "colour": colours[cat]}
+            for cat, total in sorted(cat_totals.items(), key=lambda kv: -kv[1])
+        ]
+
         # Build budget progress entries
         cat_spend_map: dict[str, float] = {r[0]: r[1] for r in cat_rows}
         alert_threshold = get_budget_alert_threshold()
@@ -147,19 +166,20 @@ def index() -> ResponseReturnValue:
         budget_alerts: list[dict[str, Any]] = []
         for _, bcat, bamt in budget_rows:
             spent = cat_spend_map.get(bcat, 0) or 0
+            # The label shows the real percentage (e.g. 103.7%); only the bar's
+            # width is capped at 100% (dashboard.js clamps data-pct).
             raw_pct = round(spent / bamt * 100, 1) if bamt else 0
-            pct = min(raw_pct, 100)
             color = (
                 "bg-success"
-                if pct < 60
-                else ("bg-warning" if pct < 90 else "bg-danger")
+                if raw_pct < 60
+                else ("bg-warning" if raw_pct < 90 else "bg-danger")
             )
             budget_progress.append(
                 {
                     "category": bcat,
                     "budget": bamt,
                     "spent": spent,
-                    "pct": pct,
+                    "pct": raw_pct,
                     "color": color,
                 }
             )
@@ -189,6 +209,7 @@ def index() -> ResponseReturnValue:
             budget_alerts=budget_alerts,
             budget_alert_threshold=alert_threshold,
             spending_breakdown=spending_breakdown,
+            category_totals=category_totals,
             pie_caption=PIE_CAPTION if recurring.by_category else None,
         )
 

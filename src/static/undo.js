@@ -48,11 +48,12 @@
 
     // Show a toast with `message` and, when restoreUrl is given, an Undo button.
     // `removed` ({row, placeholder}) is the row the Undo button puts back.
-    function showToast(message, restoreUrl, removed) {
+    // `isError` styles it as an error and announces it assertively.
+    function showToast(message, restoreUrl, removed, isError) {
         var toast = document.createElement('div');
-        toast.className = 'toast ft-toast align-items-center';
-        toast.setAttribute('role', 'status');
-        toast.setAttribute('aria-live', 'polite');
+        toast.className = 'toast ft-toast align-items-center' + (isError ? ' is-error' : '');
+        toast.setAttribute('role', isError ? 'alert' : 'status');
+        toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
         toast.setAttribute('aria-atomic', 'true');
 
         var row = document.createElement('div');
@@ -89,13 +90,18 @@
         return toast;
     }
 
+    // An error toast: replaces alert() pop-ups, which block the page.
+    function showError(message) {
+        return showToast(message, null, null, true);
+    }
+
     async function onDelete(btn) {
         var question = btn.getAttribute('data-ft-confirm');
         if (question && !window.confirm(question)) return;
         var year = parseInt(btn.getAttribute('data-ft-year'), 10);
         var result = await postJSON(btn.getAttribute('data-ft-delete'), {year: year});
         if (!result.ok) {
-            window.alert(result.data.error || 'Delete failed.');
+            showError(result.data.error || 'Delete failed.');
             return;
         }
         var removed = null;
@@ -123,7 +129,7 @@
         var result = await postJSON(btn.getAttribute('data-ft-undo'));
         if (!result.ok) {
             btn.disabled = false;
-            window.alert(result.data.error || 'Undo failed.');
+            showError(result.data.error || 'Undo failed.');
             return;
         }
         var removed = removedRows.get(btn);
@@ -154,7 +160,7 @@
         var result = await postJSON(btn.getAttribute(attr));
         if (!result.ok) {
             btn.disabled = false;
-            window.alert(result.data.error || 'Request failed.');
+            showError(result.data.error || 'Request failed.');
             return;
         }
         var tr = btn.closest('tr');
@@ -188,5 +194,5 @@
         }
     });
 
-    window.FTUndo = {showToast: showToast, postJSON: postJSON};
+    window.FTUndo = {showToast: showToast, showError: showError, postJSON: postJSON};
 })();

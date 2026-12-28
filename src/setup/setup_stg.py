@@ -199,6 +199,31 @@ ISO_4217_CODES = frozenset(
 )
 
 
+# Offered first in the currency drop-downs (the server accepts any ISO 4217
+# code; an edit dialog adds a row's other code as an extra option).
+COMMON_CURRENCIES: tuple[str, ...] = (
+    "SGD",
+    "USD",
+    "EUR",
+    "GBP",
+    "JPY",
+    "CNY",
+    "HKD",
+    "TWD",
+    "KRW",
+    "MYR",
+    "THB",
+    "IDR",
+    "PHP",
+    "VND",
+    "INR",
+    "AUD",
+    "NZD",
+    "CAD",
+    "CHF",
+)
+
+
 def is_supported_currency(code: str) -> bool:
     """Return True if code is a recognised ISO 4217 currency code."""
     return bool(code) and code.upper() in ISO_4217_CODES

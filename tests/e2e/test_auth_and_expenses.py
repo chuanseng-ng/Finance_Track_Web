@@ -13,6 +13,7 @@ from tests.e2e.conftest import PASSWORD, USERNAME, login
 from tests.e2e.ui import (
     add_expense_via_dashboard,
     dashboard_spending,
+    expect_toast,
     expense_row,
     open_expenses,
     this_month_day,
@@ -59,22 +60,26 @@ def test_add_expense_via_dashboard(logged_in_page: Page) -> None:
 def test_quick_add_validation_error_shows_server_message(
     logged_in_page: Page,
 ) -> None:
-    """A rejected quick-add alerts the server's ``error`` text, not "undefined"."""
+    """A rejected quick-add shows the server's ``error`` text in a toast."""
     page = logged_in_page
-    messages: list[str] = []
-    page.on("dialog", lambda dialog: messages.append(dialog.message))
     page.goto("/")
 
-    # Expense form: the browser accepts any currency text; the server rejects it.
+    # Expense form: the drop-down offers only valid codes, so add a bogus one
+    # the way a stale page or a crafted request might send it.
     form = page.locator("#expense-form")
     form.locator("#date").fill(this_month_day())
     form.locator("#category").select_option("Food")
     form.locator("#item").fill("Bagel")
     form.locator("#location").fill("Bakery")
     form.locator("#price").fill("3.00")
-    form.locator("#currency").fill("XYZ")
-    with page.expect_event("dialog"):
-        form.get_by_role("button", name="Add Expense").click()
+    form.locator("#currency").evaluate(
+        "s => { s.add(new Option('XYZ', 'XYZ')); s.value = 'XYZ'; }"
+    )
+    form.get_by_role("button", name="Add Expense").click()
+    toast = expect_toast(page, "Unsupported currency code: XYZ")
+    expect(toast).to_have_class(re.compile(r"\bis-error\b"))
+    # A failed add keeps what was typed.
+    expect(form.locator("#item")).to_have_value("Bagel")
 
     # Recurring form: end date before start date.
     form = page.locator("#recurring-form")
@@ -84,13 +89,9 @@ def test_quick_add_validation_error_shows_server_message(
     form.locator("#recurring_item").fill("Phone")
     form.locator("#recurring_location").fill("Telco")
     form.locator("#recurring_price").fill("30")
-    with page.expect_event("dialog"):
-        form.get_by_role("button", name="Add Recurring Expense").click()
+    form.get_by_role("button", name="Add Recurring Expense").click()
+    expect_toast(page, "end_date must not be before start_date.")
 
-    assert messages == [
-        "Unsupported currency code: XYZ",
-        "end_date must not be before start_date.",
-    ]
     open_expenses(page)
     expect(expense_row(page, "Bagel")).to_have_count(0)
 
@@ -176,3 +177,62 @@ def test_export_csv(logged_in_page: Page) -> None:
     assert row["currency"] == "SGD"
     assert float(row["price"]) == pytest.approx(3.25)
     assert float(row["price_sgd"]) == pytest.approx(3.25)
+
+
+def test_quick_add_updates_the_dashboard_in_place(logged_in_page: Page) -> None:
+    """After an add the totals refresh without a reload; Item and Cost clear,
+    Date, Category and Currency stay for the next entry."""
+    page = logged_in_page
+    page.goto("/")
+    form = page.locator("#expense-form")
+    # The date defaults to today.
+    expect(form.locator("#date")).to_have_value(today().isoformat())
+    spending = page.locator("#ft-dashboard-live .metric-value").first
+    before = float(spending.inner_text().replace("SGD", "").strip())
+
+    page.evaluate("window.__noReload = true")
+    form.locator("#category").select_option("Food")
+    form.locator("#item").fill("Croissant")
+    form.locator("#location").fill("Bakery")
+    form.locator("#price").fill("4.25")
+    form.locator("#currency").select_option("SGD")
+    form.get_by_role("button", name="Add Expense").click()
+    expect_toast(page, "Expense added successfully")
+    expect(spending).not_to_have_text(f"SGD{before:.2f}")
+    after = float(
+        page.locator("#ft-dashboard-live .metric-value")
+        .first.inner_text()
+        .replace("SGD", "")
+        .strip()
+    )
+    assert round(after - before, 2) == 4.25
+    assert page.evaluate("window.__noReload") is True  # no page reload
+    expect(form.locator("#item")).to_have_value("")
+    expect(form.locator("#price")).to_have_value("")
+    expect(form.locator("#date")).to_have_value(today().isoformat())
+    expect(form.locator("#category")).to_have_value("Food")
+    expect(page.locator(".ft-legend-name", has_text="Food")).to_be_visible()
+
+
+def test_currency_and_category_are_remembered(logged_in_page: Page) -> None:
+    page = logged_in_page
+    add_expense_via_dashboard(
+        page, item="Ramen", category="Food", price="900", currency="JPY"
+    )
+    page.goto("/")
+    form = page.locator("#expense-form")
+    expect(form.locator("#currency")).to_have_value("JPY")
+    expect(page.locator("#salary_currency")).to_have_value("JPY")
+    # Typing an item used before suggests its category.
+    form.locator("#category").evaluate("s => { s.value = ''; }")
+    form.locator("#item").fill("ramen")
+    expect(form.locator("#category")).to_have_value("Food")
+    form.locator("#currency").select_option("SGD")
+
+
+def test_navbar_logout(logged_in_page: Page) -> None:
+    page = logged_in_page
+    page.goto("/expenses")
+    page.locator("#nav-logout").click()
+    expect(page).to_have_url(re.compile(r"/login"))
+    expect(page.locator(".alert-success")).to_contain_text("Logged out successfully.")

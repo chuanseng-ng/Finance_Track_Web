@@ -8,9 +8,12 @@
 
   `category_select` renders a <select> of the listed categories (Admin >
   Categories); `category_field` wraps it in a labelled row like `field`.
+  `currency_select` / `currency_field` do the same for the common currencies,
+  `money_field` is a Cost/Amount input, and `budget_figures` formats a
+  budget's spent / budget / percent the same way on every page.
 #}
 
-{% macro field(label, id, type='text', value='', required=true, step=none, min=none, pattern=none, title=none) -%}
+{% macro field(label, id, type='text', value='', required=true, step=none, min=none, pattern=none, title=none, maxlength=none, inputmode=none) -%}
 <div class="mb-3">
     <label for="{{ id }}" class="form-label">{{ label }}</label>
     <input type="{{ type }}" id="{{ id }}" class="form-control"
@@ -19,8 +22,37 @@
            {% if step is not none %}step="{{ step }}"{% endif %}
            {% if min is not none %}min="{{ min }}"{% endif %}
            {% if pattern is not none %}pattern="{{ pattern }}"{% endif %}
-           {% if title is not none %}title="{{ title }}"{% endif %}>
+           {% if title is not none %}title="{{ title }}"{% endif %}
+           {% if maxlength is not none %}maxlength="{{ maxlength }}"{% endif %}
+           {% if inputmode is not none %}inputmode="{{ inputmode }}"{% endif %}>
 </div>
+{%- endmacro %}
+
+{#- A money input: decimal keypad on phones. -#}
+{% macro money_field(label, id, required=true) -%}
+{{ field(label, id, type='number', step='0.01', min='0.01', required=required, inputmode='decimal') }}
+{%- endmacro %}
+
+{#- Currency drop-down of the common codes (setup_stg.COMMON_CURRENCIES).
+    data-ft-remember-currency makes forms.js preselect the last one used. -#}
+{% macro currency_select(id, selected='SGD', remember=true) -%}
+<select id="{{ id }}" class="form-select" required{% if remember %} data-ft-remember-currency{% endif %}>
+    {%- for code in common_currencies %}
+    <option value="{{ code }}"{% if code == selected %} selected{% endif %}>{{ code }}</option>
+    {%- endfor %}
+</select>
+{%- endmacro %}
+
+{% macro currency_field(label, id, selected='SGD', remember=true) -%}
+<div class="mb-3">
+    <label for="{{ id }}" class="form-label">{{ label }}</label>
+    {{ currency_select(id, selected, remember) }}
+</div>
+{%- endmacro %}
+
+{#- "SGD 155.57 of 150.00 (103.7%)": one style for budget figures everywhere. -#}
+{% macro budget_figures(spent, budget, pct) -%}
+SGD {{ "%.2f"|format(spent or 0) }} of {{ "%.2f"|format(budget or 0) }} ({{ "%.1f"|format(pct or 0) }}%)
 {%- endmacro %}
 
 {% macro quick_add_card(title, form_id, submit_label) -%}
@@ -41,9 +73,9 @@
 {%- endmacro %}
 
 
-{% macro category_select(id, selected='', required=true, placeholder='Choose a category') -%}
+{% macro category_select(id, selected='', required=true, placeholder='Choose a category', remember=false) -%}
 {%- set names = category_names() -%}
-<select id="{{ id }}" class="form-select" {% if required %}required{% endif %}{% if not names %} disabled{% endif %}>
+<select id="{{ id }}" class="form-select" {% if required %}required{% endif %}{% if not names %} disabled{% endif %}{% if remember %} data-ft-remember-category{% endif %}>
     <option value=""{% if not selected %} selected{% endif %}>{{ placeholder if names else 'No categories yet' }}</option>
     {%- for name in names %}
     <option value="{{ name }}"{% if selected and name|lower == selected|lower %} selected{% endif %}>{{ name }}</option>
@@ -54,9 +86,28 @@
 {%- endif %}
 {%- endmacro %}
 
-{% macro category_field(label, id) -%}
+{% macro category_field(label, id, remember=false) -%}
 <div class="mb-3">
     <label for="{{ id }}" class="form-label">{{ label }}</label>
-    {{ category_select(id) }}
+    {{ category_select(id, remember=remember) }}
 </div>
+{%- endmacro %}
+
+
+{#- Flashed notices. base.html shows them at the top of every page; a page that
+    shows them next to its form instead sets `own_flashes` at top level and
+    calls this where they belong. -#}
+{% macro flash_messages(extra_class='') -%}
+{%- with messages = get_flashed_messages(with_categories=true) %}
+{%- if messages %}
+<div class="ft-flashes {{ extra_class }}">
+    {%- for category, message in messages %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {%- endfor %}
+</div>
+{%- endif %}
+{%- endwith %}
 {%- endmacro %}

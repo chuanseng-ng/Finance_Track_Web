@@ -49,10 +49,11 @@ def test_category_breakdown_loads_vendor_plotly(logged_in_client):
     assert response.data.count(_PLOTLY_URL) == 1
 
 
-def test_dashboard_plotly_only_with_chart(logged_in_client):
-    """The dashboard loads plotly.js only when the category chart renders."""
+def test_dashboard_always_loads_plotly(logged_in_client):
+    """The dashboard loads plotly.js even before it has a chart: a quick add
+    swaps the first chart in without a reload (dashboard.js)."""
     response = logged_in_client.get("/")
-    assert _PLOTLY_URL not in response.data
+    assert response.data.count(_PLOTLY_URL) == 1
     seed_expense(logged_in_client, date=f"{_YEAR}-{_MONTH}-01", price=10.0)
     response = logged_in_client.get("/")
     assert response.data.count(_PLOTLY_URL) == 1

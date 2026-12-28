@@ -11,11 +11,13 @@ from flask_wtf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from repository import categories
+from repository.common import MAX_TEXT_LENGTH
 from routes import register_blueprints
 from routes.admin_routes import admin_bp, get_admin_credentials, get_app_credentials
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from routes.trash_routes import purge_expired_quietly
+from setup import setup_stg
 from setup.auth import (
     load_allow_remote,
     load_trusted_proxies,
@@ -93,6 +95,8 @@ def create_app() -> Flask:
     # The listed categories, for the category drop-downs (called only by the
     # templates that render one).
     app.jinja_env.globals["category_names"] = categories.names
+    app.jinja_env.globals["common_currencies"] = setup_stg.COMMON_CURRENCIES
+    app.jinja_env.globals["max_text_length"] = MAX_TEXT_LENGTH
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
 
