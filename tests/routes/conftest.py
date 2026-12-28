@@ -67,4 +67,6 @@ def seed_salary(client, **kwargs):
         "amount": kwargs.get("amount", 5000.0),
         "currency": kwargs.get("currency", "SGD"),
     }
+    if "employer" in kwargs:
+        data["employer"] = kwargs["employer"]
     return client.post("/add_salary", json=data)

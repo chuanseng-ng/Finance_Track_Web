@@ -6,6 +6,7 @@
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
+<li class="nav-item"><a class="nav-link" href="{{ url_for('salary.income') }}">Income</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
 <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
 {% endblock %}
@@ -53,6 +54,7 @@
                         {% endif %}
                         <p class="metric-label">Current Month's Balance</p>
                         <p class="metric-value is-accent mb-0"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_balance) }}</p>
+                        <p class="small mb-0 mt-2"><a href="{{ url_for('salary.income') }}">Salary and income</a></p>
                     </div>
                 </div>
             </div>
@@ -110,7 +112,7 @@
         </div>
         </div>
         <div class="row g-4">
-            {% call quick_add_card('Add an Expense', 'expense-form', 'Add Expense') %}
+            {% call quick_add_card('Add an Expense', 'expense-form', 'Add Expense', col='col-md-6') %}
                 {{ field('Date', 'date', type='date') }}
                 {{ category_field('Category', 'category', remember=true) }}
                 {{ field('Item', 'item', maxlength=max_text_length) }}
@@ -118,7 +120,7 @@
                 {{ money_field('Cost', 'price') }}
                 {{ currency_field('Currency', 'currency') }}
             {% endcall %}
-            {% call quick_add_card('Add a Recurring Expense', 'recurring-form', 'Add Recurring Expense') %}
+            {% call quick_add_card('Add a Recurring Expense', 'recurring-form', 'Add Recurring Expense', col='col-md-6') %}
                 {{ field('Start Date', 'start_date', type='date') }}
                 {{ field('End Date', 'end_date', type='date', required=false) }}
                 {{ category_field('Category', 'recurring_category') }}
@@ -126,11 +128,6 @@
                 {{ field('Location', 'recurring_location', maxlength=max_text_length) }}
                 {{ money_field('Cost', 'recurring_price') }}
                 {{ currency_field('Currency', 'recurring_currency') }}
-            {% endcall %}
-            {% call quick_add_card('Add Salary', 'salary-form', 'Add Salary') %}
-                {{ field('New Salary Start Date', 'salary_start_date', type='date') }}
-                {{ money_field('Amount', 'salary_amount') }}
-                {{ currency_field('Currency', 'salary_currency') }}
             {% endcall %}
         </div>
         <div class="row mt-5">

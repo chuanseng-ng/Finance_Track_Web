@@ -100,7 +100,14 @@ COPY_COLUMNS: dict[str, tuple[str, ...]] = {
         "price_sgd",
         "deleted_at",
     ),
-    "salary": ("start_date", "end_date", "amount", "ori_amount", "currency"),
+    "salary": (
+        "start_date",
+        "end_date",
+        "amount",
+        "ori_amount",
+        "currency",
+        "employer",
+    ),
     "budgets": ("category", "monthly_amount", "deleted_at"),
     "budget_alert_log": ("category", "period", "threshold", "sent_at"),
 }

@@ -1,4 +1,4 @@
-"""This module contains the routes for add_salary."""
+"""Salary routes: add a salary, the Income page, and salary edits."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ import sqlite3
 from datetime import datetime, timedelta
 from typing import Any
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
 
+from repository import ConversionFailed, InvalidEdit
 from repository import salary as salary_repo
+from repository.common import check_text_length
 from setup import setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
@@ -20,6 +22,8 @@ salary_bp = Blueprint("salary", __name__)
 logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
+
+_AMOUNT_ERROR = "Amount must be a number greater than zero."
 
 
 @salary_bp.route("/add_salary", methods=["POST"])
@@ -46,19 +50,17 @@ def add_salary() -> ResponseReturnValue:
     try:
         to_positive_cents(data["amount"])
     except ValueError:
-        return jsonify({"error": "Amount must be a number greater than zero."}), 400
+        return jsonify({"error": _AMOUNT_ERROR}), 400
+    employer = str(data.get("employer") or "").strip()
+    try:
+        check_text_length(employer=employer)
+    except InvalidEdit as exc:
+        return jsonify({"error": str(exc)}), 400
 
     try:
         amount_sgd = setup_stg.to_sgd(data["amount"], data["currency"])
         if amount_sgd is None:
-            return jsonify(
-                {
-                    "error": (
-                        f"Currency conversion failed for '{data['currency']}'. "
-                        "Check the currency code or try again later."
-                    )
-                }
-            ), 502
+            return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
         # Closes any open-ended salary across all year DBs, then inserts.
         salary_repo.add_salary(
             start_date=start.strftime("%Y-%m-%d"),
@@ -66,9 +68,64 @@ def add_salary() -> ResponseReturnValue:
             amount_sgd=amount_sgd,
             ori_amount=data["amount"],
             currency=data["currency"],
+            employer=employer,
         )
         return jsonify({"message": "Salary added successfully"})
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
+        logger.exception("Exception occurred")
+        return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@salary_bp.route("/income", methods=["GET"])
+def income() -> ResponseReturnValue:
+    """The Income page: add a salary, and every salary so far, newest first."""
+    salaries = salary_repo.list_salaries()
+    return render_template(
+        "income.html",
+        salaries=salaries,
+        current=next((s for s in salaries if s.is_current), None),
+    )
+
+
+@salary_bp.route("/salary/<int:salary_id>/edit", methods=["POST"])
+def edit_salary(salary_id: int) -> ResponseReturnValue:
+    """Change a salary's amount, currency or employer.
+
+    The dates stay as they are: each salary ends the day before the next
+    starts, so moving one would leave a gap or an overlap.
+    """
+    data: Any = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON"}), 400
+    missing = [f for f in ("amount", "currency") if f not in data]
+    if missing:
+        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+    if not setup_stg.is_supported_currency(data["currency"]):
+        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+    try:
+        to_positive_cents(data["amount"])
+    except ValueError:
+        return jsonify({"error": _AMOUNT_ERROR}), 400
+    employer = str(data.get("employer") or "").strip()
+    try:
+        check_text_length(employer=employer)
+    except InvalidEdit as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    try:
+        amount_sgd = setup_stg.to_sgd(data["amount"], data["currency"])
+        if amount_sgd is None:
+            return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
+        if not salary_repo.update_salary(
+            salary_id,
+            amount_sgd=amount_sgd,
+            ori_amount=data["amount"],
+            currency=data["currency"],
+            employer=employer,
+        ):
+            return jsonify({"error": "Record not found."}), 404
+        return jsonify({"success": True, "id": salary_id})
+    except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

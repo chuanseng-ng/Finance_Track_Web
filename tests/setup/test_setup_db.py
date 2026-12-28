@@ -72,6 +72,7 @@ def test_get_db_creates_schema_at_head(tmp_db_dir):
             "amount",
             "ori_amount",
             "currency",
+            "employer",
         ]
         assert conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
         assert conn.execute(
