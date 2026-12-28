@@ -75,6 +75,14 @@ def _migrate_salary_currency(cur: sqlite3.Cursor) -> None:
     _add_column_if_missing(cur, "salary", "currency", "TEXT")
 
 
+def _migrate_salary_employer(cur: sqlite3.Cursor) -> None:
+    """v6: add salary.employer, where a salary comes from (idempotent).
+
+    Existing rows keep NULL; the Income page shows that as blank.
+    """
+    _add_column_if_missing(cur, "salary", "employer", "TEXT")
+
+
 @dataclass
 class _TableMoneyProfile:
     """Counts of non-NULL money values in one table, by storage shape."""
@@ -314,6 +322,8 @@ MIGRATIONS: list[tuple[int, MigrationStep]] = [
     (4, _migrate_soft_delete),
     # The fixed category list behind the category drop-downs.
     (5, seed_categories),
+    # Who pays a salary (Income page).
+    (6, _migrate_salary_employer),
 ]
 
 

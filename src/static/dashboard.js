@@ -149,18 +149,10 @@
         };
     }, resetForm);
 
-    bindQuickAdd('salary-form', '/add_salary', function () {
-        return {
-            start_date: value('salary_start_date'),
-            amount: value('salary_amount'),
-            currency: value('salary_currency')
-        };
-    }, resetForm);
-
     // The Clear buttons (type=reset) put back the defaults: today's date and
     // the remembered currency / category. reset fires before the fields
     // change, so apply them on the next tick.
-    document.querySelectorAll('#expense-form, #recurring-form, #salary-form').forEach(function (form) {
+    document.querySelectorAll('#expense-form, #recurring-form').forEach(function (form) {
         form.addEventListener('reset', function () {
             setTimeout(function () {
                 if (window.FTForms) window.FTForms.applyRemembered(form);

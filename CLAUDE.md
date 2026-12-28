@@ -462,7 +462,7 @@ the data dir and the process uid/gid if it cannot be written.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
-  `MIGRATIONS` (current head: 5).
+  `MIGRATIONS` (current head: 6).
 - **`/healthz`**: `src/routes/health_routes.py` — probes `finance.db` (creating it, or
   running a pending legacy merge, if needed) and returns
   `{"status":"ok"}` / 200 or `{"status":"error"}` / 503 (logging the cause). Exempted from
@@ -507,7 +507,15 @@ the data dir and the process uid/gid if it cannot be written.
 - **Salary schema**: `salary` now has `ori_amount` and `currency` columns
   (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
   Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.
-  `POST /add_salary` writes all three values.
+  `POST /add_salary` writes all three values, plus the optional `employer`
+  (`MIGRATIONS[5]`, target_version 6, adds `salary.employer TEXT`; legacy rows are
+  NULL, shown as blank; it is in `legacy_merge.COPY_COLUMNS`).
+- **Income page** (`GET /income`, `salary_routes.income`, `templates/income.html`,
+  `static/income.js`): the current salary, the Add a Salary form (moved off the
+  dashboard, which links here) and every salary newest first
+  (`repository.salary.list_salaries()`, `is_current` = active today).
+  `POST /salary/<id>/edit` changes amount, currency and employer only (re-converting to
+  SGD); dates are fixed because each salary ends the day before the next starts.
 - **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`
   renders an "Active Recurring Expenses" panel (`templates/recurring_list.html`) listing
   rows across all years. Rows that ended before today (`end_date < today`;

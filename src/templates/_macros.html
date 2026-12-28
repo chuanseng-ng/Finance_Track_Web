@@ -55,8 +55,8 @@
 SGD {{ "%.2f"|format(spent or 0) }} of {{ "%.2f"|format(budget or 0) }} ({{ "%.1f"|format(pct or 0) }}%)
 {%- endmacro %}
 
-{% macro quick_add_card(title, form_id, submit_label) -%}
-<div class="col-md-4">
+{% macro quick_add_card(title, form_id, submit_label, col='col-md-4') -%}
+<div class="{{ col }}">
     <div class="card h-100">
         <div class="card-body">
             <h4 class="card-title">{{ title }}</h4>

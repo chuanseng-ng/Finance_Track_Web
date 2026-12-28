@@ -53,6 +53,9 @@ def _visit_all_pages(page: Page) -> None:
         page.get_by_role("heading", name="Active Recurring Expenses")
     ).to_be_visible()
 
+    page.goto("/income")
+    expect(page.get_by_role("heading", name="Income", exact=True)).to_be_visible()
+
     page.goto("/deleted")
     expect(page.get_by_role("heading", name="Recently Deleted")).to_be_visible()
 

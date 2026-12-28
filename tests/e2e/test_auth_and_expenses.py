@@ -222,7 +222,7 @@ def test_currency_and_category_are_remembered(logged_in_page: Page) -> None:
     page.goto("/")
     form = page.locator("#expense-form")
     expect(form.locator("#currency")).to_have_value("JPY")
-    expect(page.locator("#salary_currency")).to_have_value("JPY")
+    expect(page.locator("#recurring_currency")).to_have_value("JPY")
     # Typing an item used before suggests its category.
     form.locator("#category").evaluate("s => { s.value = ''; }")
     form.locator("#item").fill("ramen")
