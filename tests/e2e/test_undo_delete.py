@@ -95,6 +95,7 @@ def test_delete_expense_then_restore_from_recently_deleted(
     expense_row(page, "Lantern").get_by_role("button", name="Delete").click()
     expect(expense_row(page, "Lantern")).to_have_count(0)
 
+    page.locator("#nav-more").click()
     page.get_by_role("link", name="Recently deleted").click()
     expect(page.get_by_role("heading", name="Recently Deleted")).to_be_visible()
     deleted = page.locator("tbody tr").filter(has_text="Lantern @ Market")

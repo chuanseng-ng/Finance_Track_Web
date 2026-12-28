@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import currency_field, currency_select, edit_icon_button, field, money_field %}
 {% block title %}Income{% endblock %}
-{% block nav_links %}
-<li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
-<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('salary.income') }}">Income</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
-{% endblock %}
 {% block content %}
     <main class="container mt-4">
         <h3>Income</h3>

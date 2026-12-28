@@ -1,21 +1,31 @@
 {% extends "base.html" %}
 {#- Always: the first quick add of the month swaps in a chart without a reload. -#}
 {% set needs_plotly = true %}
-{% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field, quick_add_card %}
+{% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field %}
 {% block title %}Expense Tracker{% endblock %}
-{% block nav_links %}
-<li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('salary.income') }}">Income</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
-{% endblock %}
 {% block content %}
-    <main class="container mt-5">
+    <main class="container mt-4">
+        {#- Month switcher: ?month=YYYY-MM; no "next" past this month. -#}
+        <div class="ft-month-nav" id="ft-month-nav">
+            {% if prev_month %}
+            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" href="{{ url_for('index.index', month=prev_month) }}" aria-label="Previous month" title="Previous month" id="ft-month-prev">&lsaquo;</a>
+            {% else %}
+            <span class="btn btn-sm btn-outline-secondary ft-icon-btn disabled" aria-hidden="true">&lsaquo;</span>
+            {% endif %}
+            <h2 class="ft-month-title" id="ft-month-title">{{ month_label }}</h2>
+            {% if next_month %}
+            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="Next month" title="Next month" id="ft-month-next">&rsaquo;</a>
+            {% else %}
+            <span class="btn btn-sm btn-outline-secondary ft-icon-btn disabled" aria-hidden="true">&rsaquo;</span>
+            {% endif %}
+            {% if not is_this_month %}
+            <a class="small ms-2" href="{{ url_for('index.index') }}">Back to this month</a>
+            {% endif %}
+        </div>
         {#- Re-rendered in place after a quick add (dashboard.js fetches this
             page and swaps #ft-dashboard-live), so totals, the donut and the
             budget bars update without a reload. -#}
-        <div id="ft-dashboard-live">
+        <div id="ft-dashboard-live" data-ft-live>
         {% if budget_alerts %}
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <strong>Budget alert:</strong>
@@ -34,7 +44,7 @@
             <div class="col-md-4">
                 <div class="card mb-3">
                     <div class="card-body">
-                        <p class="metric-label">Current Month's Spending</p>
+                        <p class="metric-label">Spending</p>
                         <p class="metric-value"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_spending) }}</p>
                         {% if spending_breakdown %}
                         <dl class="ft-breakdown small mb-3">
@@ -52,7 +62,7 @@
                             {% endfor %}
                         </dl>
                         {% endif %}
-                        <p class="metric-label">Current Month's Balance</p>
+                        <p class="metric-label">Balance after salary</p>
                         <p class="metric-value is-accent mb-0"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_balance) }}</p>
                         <p class="small mb-0 mt-2"><a href="{{ url_for('salary.income') }}">Salary and income</a></p>
                     </div>
@@ -78,7 +88,7 @@
                     </div>
                     {% else %}
                     <div class="card-body ft-empty-state" id="ft-empty-state">
-                        <h5 class="card-title">Nothing spent this month yet</h5>
+                        <h5 class="card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h5>
                         <p class="text-muted mb-0">Add your first expense below and this card shows where your money goes, by category.
                         {%- if not budget_progress %} Set a monthly limit per category under <a href="{{ url_for('budget.budgets_list') }}">Budgets</a> to track it here.{% endif %}</p>
                     </div>
@@ -111,42 +121,61 @@
             {% endif %}
         </div>
         </div>
-        <div class="row g-4">
-            {% call quick_add_card('Add an Expense', 'expense-form', 'Add Expense', col='col-md-6') %}
-                {{ field('Date', 'date', type='date') }}
-                {{ category_field('Category', 'category', remember=true) }}
-                {{ field('Item', 'item', maxlength=max_text_length) }}
-                {{ field('Location', 'location', maxlength=max_text_length) }}
-                {{ money_field('Cost', 'price') }}
-                {{ currency_field('Currency', 'currency') }}
-            {% endcall %}
-            {% call quick_add_card('Add a Recurring Expense', 'recurring-form', 'Add Recurring Expense', col='col-md-6') %}
-                {{ field('Start Date', 'start_date', type='date') }}
-                {{ field('End Date', 'end_date', type='date', required=false) }}
-                {{ category_field('Category', 'recurring_category') }}
-                {{ field('Item', 'recurring_item', maxlength=max_text_length) }}
-                {{ field('Location', 'recurring_location', maxlength=max_text_length) }}
-                {{ money_field('Cost', 'recurring_price') }}
-                {{ currency_field('Currency', 'recurring_currency') }}
-            {% endcall %}
-        </div>
-        <div class="row mt-5">
-            <div class="col-md-6">
-                <div class="card mb-3">
+        <div class="row g-4 mb-5">
+            <div class="col-lg-7">
+                <div class="card h-100" id="ft-recent-live" data-ft-live>
                     <div class="card-body">
-                        <h4 class="card-title">View Expenditure Plots</h4>
-                        <a href="/plot_expenditure" class="btn btn-outline-secondary w-100 mb-2">Current Month's and Year's Expenditure Plots</a>
-                        <h5 class="mt-4">View Expenditure for Custom Date Range</h5>
-                        <form id="custom-range-form" class="mb-2">
-                            {{ field('Start Date', 'custom_start_date', type='date') }}
-                            {{ field('End Date', 'custom_end_date', type='date') }}
-                            <button type="submit" class="btn btn-outline-primary w-100">View Custom Range Expenditure</button>
+                        <div class="d-flex justify-content-between align-items-baseline mb-2">
+                            <h4 class="card-title mb-0">Recent expenses</h4>
+                            {% if recent_total %}
+                            <a class="small" href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">View all {{ recent_total }}</a>
+                            {% endif %}
+                        </div>
+                        {% if recent_expenses %}
+                        <ul class="list-unstyled ft-recent mb-0">
+                            {% for row in recent_expenses %}
+                            <li class="ft-recent-row">
+                                <div class="ft-recent-main">
+                                    <span class="ft-recent-item">{{ row[3] }}</span>
+                                    <span class="ft-recent-meta">{{ row[1] }} · {{ row[2] }}{% if row[4] %} · {{ row[4] }}{% endif %}</span>
+                                </div>
+                                <span class="ft-recent-amount">
+                                    {%- if row[6] and row[6] != 'SGD' %}<span class="cell-sub">{{ "%.2f"|format(row[5]) }} {{ row[6] }}</span>{% endif -%}
+                                    SGD {{ "%.2f"|format(row[7]) }}
+                                </span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <p class="text-muted mb-0">No expenses {{ 'yet this month' if is_this_month else 'in ' ~ month_label }}.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5" id="add-expense">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h4 class="card-title">Add an Expense</h4>
+                        <form id="expense-form">
+                            {{ field('Date', 'date', type='date') }}
+                            {{ category_field('Category', 'category', remember=true) }}
+                            {{ field('Item', 'item', maxlength=max_text_length) }}
+                            {{ field('Location', 'location', maxlength=max_text_length) }}
+                            <div class="row g-2">
+                                <div class="col-7">{{ money_field('Cost', 'price') }}</div>
+                                <div class="col-5">{{ currency_field('Currency', 'currency') }}</div>
+                            </div>
+                            <div class="d-grid gap-2 mt-1">
+                                <button type="submit" class="btn btn-success">Add Expense</button>
+                                <button type="reset" class="btn btn-outline-secondary">Clear</button>
+                            </div>
                         </form>
-                        <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success w-100">Upload Excel File</a>
                     </div>
                 </div>
             </div>
         </div>
+        {#- Phones: a floating button that jumps to the Add an Expense form. -#}
+        <a href="#add-expense" class="ft-fab d-lg-none" id="ft-fab" aria-label="Add an expense" title="Add an expense">+</a>
     </main>
 {% endblock %}
 {% block scripts %}

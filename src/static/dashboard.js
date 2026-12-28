@@ -1,6 +1,6 @@
-// Dashboard (index.html): quick-add forms (results as toasts; the totals,
-// donut and budget bars refresh in place), the custom-range plot form, and
-// the browser notification for budget alerts. Loaded as a static file so the page
+// Dashboard (index.html): the Add an Expense form (results as toasts; the
+// totals, donut, budget bars and recent list refresh in place), the phone
+// "+" button, and the browser notification for budget alerts. Loaded as a static file so the page
 // needs no inline script under the strict Content-Security-Policy.
 (function () {
     'use strict';
@@ -46,25 +46,28 @@
         });
     }
 
-    // Re-render the totals, donut and budget bars after a quick add: fetch the
-    // dashboard again and swap in its #ft-dashboard-live section. While it
-    // runs, <body data-ft-refreshing> is set (the browser tests wait on it).
+    // Re-render the totals, donut, budget bars and recent list after a quick
+    // add: fetch the dashboard again (same month) and swap in each of its
+    // [data-ft-live] sections by id. While it runs, <body data-ft-refreshing>
+    // is set (the browser tests wait on it). index.html always loads
+    // plotly.js, so a month's first chart can draw.
     function refreshSummary() {
-        var live = document.getElementById('ft-dashboard-live');
-        if (!live) return Promise.resolve();
+        if (!document.querySelector('[data-ft-live]')) return Promise.resolve();
         document.body.setAttribute('data-ft-refreshing', '');
-        return fetch(window.location.pathname, {credentials: 'same-origin'}).then(function (resp) {
+        var url = window.location.pathname + window.location.search;
+        return fetch(url, {credentials: 'same-origin'}).then(function (resp) {
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             return resp.text();
         }).then(function (html) {
             var doc = new DOMParser().parseFromString(html, 'text/html');
-            var fresh = doc.getElementById('ft-dashboard-live');
-            if (!fresh) throw new Error('no dashboard section');
-            // index.html always loads plotly.js, so a first chart can draw.
-            var node = document.importNode(fresh, true);
-            document.getElementById('ft-dashboard-live').replaceWith(node);
-            applyStyles(node);
-            if (window.FTPlots) window.FTPlots.render(node);
+            document.querySelectorAll('[data-ft-live]').forEach(function (old) {
+                var fresh = old.id && doc.getElementById(old.id);
+                if (!fresh) return;
+                var node = document.importNode(fresh, true);
+                old.replaceWith(node);
+                applyStyles(node);
+                if (window.FTPlots) window.FTPlots.render(node);
+            });
             if (window.FTTheme) window.FTTheme.restylePlots();
         }).catch(function () {
             // The add worked; only the refresh failed.
@@ -131,28 +134,10 @@
         document.getElementById('item').focus();
     });
 
-    function resetForm(form) {
-        form.reset();
-        if (window.FTForms) window.FTForms.applyRemembered(form);
-        defaultDate();
-    }
-
-    bindQuickAdd('recurring-form', '/add_recurring', function () {
-        return {
-            start_date: value('start_date'),
-            end_date: value('end_date'),
-            category: value('recurring_category'),
-            item: value('recurring_item'),
-            location: value('recurring_location'),
-            price: value('recurring_price'),
-            currency: value('recurring_currency')
-        };
-    }, resetForm);
-
     // The Clear buttons (type=reset) put back the defaults: today's date and
     // the remembered currency / category. reset fires before the fields
     // change, so apply them on the next tick.
-    document.querySelectorAll('#expense-form, #recurring-form').forEach(function (form) {
+    document.querySelectorAll('#expense-form').forEach(function (form) {
         form.addEventListener('reset', function () {
             setTimeout(function () {
                 if (window.FTForms) window.FTForms.applyRemembered(form);
@@ -163,15 +148,15 @@
 
     defaultDate();
 
-    var rangeForm = document.getElementById('custom-range-form');
-    if (rangeForm) {
-        rangeForm.addEventListener('submit', function (e) {
+    // Phones: the floating + button jumps to the form and focuses Item.
+    var fab = document.getElementById('ft-fab');
+    if (fab) {
+        fab.addEventListener('click', function (e) {
+            var form = document.getElementById('expense-form');
+            if (!form) return;
             e.preventDefault();
-            var params = new URLSearchParams({
-                start_date: value('custom_start_date'),
-                end_date: value('custom_end_date')
-            });
-            window.location.href = '/plot_custom_expenditure?' + params.toString();
+            form.scrollIntoView({behavior: 'smooth', block: 'start'});
+            document.getElementById('item').focus({preventScroll: true});
         });
     }
 

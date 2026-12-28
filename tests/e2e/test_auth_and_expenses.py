@@ -35,7 +35,7 @@ def test_login_gate(page: Page) -> None:
 
     login(page, USERNAME, PASSWORD)
     expect(page).to_have_url(re.compile(r"/$"))
-    expect(page.get_by_text("Current Month's Spending")).to_be_visible()
+    expect(page.locator("#ft-month-title")).to_have_text(today().strftime("%B %Y"))
 
 
 def test_add_expense_via_dashboard(logged_in_page: Page) -> None:
@@ -81,7 +81,9 @@ def test_quick_add_validation_error_shows_server_message(
     # A failed add keeps what was typed.
     expect(form.locator("#item")).to_have_value("Bagel")
 
-    # Recurring form: end date before start date.
+    # Recurring form (Recurring page): end date before start date.
+    page.goto("/recurring")
+    page.locator("#add-recurring").evaluate("d => { d.open = true; }")
     form = page.locator("#recurring-form")
     form.locator("#start_date").fill(this_month_day(10))
     form.locator("#end_date").fill(this_month_day(1))
@@ -222,12 +224,13 @@ def test_currency_and_category_are_remembered(logged_in_page: Page) -> None:
     page.goto("/")
     form = page.locator("#expense-form")
     expect(form.locator("#currency")).to_have_value("JPY")
-    expect(page.locator("#recurring_currency")).to_have_value("JPY")
     # Typing an item used before suggests its category.
     form.locator("#category").evaluate("s => { s.value = ''; }")
     form.locator("#item").fill("ramen")
     expect(form.locator("#category")).to_have_value("Food")
-    form.locator("#currency").select_option("SGD")
+    page.goto("/income")
+    expect(page.locator("#salary_currency")).to_have_value("JPY")
+    page.locator("#salary_currency").select_option("SGD")
 
 
 def test_navbar_logout(logged_in_page: Page) -> None:

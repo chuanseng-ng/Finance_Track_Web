@@ -98,13 +98,14 @@ def test_edit_expense_to_an_unknown_category_is_refused(logged_in_client):
 
 
 def test_forms_render_the_category_list_as_drop_downs(logged_in_client):
-    """Dashboard quick-add, budgets and both edit dialogs offer only the list."""
+    """Dashboard and Recurring add forms, budgets and both edit dialogs offer
+    only the list."""
     ensure_category("Pet Care")
     pages = {
-        "/": ("category", "recurring_category"),
+        "/": ("category",),
         "/budgets": ("b-category",),
         "/expenses": ("edit-category",),
-        "/recurring": ("edit-category",),
+        "/recurring": ("recurring_category", "edit-category"),
     }
     for path, select_ids in pages.items():
         page = logged_in_client.get(path).get_data(as_text=True)

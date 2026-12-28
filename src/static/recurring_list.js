@@ -21,6 +21,40 @@
         }
     }
 
+    // Add a recurring expense; the page reloads to list it (an error shows
+    // as a toast and keeps what was typed).
+    var addForm = document.getElementById('recurring-form');
+    if (addForm) {
+        addForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var submit = addForm.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            var val = function (id) { return document.getElementById(id).value; };
+            var data = await fetchJSON('/add_recurring', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    start_date: val('start_date'),
+                    end_date: val('end_date'),
+                    category: val('recurring_category'),
+                    item: val('recurring_item'),
+                    location: val('recurring_location'),
+                    price: val('recurring_price'),
+                    currency: val('recurring_currency')
+                })
+            });
+            submit.disabled = false;
+            if (data.error || !data.message) {
+                window.FTUndo.showError(data.error || 'Request failed.');
+                return;
+            }
+            window.location.reload();
+        });
+    }
+
     var modalEl = document.getElementById('editModal');
     if (!modalEl) return;
     var editModal = null;
