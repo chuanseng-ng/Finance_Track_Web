@@ -45,9 +45,18 @@ def test_plot_custom_expenditure_success(logged_in_client):
     assert response.status_code == 200
 
 
-def test_plot_custom_expenditure_missing_params(logged_in_client):
-    """GET /plot_custom_expenditure without dates returns 400."""
+def test_plot_custom_expenditure_form(logged_in_client):
+    """With no dates, Reports > Custom date range shows the form (this month)."""
     response = logged_in_client.get("/plot_custom_expenditure")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'id="custom-range-form"' in html
+    assert "data-ft-plot" not in html
+
+
+def test_plot_custom_expenditure_one_date_missing(logged_in_client):
+    """Only one of the two dates is a 400."""
+    response = logged_in_client.get("/plot_custom_expenditure?start_date=2025-01-01")
     assert response.status_code == 400
     assert response.json == {"error": "Start date and end date are required"}
 

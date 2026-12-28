@@ -66,9 +66,11 @@ def _visit_all_pages(page: Page) -> None:
     _charts_drawn(page, 1)
 
     page.goto("/")
+    page.locator("#nav-reports").click()
+    page.get_by_role("link", name="Custom date range").click()
     page.locator("#custom_start_date").fill(f"{year}-01-01")
     page.locator("#custom_end_date").fill(f"{year}-12-31")
-    page.get_by_role("button", name="View Custom Range Expenditure").click()
+    page.get_by_role("button", name="Show").click()
     expect(page).to_have_url(re.compile(r"/plot_custom_expenditure\?"))
     _charts_drawn(page, 1)
     page.goto("/upload_excel")

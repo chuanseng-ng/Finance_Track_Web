@@ -118,6 +118,15 @@ def plot_custom_expenditure() -> ResponseReturnValue:
         start_date = request.args.get("start_date")
         end_date = request.args.get("end_date")
 
+        if not start_date and not end_date:
+            # Reports > Custom date range: the form, defaulting to this month.
+            today = datetime.now()
+            return render_template(
+                "custom_plot.html",
+                plot_html=None,
+                start_date=today.replace(day=1).strftime("%Y-%m-%d"),
+                end_date=today.strftime("%Y-%m-%d"),
+            )
         if not start_date or not end_date:
             return jsonify({"error": "Start date and end date are required"}), 400
 

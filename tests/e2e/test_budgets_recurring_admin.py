@@ -56,17 +56,17 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     ensure_category(page, "Streaming")
     start = f"{today().year}-01-01"
 
-    page.goto("/")
+    page.goto("/recurring")
     form = page.locator("#recurring-form")
+    page.locator("#add-recurring").evaluate("d => { d.open = true; }")
     form.locator("#start_date").fill(start)
     form.locator("#recurring_category").select_option("Streaming")
     form.locator("#recurring_item").fill("Music")
     form.locator("#recurring_location").fill("Online")
     form.locator("#recurring_price").fill("12")
     form.get_by_role("button", name="Add Recurring Expense").click()
-    expect_toast(page, "Recurring expense added successfully")
 
-    page.goto("/recurring")
+    # The page reloads with the new row listed.
     row = _recurring_row(page, "Music")
     expect(row).to_have_count(1)
     expect(row.locator(".cell-start_date")).to_have_text(start)

@@ -60,12 +60,34 @@
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center">
-                    {% block nav_links %}
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('index.index') }}">Home</a></li>
-                    {% endblock %}
+                    {#- One fixed set of links on every page (signed in). -#}
                     {% if session.get('logged_in') %}
-                    {% set on_deleted = request.endpoint == 'trash.deleted_list' %}
-                    <li class="nav-item"><a class="nav-link{{ ' active' if on_deleted }}"{{ ' aria-current="page"'|safe if on_deleted }} href="{{ url_for('trash.deleted_list') }}">Recently deleted</a></li>
+                    {% set ep = request.endpoint or '' %}
+                    {% macro nav_item(endpoint, label, active) -%}
+                    <li class="nav-item"><a class="nav-link{{ ' active' if active }}"{{ ' aria-current="page"'|safe if active }} href="{{ url_for(endpoint) }}">{{ label }}</a></li>
+                    {%- endmacro %}
+                    {{ nav_item('index.index', 'Dashboard', ep == 'index.index') }}
+                    {{ nav_item('index.expenses_list', 'Expenses', ep == 'index.expenses_list') }}
+                    {{ nav_item('recurring.recurring_list', 'Recurring', ep == 'recurring.recurring_list') }}
+                    {{ nav_item('salary.income', 'Income', ep == 'salary.income') }}
+                    {{ nav_item('budget.budgets_list', 'Budgets', ep == 'budget.budgets_list') }}
+                    {% set on_reports = ep.startswith('plot.') %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ ' active' if on_reports }}" href="#" id="nav-reports" role="button" data-bs-toggle="dropdown" aria-expanded="false">Reports</a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-reports">
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_expenditure') }}">Month and year charts</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_category_breakdown') }}">Spending by category</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_custom_expenditure') }}">Custom date range</a></li>
+                        </ul>
+                    </li>
+                    {% set on_more = ep == 'trash.deleted_list' or ep.startswith('admin.') or ep.startswith('index.upload') %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ ' active' if on_more }}" href="#" id="nav-more" role="button" data-bs-toggle="dropdown" aria-expanded="false">More</a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-more">
+                            <li><a class="dropdown-item" href="{{ url_for('trash.deleted_list') }}">Recently deleted</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin.login') }}">Admin</a></li>
+                        </ul>
+                    </li>
                     <li class="nav-item"><a class="nav-link" id="nav-logout" href="{{ url_for('auth.logout') }}">Logout</a></li>
                     {% endif %}
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">

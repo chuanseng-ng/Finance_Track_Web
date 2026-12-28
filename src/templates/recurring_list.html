@@ -1,13 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import category_select, currency_select, delete_icon_button, edit_icon_button %}
+{% from "_macros.html" import category_field, category_select, currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Recurring Expenses{% endblock %}
-{% block nav_links %}
-<li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
-<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('recurring.recurring_list') }}">Recurring</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('salary.income') }}">Income</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('budget.budgets_list') }}">Budgets</a></li>
-<li class="nav-item"><a class="nav-link" href="{{ url_for('admin.login') }}">Admin</a></li>
-{% endblock %}
 {% block content %}
     <main class="container mt-4">
         <h3>{{ 'All' if show_all else 'Active' }} Recurring Expenses</h3>
@@ -21,6 +14,25 @@
             <a href="{{ url_for('recurring.recurring_list', show='all') }}">show all</a>
             {% endif %}
         </p>
+
+        <details class="card mb-4 ft-add-card" id="add-recurring"{% if not rows %} open{% endif %}>
+            <summary class="card-header">Add a recurring expense</summary>
+            <div class="card-body">
+                <form id="recurring-form" class="row g-2">
+                    <div class="col-sm-6 col-lg-3">{{ field('Start Date', 'start_date', type='date') }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ field('End Date (optional)', 'end_date', type='date', required=false) }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ category_field('Category', 'recurring_category') }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ field('Item', 'recurring_item', maxlength=max_text_length) }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ field('Location', 'recurring_location', maxlength=max_text_length) }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ money_field('Cost', 'recurring_price') }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ currency_field('Currency', 'recurring_currency') }}</div>
+                    <div class="col-sm-6 col-lg-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100 mb-3">Add Recurring Expense</button>
+                    </div>
+                </form>
+                <p class="form-text mb-0">With an end date, the cost is the total for the whole period and is spread over its months; without one, it is the monthly amount.</p>
+            </div>
+        </details>
 
         {% if rows %}
         <div class="table-responsive">
@@ -74,7 +86,7 @@
             </table>
         </div>
         {% else %}
-        <p class="text-muted">No recurring expenses yet. Add one from the <a href="{{ url_for('index.index') }}">dashboard</a>.</p>
+        <p class="text-muted">No recurring expenses yet. Add one above.</p>
         {% endif %}
     </main>
 

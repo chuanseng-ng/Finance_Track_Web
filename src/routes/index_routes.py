@@ -11,7 +11,7 @@ import secrets
 import sqlite3
 import time
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -64,9 +64,15 @@ def index() -> ResponseReturnValue:
     # Permanently remove rows soft-deleted more than RETENTION_DAYS ago (cheap
     # read-only probe when nothing is due; failures are logged, not raised).
     purge_expired_quietly()
+    today = datetime.now()
+    viewed = _parse_month(request.args.get("month"), today)
+    if viewed is None:
+        flash("Invalid month; showing this month.", "warning")
+        return redirect(url_for("index.index"))
     try:
-        current_year = datetime.now().year
-        current_month = datetime.now().strftime("%m")
+        current_year = viewed.year
+        current_month = f"{viewed.month:02d}"
+        is_this_month = (viewed.year, viewed.month) == (today.year, today.month)
         last_day = calendar.monthrange(current_year, int(current_month))[1]
         month_start = f"{current_year}-{current_month}-01"
         month_end = f"{current_year}-{current_month}-{last_day:02d}"
@@ -135,7 +141,7 @@ def index() -> ResponseReturnValue:
             )
             fig.update_layout(
                 PIE_LAYOUT,
-                title="This Month's Spending by Category",
+                title="Spending by Category",
                 margin=dict(t=40, b=0, l=0, r=0),
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
@@ -195,9 +201,18 @@ def index() -> ResponseReturnValue:
 
         # Email any newly-crossed alerts once per category per month (deduped via
         # budget_alert_log). Best-effort: failures must not break the dashboard.
-        _send_budget_alert_emails(
-            budget_alerts, current_year, current_month, alert_threshold
+        # Only for this month: looking back at an old month sends nothing.
+        if is_this_month:
+            _send_budget_alert_emails(
+                budget_alerts, current_year, current_month, alert_threshold
+            )
+
+        # The month's latest expenses (newest first) for the Recent card.
+        recent_rows, _ = expense_repo.filtered_expenses(
+            current_year, month=current_month
         )
+        prev_month = (viewed.replace(day=1) - timedelta(days=1)).replace(day=1)
+        next_month = (viewed.replace(day=28) + timedelta(days=4)).replace(day=1)
 
         return render_template(
             "index.html",
@@ -211,11 +226,51 @@ def index() -> ResponseReturnValue:
             spending_breakdown=spending_breakdown,
             category_totals=category_totals,
             pie_caption=PIE_CAPTION if recurring.by_category else None,
+            recent_expenses=recent_rows[:RECENT_COUNT],
+            recent_total=len(recent_rows),
+            viewed_month=viewed,
+            month_label=viewed.strftime("%B %Y"),
+            is_this_month=is_this_month,
+            prev_month=_month_key(prev_month) if _month_ok(prev_month) else None,
+            next_month=None if is_this_month else _month_key(next_month),
         )
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+# Expenses listed on the dashboard's Recent card.
+RECENT_COUNT = 8
+
+
+def _parse_month(value: str | None, today: datetime) -> datetime | None:
+    """The first day of ``?month=YYYY-MM`` (default: this month).
+
+    None for a malformed month, one before ``MIN_YEAR`` or one after this
+    month (there is nothing to show yet).
+    """
+    if not value:
+        return today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    try:
+        month = datetime.strptime(value, "%Y-%m")
+    except ValueError:
+        return None
+    if not _month_ok(month) or (month.year, month.month) > (today.year, today.month):
+        return None
+    return month
+
+
+def _month_ok(month: datetime) -> bool:
+    try:
+        validate_year(month.year)
+    except ValueError:
+        return False
+    return True
+
+
+def _month_key(month: datetime) -> str:
+    return f"{month.year}-{month.month:02d}"
 
 
 def _send_budget_alert_emails(

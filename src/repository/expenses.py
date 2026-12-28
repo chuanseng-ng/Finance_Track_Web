@@ -91,7 +91,8 @@ def filtered_expenses(
     category: str | None = None,
     q: str | None = None,
 ) -> tuple[list[list[Any]], list[str]]:
-    """Return (rows, columns) for ``year`` with optional filters, newest first.
+    """Return (rows, columns) for ``year`` with optional filters, newest first
+    (by date, then the most recently added).
 
     ``q`` matches item or location (LIKE, wildcards escaped). Read-only: with
     no database yet this returns no rows and creates nothing.
@@ -115,7 +116,7 @@ def filtered_expenses(
     where = " AND ".join(conditions)
     with read_db() as conn:
         cursor = conn.execute(
-            f"SELECT {_SELECT} FROM expenses WHERE {where} ORDER BY date DESC, id",
+            f"SELECT {_SELECT} FROM expenses WHERE {where} ORDER BY date DESC, id DESC",
             params,
         )
         columns = [desc[0] for desc in cursor.description]

@@ -40,7 +40,7 @@ def ensure_category(page: Page, name: str) -> None:
 
 
 def dashboard_spending(page: Page) -> float:
-    """Return the dashboard's "Current Month's Spending" figure (SGD)."""
+    """Return the dashboard's Spending figure for this month (SGD)."""
     page.goto("/")
     text = page.locator(".metric-value").first.inner_text()
     match = re.search(r"-?\d+(?:\.\d+)?", text.replace(",", ""))

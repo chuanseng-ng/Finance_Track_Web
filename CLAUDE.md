@@ -259,10 +259,22 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
   (Bootstrap CDN, Google Fonts, `static/css/app.css`, plotly.js when `needs_plotly`),
-  navbar (with the dark-mode toggle) and script includes; child templates override the
-  `title`, `head_extra`, `nav_links`, `content`, and `scripts` blocks.
+  navbar and script includes; child templates override the `title`, `head_extra`,
+  `content`, and `scripts` blocks. The navbar is one fixed set for logged-in users
+  (`nav_item` macro in `base.html`, active state from `request.endpoint`): Dashboard,
+  Expenses, Recurring, Income, Budgets, a **Reports** menu (`#nav-reports`: month and
+  year charts, spending by category, custom date range), a **More** menu (`#nav-more`:
+  Recently deleted, Admin), Logout and the dark-mode toggle. Pages no longer add
+  their own nav links.
+  **Dashboard** (`GET /`, `?month=YYYY-MM`; a bad, pre-2000 or future month flashes and
+  redirects to `/`): month arrows (`#ft-month-prev` / `#ft-month-next`, none past this
+  month), spending and balance, the category donut, budget bars, the last
+  `RECENT_COUNT` (8) expenses of that month with a "View all" link to `/expenses`, and
+  one Add an Expense form (`#add-expense`; a floating `#ft-fab` button scrolls to it on
+  phones). Budget-alert emails are sent only when viewing this month. Adding a
+  recurring expense is on `/recurring` (a `<details id="add-recurring">` form, open when
+  there are none); `/plot_custom_expenditure` with no dates shows its date form.
   `templates/_macros.html` provides the shared `field` and `quick_add_card` form macros
-  used by the dashboard's quick-add cards
   (`{% from "_macros.html" import field, quick_add_card %}`), plus the category
   drop-down macros `category_select` / `category_field`, `currency_select` /
   `currency_field` (`setup_stg.COMMON_CURRENCIES`, Jinja global `common_currencies`),
@@ -430,12 +442,14 @@ the data dir and the process uid/gid if it cannot be written.
   `theme.js`) calls `Plotly.newPlot`. plotly.js, `plots.js` and `theme.js` are all
   `defer`, so they run in that order after parsing; page scripts in the `scripts`
   block run earlier (not deferred) and must not use `Plotly`.
-- Page scripts: `dashboard.js` (quick-add forms with toasts; after an add it re-fetches
-  `/` and swaps `#ft-dashboard-live`, then calls `FTPlots.render` / `FTTheme.restylePlots`;
-  custom range, budget notification), `forms.js` (every page: `data-ft-remember-currency` /
+- Page scripts: `dashboard.js` (Add an Expense with toasts; after an add it re-fetches
+  the page and swaps every `[data-ft-live]` block by id (`#ft-dashboard-live`,
+  `#ft-recent-live`), then calls `FTPlots.render` / `FTTheme.restylePlots`; the `#ft-fab`
+  button; budget notification), `forms.js` (every page: `data-ft-remember-currency` /
   `data-ft-remember-category` selects remember the last choice in `localStorage`, and the
   item name suggests its last category),
-  `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals; on `/expenses` a
+  `budgets.js`, `expenses_list.js` / `recurring_list.js` (edit modals; `recurring_list.js`
+  also submits the Add Recurring form; on `/expenses` a
   tap on a `tr.ft-row-clickable` opens Edit and the filter drop-downs submit on change), `edit_table.js`
   (admin DataTables grid), `localtime.js` (`/deleted` timestamps), `plots.js`,
   `theme.js`, `undo.js`.
