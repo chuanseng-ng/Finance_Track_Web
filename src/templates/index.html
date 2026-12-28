@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% set needs_plotly = category_chart_html %}
+{#- Always: the first quick add of the month swaps in a chart without a reload. -#}
+{% set needs_plotly = true %}
 {% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field, quick_add_card %}
 {% block title %}Expense Tracker{% endblock %}
 {% block nav_links %}

@@ -78,7 +78,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   bundle shipped inside the installed `plotly` package (works offline, always matches
   the Python figure generator) with an ETag and a 1-year `immutable` cache; the URL
   carries `?v=<plotly version>` and is exposed to every template as `plotly_js_url`.
-  All figures render with `include_plotlyjs=False`; chart templates set `needs_plotly`
+  All figures render with `include_plotlyjs=False`; chart templates (and the dashboard, always) set `needs_plotly`
   at top level (outside any block) so `base.html` emits the script tag (with `defer`,
   so the ~4.5 MB bundle does not block first paint). The endpoint is login-exempt.
 - **Repository layer** (`src/repository/`): the only place SQL is written for

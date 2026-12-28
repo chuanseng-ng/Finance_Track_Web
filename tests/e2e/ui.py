@@ -75,8 +75,9 @@ def add_expense_via_dashboard(
     form.locator("#currency").select_option(currency)
     form.get_by_role("button", name="Add Expense").click()
     expect_toast(page, "Expense added successfully")
-    # The form clears Item once the add is done.
+    # The form clears Item once the add is done, then the totals refresh.
     expect(form.locator("#item")).to_have_value("")
+    expect(page.locator("body[data-ft-refreshing]")).to_have_count(0)
 
 
 def expect_toast(page: Page, text: str) -> Locator:

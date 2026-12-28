@@ -47,32 +47,30 @@
     }
 
     // Re-render the totals, donut and budget bars after a quick add: fetch the
-    // dashboard again and swap in its #ft-dashboard-live section. Falls back
-    // to a reload when the new section has a chart but plotly.js is not on
-    // this page (it is only loaded when the page first rendered a chart).
+    // dashboard again and swap in its #ft-dashboard-live section. While it
+    // runs, <body data-ft-refreshing> is set (the browser tests wait on it).
     function refreshSummary() {
         var live = document.getElementById('ft-dashboard-live');
         if (!live) return Promise.resolve();
+        document.body.setAttribute('data-ft-refreshing', '');
         return fetch(window.location.pathname, {credentials: 'same-origin'}).then(function (resp) {
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             return resp.text();
         }).then(function (html) {
             var doc = new DOMParser().parseFromString(html, 'text/html');
             var fresh = doc.getElementById('ft-dashboard-live');
-            if (!fresh) return;
-            if (fresh.querySelector('[data-ft-plot]') && !window.Plotly) {
-                window.location.reload();
-                return;
-            }
+            if (!fresh) throw new Error('no dashboard section');
+            // index.html always loads plotly.js, so a first chart can draw.
             var node = document.importNode(fresh, true);
-            live.replaceWith(node);
+            document.getElementById('ft-dashboard-live').replaceWith(node);
             applyStyles(node);
             if (window.FTPlots) window.FTPlots.render(node);
             if (window.FTTheme) window.FTTheme.restylePlots();
         }).catch(function () {
-            // The add worked; only the refresh failed. A reload shows the
-            // new totals.
+            // The add worked; only the refresh failed.
             toast('Saved, but the totals could not refresh. Reload the page to see them.', true);
+        }).then(function () {
+            document.body.removeAttribute('data-ft-refreshing');
         });
     }
 
