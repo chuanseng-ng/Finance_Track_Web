@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import category_select %}
 {% block title %}Budget Management{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -25,8 +26,8 @@
             <div class="card-body">
                 <h5 class="card-title">Add / Update Budget</h5>
                 <div class="mb-2">
-                    <label class="form-label">Category</label>
-                    <input type="text" id="b-category" class="form-control" placeholder="e.g. Food">
+                    <label class="form-label" for="b-category">Category</label>
+                    {{ category_select('b-category') }}
                 </div>
                 <div class="mb-2">
                     <label class="form-label">Monthly Amount (SGD)</label>

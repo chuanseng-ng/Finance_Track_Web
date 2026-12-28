@@ -2,6 +2,9 @@
 
 import pytest
 
+from repository import InvalidEdit
+from repository import categories as category_repo
+
 
 @pytest.fixture(autouse=True)
 def no_currency_conversion(monkeypatch):
@@ -9,8 +12,16 @@ def no_currency_conversion(monkeypatch):
     monkeypatch.setattr("setup.setup_stg.get_api_url", lambda: None)
 
 
+def ensure_category(name):
+    """Add ``name`` to the category list (only listed categories are accepted)."""
+    try:
+        category_repo.add(name)
+    except InvalidEdit:  # already listed
+        pass
+
+
 def seed_expense(client, **kwargs):
-    """POST a new expense and return the response."""
+    """List its category, POST a new expense and return the response."""
     data = {
         "date": kwargs.get("date", "2025-05-01"),
         "category": kwargs.get("category", "Food"),
@@ -19,21 +30,23 @@ def seed_expense(client, **kwargs):
         "price": kwargs.get("price", 10.0),
         "currency": kwargs.get("currency", "SGD"),
     }
+    ensure_category(data["category"])
     return client.post("/add_expense", json=data)
 
 
 def seed_budget(client, **kwargs):
-    """POST a budget entry and return the response."""
+    """List its category, POST a budget entry and return the response."""
     data = {
         "category": kwargs.get("category", "Food"),
         "monthly_amount": kwargs.get("monthly_amount", 500.0),
         "year": kwargs.get("year", 2025),
     }
+    ensure_category(data["category"])
     return client.post("/budgets", json=data)
 
 
 def seed_recurring(client, **kwargs):
-    """POST a recurring expense and return the response."""
+    """List its category, POST a recurring expense and return the response."""
     data = {
         "start_date": kwargs.get("start_date", "2025-01-01"),
         "end_date": kwargs.get("end_date", "2025-12-31"),
@@ -43,6 +56,7 @@ def seed_recurring(client, **kwargs):
         "price": kwargs.get("price", 10.0),
         "currency": kwargs.get("currency", "SGD"),
     }
+    ensure_category(data["category"])
     return client.post("/add_recurring", json=data)
 
 

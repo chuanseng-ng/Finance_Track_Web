@@ -10,7 +10,7 @@ from typing import Any
 from flask import Blueprint, jsonify, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
-from repository import ConversionFailed, RecordNotFound
+from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import recurring as recurring_repo
 from repository import trash as trash_repo
 from setup import setup_stg
@@ -96,6 +96,10 @@ def add_recurring() -> ResponseReturnValue:
         to_positive_cents(data["price"])
     except ValueError:
         return jsonify({"error": _PRICE_ERROR}), 400
+    try:
+        category = categories.canonical(data["category"])
+    except InvalidEdit as exc:
+        return jsonify({"error": str(exc)}), 400
 
     try:
         price_sgd = setup_stg.to_sgd(data["price"], data["currency"])
@@ -104,7 +108,7 @@ def add_recurring() -> ResponseReturnValue:
         recurring_repo.add_recurring(
             start_date=start_date,
             end_date=end_date,
-            category=data["category"],
+            category=category,
             item=data["item"],
             location=data["location"],
             ori_price=data["price"],
@@ -163,6 +167,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
     try:
         # start_date is immutable (see _EDIT_FIELDS).
         start_date = recurring_repo.get_start_date(year_int, rec_id)
+        category = categories.canonical(data["category"])
         date_error = _validate_dates(start_date, end_date)
         if date_error:
             return jsonify({"error": date_error}), 400
@@ -174,7 +179,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
             year_int,
             rec_id,
             end_date=end_date,
-            category=data["category"],
+            category=category,
             item=data["item"],
             location=data["location"],
             ori_price=data["price"],
@@ -186,6 +191,8 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
         return jsonify({"success": True})
     except RecordNotFound:
         return jsonify({"error": "Record not found."}), 404
+    except InvalidEdit as exc:  # unknown category
+        return jsonify({"error": str(exc)}), 400
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

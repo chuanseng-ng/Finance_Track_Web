@@ -50,7 +50,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from setup.migrations import MONEY_TABLE_COLUMNS, MigrationSafetyError, apply_migrations
+from setup.migrations import (
+    CATEGORY_TABLE,
+    MONEY_TABLE_COLUMNS,
+    MigrationSafetyError,
+    apply_migrations,
+    seed_categories,
+)
 from setup.setup_db import DB_FILENAME, _create_schema
 from setup.setup_db import _schema_head as schema_head
 
@@ -100,7 +106,8 @@ COPY_COLUMNS: dict[str, tuple[str, ...]] = {
 }
 
 # Tables a legacy file may hold that are not copied.
-_NOT_COPIED = {"sqlite_sequence", "schema_meta"}
+# ``categories`` is rebuilt from the merged rows instead (see _build).
+_NOT_COPIED = {"sqlite_sequence", "schema_meta", CATEGORY_TABLE}
 
 
 class LegacyMergeError(sqlite3.DatabaseError):
@@ -529,6 +536,11 @@ def _build(
                 raise
             finally:
                 conn.execute("DETACH DATABASE src")
+        # The new file was seeded with the defaults (it had no rows yet); the
+        # category list is the merged data's own categories (defaults if none).
+        with conn:
+            conn.execute(f"DELETE FROM {CATEGORY_TABLE}")
+            seed_categories(conn.cursor())
         check = conn.execute("PRAGMA integrity_check").fetchone()[0]
         if check != "ok":  # pragma: no cover - defensive
             raise LegacyMergeError(f"merged database failed integrity_check: {check}")

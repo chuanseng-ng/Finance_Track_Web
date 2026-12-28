@@ -93,7 +93,10 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   price/currency change; a date edit into another year is a plain UPDATE that keeps
   the id and returns the new `year` with `moved: true`),
   `recurring`, `salary`, `budgets` (incl. the `budget_alert_log` dedupe), `trash`
-  (soft-deleted rows: list/restore/purge), `system` (health probe), and
+  (soft-deleted rows: list/restore/purge), `system` (health probe), `categories`
+  (the fixed category list: `names()`, `canonical()` — the check every write route
+  and `edit_expense()` run, case-insensitive, returning the listed spelling or raising
+  `InvalidEdit` — and the admin-only `add`/`rename`/`remove`; see **Categories**), and
   `common.active_rows()` (the one "active in date range" query shared by recurring and
   salary). **Soft delete**: every read of `expenses`, `recurring_expenses` and
   `budgets` must AND in `common.LIVE` (`deleted_at IS NULL`, or use
@@ -175,6 +178,25 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   same head first, `deleted_at` is in `legacy_merge.COPY_COLUMNS` (always NULL in
   legacy data, so merged rows are live). The read path's in-memory fallback runs the
   migrations too, so `deleted_at` filters work before `finance.db` exists.
+  `MIGRATIONS[4]` (target_version 5, `seed_categories`) creates `categories`
+  (`name TEXT UNIQUE COLLATE NOCASE`) and fills it from the categories rows already
+  use (`sync_categories`), or `DEFAULT_CATEGORIES` when there are none. The legacy
+  merge does not copy `categories`; `_build()` reseeds it from the merged rows.
+- **Categories**: forms offer only the listed categories (`_macros.html`
+  `category_select` / `category_field`, fed by the Jinja global `category_names`), and
+  the server enforces the list: `POST /add_expense`, `/add_recurring`,
+  `/recurring/<id>/edit`, `/budgets` and expense edits (`edit_expense()`, so the admin
+  grid too) answer 400 for an unknown category. An expense edit that keeps its
+  current (possibly legacy, unlisted) category is allowed; the edit dialogs' JS
+  (`selectCategory`) adds such a value as an extra option. Admin > Categories
+  (`GET/POST /admin/categories`, `POST /admin/categories/<id>/rename|remove`,
+  `templates/admin_categories.html`) manages the list: a rename also rewrites every
+  expense, recurring row, budget and alert-log row using it (live and deleted); a
+  category in use (deleted rows included) cannot be removed. The Excel importer calls
+  `sync_categories()` in its transaction, so a workbook's categories join the list.
+  Route tests: the seed helpers in `tests/routes/conftest.py` list their category
+  first (`ensure_category`); e2e tests add theirs via Admin > Categories
+  (`tests/e2e/ui.py:ensure_category`, also called by `add_expense_via_dashboard`).
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
   every write route: with no API URL (no key and `error_bypass` true) the amount passes
@@ -221,6 +243,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `edit_table` reads via `repository.expenses.expenses_between()` (read-only) and
   applies edits through `repository.expenses.edit_expense()` — the same whitelist and
   validation as the expense list; the grid posts one JSON `{id, fields}` edit per row.
+  `/admin/categories` manages the category list (see **Categories**).
 - **Logging**: modules use `logging.getLogger(__name__)`; nothing configures logging at
   import time. `main.configure_logging()` (called by `create_app()`) runs
   `basicConfig(level=WARNING)` (a no-op if handlers exist) and sets the app's own
@@ -233,7 +256,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `title`, `head_extra`, `nav_links`, `content`, and `scripts` blocks.
   `templates/_macros.html` provides the shared `field` and `quick_add_card` form macros
   used by the dashboard's quick-add cards
-  (`{% from "_macros.html" import field, quick_add_card %}`). Static assets live
+  (`{% from "_macros.html" import field, quick_add_card %}`), plus the category
+  drop-down macros `category_select` / `category_field`. Static assets live
   in `src/static/` (served at `/static`).
 - **App icon** (`src/static/icons/`): `icon.svg` is the master (a budget ring on the
   slate tile, emerald accent); `icon-32.png`, `apple-touch-icon.png` (180),
@@ -419,7 +443,7 @@ the data dir and the process uid/gid if it cannot be written.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
-  `MIGRATIONS` (current head: 3).
+  `MIGRATIONS` (current head: 5).
 - **`/healthz`**: `src/routes/health_routes.py` — probes `finance.db` (creating it, or
   running a pending legacy merge, if needed) and returns
   `{"status":"ok"}` / 200 or `{"status":"error"}` / 503 (logging the cause). Exempted from

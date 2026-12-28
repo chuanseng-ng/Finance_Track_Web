@@ -300,3 +300,12 @@ def test_reimport_brings_back_deleted_rows(tmp_db_dir, mock_excel_file):
     ) == [(0,), (1,)]
     # Rows that stayed live are still deduped.
     assert len(_rows("SELECT id FROM expenses WHERE item = 'Bus Fare'")) == 1
+
+
+def test_import_adds_the_workbook_categories_to_the_list(tmp_db_dir, mock_excel_file):
+    """Categories a workbook uses join the category list (income rows have none)."""
+    update_database_from_excel(mock_excel_file)
+    names = {r[0] for r in _rows("SELECT name FROM categories")}
+    used = {r[0] for r in _rows("SELECT category FROM expenses")}
+    used |= {r[0] for r in _rows("SELECT category FROM recurring_expenses")}
+    assert used <= names

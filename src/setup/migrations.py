@@ -238,6 +238,62 @@ def _migrate_soft_delete(cur: sqlite3.Cursor) -> None:
             _add_column_if_missing(cur, table, "deleted_at", "TEXT")
 
 
+# The fixed category list (v5). Forms offer only these; an admin edits the list.
+CATEGORY_TABLE = "categories"
+# Tables whose ``category`` column names a category.
+CATEGORY_TABLES: tuple[str, ...] = ("expenses", "recurring_expenses", "budgets")
+# Seeded only into a database with no categorised rows (a fresh install).
+DEFAULT_CATEGORIES: tuple[str, ...] = (
+    "Bills",
+    "Entertainment",
+    "Food",
+    "Health",
+    "Other",
+    "Personal",
+    "Shopping",
+    "Transport",
+)
+
+
+def sync_categories(cur: sqlite3.Cursor) -> None:
+    """Add every category used by a row (live or deleted) to the category list.
+
+    Names are trimmed; the list is case-insensitive (``COLLATE NOCASE``), so
+    ``food`` and ``Food`` become one entry (the first seen). Tables that do not
+    exist (hand-built test DBs) are skipped.
+    """
+    tables = {
+        row[0]
+        for row in cur.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+    for table in CATEGORY_TABLES:
+        if table in tables:
+            cur.execute(
+                f"INSERT OR IGNORE INTO {CATEGORY_TABLE} (name) "
+                f"SELECT DISTINCT TRIM(category) FROM {table} "
+                "WHERE TRIM(COALESCE(category, '')) <> '' ORDER BY 1"
+            )
+
+
+def seed_categories(cur: sqlite3.Cursor) -> None:
+    """v5: the ``categories`` list, seeded from the categories rows already use.
+
+    A database with no categorised rows (a fresh install) gets
+    :data:`DEFAULT_CATEGORIES` instead. Idempotent.
+    """
+    cur.execute(
+        f"CREATE TABLE IF NOT EXISTS {CATEGORY_TABLE} ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "name TEXT NOT NULL UNIQUE COLLATE NOCASE)"
+    )
+    sync_categories(cur)
+    if cur.execute(f"SELECT COUNT(*) FROM {CATEGORY_TABLE}").fetchone()[0] == 0:
+        cur.executemany(
+            f"INSERT OR IGNORE INTO {CATEGORY_TABLE} (name) VALUES (?)",
+            [(name,) for name in DEFAULT_CATEGORIES],
+        )
+
+
 # Each entry: (target_version, step). target_version must be > all preceding
 # entries. A str step may contain multiple semicolon-separated statements.
 MIGRATIONS: list[tuple[int, MigrationStep]] = [
@@ -256,6 +312,8 @@ MIGRATIONS: list[tuple[int, MigrationStep]] = [
     # Soft delete ("undo" / "Recently deleted"): deleted_at on expenses,
     # recurring_expenses and budgets.
     (4, _migrate_soft_delete),
+    # The fixed category list behind the category drop-downs.
+    (5, seed_categories),
 ]
 
 

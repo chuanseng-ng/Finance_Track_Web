@@ -30,11 +30,26 @@
         return editModal;
     }
 
+    // Select the row's category in the category <select>: match it
+    // case-insensitively; a category no longer in the list is added as an
+    // option so the row can still be saved unchanged.
+    function selectCategory(select, value) {
+        var wanted = (value || '').trim().toLowerCase();
+        var match = Array.prototype.find.call(select.options, function (o) {
+            return o.value && o.value.toLowerCase() === wanted;
+        });
+        if (!match && wanted) {
+            match = new Option(value.trim(), value.trim());
+            select.add(match);
+        }
+        select.value = match ? match.value : '';
+    }
+
     function openEditModal(row) {
         document.getElementById('edit-id').value = row.dataset.id;
         document.getElementById('edit-year').value = row.dataset.year;
         document.getElementById('edit-date').value = row.dataset.date;
-        document.getElementById('edit-category').value = row.dataset.category;
+        selectCategory(document.getElementById('edit-category'), row.dataset.category);
         document.getElementById('edit-item').value = row.dataset.item;
         document.getElementById('edit-location').value = row.dataset.location;
         document.getElementById('edit-price').value = row.dataset.price;

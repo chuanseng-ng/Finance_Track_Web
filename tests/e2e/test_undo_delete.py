@@ -11,6 +11,7 @@ from playwright.sync_api import Page, expect
 from tests.e2e.ui import (
     add_expense_via_dashboard,
     dashboard_spending,
+    ensure_category,
     expense_row,
     open_expenses,
 )
@@ -61,8 +62,9 @@ def test_delete_expense_then_undo(logged_in_page: Page) -> None:
 
 def test_undo_restores_budget_without_reload(logged_in_page: Page) -> None:
     page = logged_in_page
+    ensure_category(page, "UndoGifts")
     page.goto("/budgets")
-    page.locator("#b-category").fill("UndoGifts")
+    page.locator("#b-category").select_option("UndoGifts")
     page.locator("#b-amount").fill("75")
     with page.expect_navigation():
         page.get_by_role("button", name="Save Budget").click()

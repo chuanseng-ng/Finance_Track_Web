@@ -14,7 +14,12 @@ import pytest
 from playwright.sync_api import BrowserContext, Page, expect
 
 from tests.e2e.conftest import PASSWORD, USERNAME, watch_csp
-from tests.e2e.ui import add_expense_via_dashboard, this_month_day, today
+from tests.e2e.ui import (
+    add_expense_via_dashboard,
+    ensure_category,
+    this_month_day,
+    today,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -63,7 +68,9 @@ def _visit_all_pages(page: Page) -> None:
     page.get_by_role("button", name="View Custom Range Expenditure").click()
     expect(page).to_have_url(re.compile(r"/plot_custom_expenditure\?"))
     _charts_drawn(page, 1)
-
+    page.goto("/upload_excel")
+    page.goto("/admin/categories")
+    expect(page.locator("#new-category")).to_be_visible()
     page.goto("/upload_excel")
     page.goto(
         f"/admin/edit_table?year={year}&start_date={year}-01-01&end_date={year}-12-31"
@@ -171,8 +178,9 @@ def test_progress_bars_and_charts_are_sized_without_style_attributes(
 ) -> None:
     """Widths/heights moved from style="" to data-* + CSSOM still apply."""
     page = logged_in_page
+    ensure_category(page, "CspSnacks")
     page.goto("/budgets")
-    page.locator("#b-category").fill("CspSnacks")
+    page.locator("#b-category").select_option("CspSnacks")
     page.locator("#b-amount").fill("200")
     with page.expect_navigation():
         page.get_by_role("button", name="Save Budget").click()

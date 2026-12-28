@@ -96,6 +96,10 @@ ruff check && ruff format --check && mypy src && pytest tests
   `CREATE TABLE` statements.
 - **Years** from any input (query string, JSON, a date) go through
   `setup_db.validate_year()`.
+- **Categories come from a fixed list** (`categories` table,
+  `repository/categories.py`). Writes check a category with
+  `categories.canonical()`; tests add the categories they use first
+  (`ensure_category` in `tests/routes/conftest.py` and `tests/e2e/ui.py`).
 - **Editable columns are whitelisted** (`EDITABLE_COLUMNS` in
   `repository/expenses.py`); never build SQL from user-supplied column names.
 - **Logging:** `logging.getLogger(__name__)`; catch specific exceptions and use
