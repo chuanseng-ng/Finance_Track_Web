@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import currency_field, currency_select, field, money_field %}
+{% from "_macros.html" import currency_field, currency_select, edit_icon_button, field, money_field %}
 {% block title %}Income{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -82,7 +82,7 @@
                             <span class="cell-sgd">SGD {{ "%.2f"|format(s.amount_sgd) }}</span>
                         </td>
                         <td class="cell-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary" data-ft-edit>Edit</button>
+                            {{ edit_icon_button('Edit salary') }}
                         </td>
                     </tr>
                     {% endfor %}

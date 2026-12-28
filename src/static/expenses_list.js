@@ -87,9 +87,35 @@
         window.location.reload();
     }
 
+    // Edit opens from its button, or from a tap anywhere else on the row
+    // (but not on the Delete button or a link).
     document.addEventListener('click', function (e) {
+        if (!(e.target instanceof Element)) return;
         var btn = e.target.closest('[data-ft-edit]');
-        if (btn) openEditModal(btn.closest('tr'));
+        if (btn) {
+            openEditModal(btn.closest('tr'));
+            return;
+        }
+        if (e.target.closest('button, a, input, select, label')) return;
+        var row = e.target.closest('tr.ft-row-clickable');
+        if (row) openEditModal(row);
     });
+
+    // Filters apply as soon as a drop-down or the year changes; the search box
+    // applies on Enter or when it loses focus with a new value. The Apply
+    // button is only needed without JavaScript.
+    var filterForm = document.getElementById('ft-filter-form');
+    if (filterForm) {
+        var apply = document.getElementById('f-apply');
+        if (apply) apply.classList.add('d-none');
+        ['f-year', 'f-month', 'f-category', 'f-q'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('change', function () {
+                if (id === 'f-year' && !el.checkValidity()) return;
+                filterForm.requestSubmit();
+            });
+        });
+    }
     document.getElementById('edit-save').addEventListener('click', saveEdit);
 })();

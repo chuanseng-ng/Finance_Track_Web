@@ -485,6 +485,8 @@ def expenses_list() -> ResponseReturnValue:
         categories = expense_repo.categories(year_int)
 
         total = len(rows)
+        # Sum of the whole filtered list (every page), for the summary line.
+        total_sgd = sum(row[7] or 0 for row in rows)
         total_pages = max(1, math.ceil(total / per_page))
         page = min(page, total_pages)
         offset = (page - 1) * per_page
@@ -501,6 +503,7 @@ def expenses_list() -> ResponseReturnValue:
             page=page,
             total_pages=total_pages,
             total=total,
+            total_sgd=total_sgd,
             categories=categories,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):

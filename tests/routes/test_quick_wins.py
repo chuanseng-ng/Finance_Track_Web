@@ -149,3 +149,26 @@ def test_notice_shows_once_on_pages_with_their_own_spot(client):
 
 def test_unused_add_template_is_gone():
     assert not (Path(__file__).parents[2] / "src/templates/add.html").exists()
+
+
+def test_expense_list_count_and_total_for_filter(logged_in_client):
+    seed_expense(logged_in_client, date="2025-05-01", price=10.25, category="Food")
+    seed_expense(logged_in_client, date="2025-05-02", price=4.75, category="Food")
+    seed_expense(logged_in_client, date="2025-06-01", price=100, category="Travel")
+    html = logged_in_client.get("/expenses?year=2025").get_data(as_text=True)
+    assert "<strong>3 expenses</strong>" in html
+    assert "<strong>SGD 115.00</strong> total" in html
+    html = logged_in_client.get("/expenses?year=2025&category=Food").get_data(
+        as_text=True
+    )
+    assert "<strong>2 expenses</strong>" in html
+    assert "<strong>SGD 15.00</strong> total" in html
+
+
+def test_expense_list_has_no_id_column_and_icon_buttons(logged_in_client):
+    seed_expense(logged_in_client, date="2025-05-01")
+    html = logged_in_client.get("/expenses?year=2025").get_data(as_text=True)
+    assert "<th>ID</th>" not in html and ">ID</th>" not in html
+    assert "ft-row-clickable" in html
+    assert 'aria-label="Edit expense"' in html
+    assert 'aria-label="Delete expense"' in html

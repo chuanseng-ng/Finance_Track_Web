@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import category_select, currency_select %}
+{% from "_macros.html" import category_select, currency_select, delete_icon_button, edit_icon_button %}
 {% block title %}Expense List{% endblock %}
 {% block nav_links %}
 <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('index.expenses_list') }}">Expenses</a></li>
@@ -12,59 +12,72 @@
     <main class="container mt-4">
         <h3>Expense List</h3>
 
-        <!-- Filter form -->
-        <form method="GET" action="{{ url_for('index.expenses_list') }}" class="row g-2 mb-3">
-            <div class="col-auto">
-                <input type="number" name="year" class="form-control" placeholder="Year" value="{{ year }}" min="1000" max="9999">
+        <!-- Filter form: drop-downs apply as soon as they change (expenses_list.js);
+             the Apply button is for browsers without JavaScript. -->
+        <form method="GET" action="{{ url_for('index.expenses_list') }}" class="row g-2 mb-3 ft-filters" id="ft-filter-form">
+            <div class="col-6 col-sm-auto">
+                <label class="visually-hidden" for="f-year">Year</label>
+                <input type="number" id="f-year" name="year" class="form-control" placeholder="Year" value="{{ year }}" min="2000" max="9999" inputmode="numeric">
             </div>
-            <div class="col-auto">
-                <select name="month" class="form-select">
+            <div class="col-6 col-sm-auto">
+                <label class="visually-hidden" for="f-month">Month</label>
+                <select id="f-month" name="month" class="form-select">
                     <option value="">All months</option>
                     {% for m, label in [('01','Jan'),('02','Feb'),('03','Mar'),('04','Apr'),('05','May'),('06','Jun'),('07','Jul'),('08','Aug'),('09','Sep'),('10','Oct'),('11','Nov'),('12','Dec')] %}
                     <option value="{{ m }}" {% if month == m %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-auto">
-                <select name="category" class="form-select">
+            <div class="col-12 col-sm-auto">
+                <label class="visually-hidden" for="f-category">Category</label>
+                <select id="f-category" name="category" class="form-select">
                     <option value="">All categories</option>
                     {% for cat in categories %}
                     <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-auto">
-                <input type="text" name="q" class="form-control" placeholder="Search item / location" value="{{ q }}">
+            <div class="col-12 col-sm-auto">
+                <label class="visually-hidden" for="f-q">Search item or location</label>
+                <input type="search" id="f-q" name="q" class="form-control" placeholder="Search item / location" value="{{ q }}">
             </div>
             <div class="col-auto">
-                <button type="submit" class="btn btn-success">Filter</button>
-                <a href="{{ url_for('index.expenses_list', year=year) }}" class="btn btn-outline-secondary">Clear</a>
+                <button type="submit" class="btn btn-success" id="f-apply">Apply</button>
+                {% if month or category or q %}
+                <a href="{{ url_for('index.expenses_list', year=year) }}" class="btn btn-outline-secondary">Clear filters</a>
+                {% endif %}
             </div>
-            <div class="col-auto ms-auto">
+            <div class="col-auto ms-sm-auto">
                 <a href="{{ url_for('export.export_expenses', year=year, month=month, category=category, q=q, format='csv') }}" class="btn btn-outline-primary btn-sm">Export CSV</a>
                 <a href="{{ url_for('export.export_expenses', year=year, month=month, category=category, q=q, format='xlsx') }}" class="btn btn-outline-success btn-sm">Export XLSX</a>
             </div>
         </form>
 
-        <p class="text-muted small">{{ total }} expense{{ 's' if total != 1 }} found &mdash; page {{ page }} of {{ total_pages }}</p>
+        <p class="ft-list-summary" id="ft-list-summary">
+            <strong>{{ total }} expense{{ 's' if total != 1 }}</strong>
+            · <strong>SGD {{ "%.2f"|format(total_sgd) }}</strong> total
+            {%- if total_pages > 1 %} <span class="text-muted">· page {{ page }} of {{ total_pages }}</span>{% endif %}
+        </p>
 
         {% if rows %}
         <div class="table-responsive">
-            <table class="table table-striped table-hover table-sm align-middle ft-table">
+            <table class="table table-striped table-hover table-sm align-middle ft-table ft-list">
                 <thead class="table-success">
                     <tr>
-                        <th class="d-none d-md-table-cell">ID</th>
                         <th>Date</th>
                         <th>Category</th>
                         <th>Item</th>
                         <th>Location</th>
                         <th class="text-end">Amount</th>
-                        <th class="text-end">Actions</th>
+                        <th class="text-end"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
+                    {#- Tapping a row opens Edit (expenses_list.js). On narrow screens
+                        each row shows as two lines: item and amount, then date,
+                        category and location (app.css .ft-list). -#}
                     {% for row in rows %}
-                    <tr id="row-{{ row[0] }}"
+                    <tr id="row-{{ row[0] }}" class="ft-row-clickable"
                         data-id="{{ row[0] }}"
                         data-date="{{ row[1] }}"
                         data-category="{{ row[2] }}"
@@ -74,11 +87,10 @@
                         data-currency="{{ row[6] }}"
                         data-price_sgd="{{ row[7] }}"
                         data-year="{{ year }}">
-                        <td class="d-none d-md-table-cell text-muted small">{{ row[0] }}</td>
-                        <td class="cell-date cell-nowrap">{{ row[1] }}</td>
-                        <td class="cell-category">{{ row[2] }}</td>
+                        <td class="cell-date cell-nowrap ft-meta">{{ row[1] }}</td>
+                        <td class="cell-category ft-meta">{{ row[2] }}</td>
                         <td class="cell-item cell-wide">{{ row[3] if row[3] else '' }}</td>
-                        <td class="cell-location">{{ row[4] if row[4] else '' }}</td>
+                        <td class="cell-location ft-meta">{{ row[4] if row[4] else '' }}</td>
                         <td class="cell-amount cell-num">
                             {% if row[6] and row[6] != 'SGD' %}
                             <span class="cell-original cell-sub"><span class="cell-price">{{ "%.2f"|format(row[5]) }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
@@ -86,12 +98,8 @@
                             <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[7]) }}</span></span>
                         </td>
                         <td class="cell-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary" data-ft-edit>Edit</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                    data-ft-delete="{{ url_for('expense.delete_expense', expense_id=row[0]) }}"
-                                    data-ft-year="{{ year }}"
-                                    data-ft-confirm="Delete this expense?"
-                                    data-ft-label="Expense">Delete</button>
+                            {{ edit_icon_button('Edit expense') }}
+                            {{ delete_icon_button(url_for('expense.delete_expense', expense_id=row[0]), year, 'Delete this expense?', 'Expense') }}
                         </td>
                     </tr>
                     {% endfor %}

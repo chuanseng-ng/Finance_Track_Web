@@ -281,6 +281,12 @@ h3 {
     padding: 0.55rem 0.85rem;
 }
 
+/* Keep select text clear of the drop-down arrow (the padding above would
+ * otherwise override Bootstrap's room for it). */
+.form-select {
+    padding-right: 2.25rem;
+}
+
 .form-control::placeholder {
     color: var(--ft-muted);
     opacity: 0.7;
@@ -437,6 +443,104 @@ h3 {
 
 .ft-table .cell-wide {
     min-width: 12rem;
+}
+
+/* Compact icon buttons (Edit / Delete) in list rows. */
+.ft-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.3rem;
+    line-height: 1;
+}
+
+/* Rows that open their Edit dialog when tapped. */
+.ft-row-clickable {
+    cursor: pointer;
+}
+
+.ft-list-summary {
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 0.75rem;
+}
+
+/* Narrow screens: each list row becomes two lines, item and amount on the
+ * first, then date, category and location (muted) with the icon buttons. */
+@media (max-width: 767.98px) {
+    .ft-list thead {
+        display: none;
+    }
+
+    .ft-list tbody tr {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "item item item amount"
+            "date category location actions";
+        column-gap: 0.4rem;
+        row-gap: 0.15rem;
+        align-items: center;
+        padding: 0.55rem 0.25rem;
+        border-bottom: 1px solid var(--ft-border);
+    }
+
+    /* No per-cell stripes: on a two-line row they would show as patches. */
+    .ft-list tbody td {
+        display: block;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .ft-list.ft-table .cell-wide {
+        min-width: 0;
+    }
+
+    .ft-list .cell-item {
+        grid-area: item;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+    }
+
+    .ft-list .cell-amount {
+        grid-area: amount;
+    }
+
+    .ft-list .cell-amount .cell-sub {
+        display: inline;
+        margin-right: 0.35rem;
+    }
+
+    .ft-list .ft-meta {
+        font-size: 0.85em;
+        color: var(--ft-muted);
+    }
+
+    .ft-list .cell-date {
+        grid-area: date;
+    }
+
+    .ft-list .cell-category {
+        grid-area: category;
+    }
+
+    .ft-list .cell-location {
+        grid-area: location;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ft-list .cell-category::before,
+    .ft-list .cell-location:not(:empty)::before {
+        content: "· ";
+    }
+
+    .ft-list .cell-actions {
+        grid-area: actions;
+    }
 }
 
 /* An input inside a cell (Admin > Categories rename) keeps a usable width. */

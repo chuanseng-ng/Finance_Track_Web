@@ -78,7 +78,9 @@ def test_deleted_expense_hidden_from_list(logged_in_client, deleted_expense):
     assert b"Gone" not in body
     # Its category no longer appears in the filter dropdown either (it is
     # still a listed category, so the edit dialog's drop-down offers it).
-    filter_select = re.search(rb'<select name="category".*?</select>', body, re.S)
+    filter_select = re.search(
+        rb'<select id="f-category" name="category".*?</select>', body, re.S
+    )
     assert filter_select is not None
     assert b"Toys" not in filter_select.group(0)
 
