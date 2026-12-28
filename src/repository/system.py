@@ -1,10 +1,15 @@
-"""Liveness probe for the data layer."""
+"""Liveness probe and admin figures for the data layer."""
 
 from __future__ import annotations
 
+import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
-from setup.setup_db import get_db
+from repository.common import LIVE, deleted_stamp
+from setup.setup_db import db_path, get_db, read_db
 
 
 def ping() -> None:
@@ -15,3 +20,78 @@ def ping() -> None:
     """
     with closing(get_db()) as conn:
         conn.execute("SELECT 1").fetchone()
+
+
+LAST_IMPORT_KEY = "last_import"
+
+
+@dataclass(frozen=True)
+class Stats:
+    """Figures for the admin dashboard."""
+
+    expenses: int
+    first_expense: str | None
+    last_expense: str | None
+    recurring: int
+    salaries: int
+    budgets: int
+    deleted: int
+    categories: int
+    last_import: str | None
+    db_path: str
+    db_bytes: int
+
+
+def stats() -> Stats:
+    """Count the live rows of each kind and size up the database file.
+
+    Read-only: with no database yet every count is 0 and the size is 0.
+    ``db_bytes`` includes the ``-wal`` file, which holds recent writes.
+    """
+    with read_db() as conn:
+
+        def one(sql: str) -> Any:
+            return conn.execute(sql).fetchone()[0]
+
+        n_expenses, first, last = conn.execute(
+            f"SELECT COUNT(*), MIN(date), MAX(date) FROM expenses WHERE {LIVE}"
+        ).fetchone()
+        deleted = sum(
+            one(f"SELECT COUNT(*) FROM {table} WHERE deleted_at IS NOT NULL")
+            for table in ("expenses", "recurring_expenses", "budgets")
+        )
+        row = conn.execute(
+            "SELECT value FROM schema_meta WHERE key = ?", (LAST_IMPORT_KEY,)
+        ).fetchone()
+        result = Stats(
+            expenses=n_expenses,
+            first_expense=first,
+            last_expense=last,
+            recurring=one(f"SELECT COUNT(*) FROM recurring_expenses WHERE {LIVE}"),
+            salaries=one("SELECT COUNT(*) FROM salary"),
+            budgets=one(f"SELECT COUNT(*) FROM budgets WHERE {LIVE}"),
+            deleted=deleted,
+            categories=one("SELECT COUNT(*) FROM categories"),
+            last_import=row[0] if row else None,
+            db_path=str(db_path()),
+            db_bytes=_file_bytes(db_path()),
+        )
+    return result
+
+
+def record_import(cur: sqlite3.Cursor) -> None:
+    """Stamp the time of an Excel import (UTC), inside the import's transaction."""
+    cur.execute(
+        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+        (LAST_IMPORT_KEY, deleted_stamp()),
+    )
+
+
+def _file_bytes(path: Path) -> int:
+    total = 0
+    for p in (path, path.with_name(path.name + "-wal")):
+        try:
+            total += p.stat().st_size
+        except OSError:
+            pass
+    return total

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from datetime import date
 from typing import Any
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
@@ -11,9 +12,10 @@ from flask.typing import ResponseReturnValue
 
 from repository import budgets as budget_repo
 from repository import categories
+from repository import expenses as expense_repo
 from repository import trash as trash_repo
 from setup.money import to_positive_cents
-from setup.setup_db import validate_year
+from setup.setup_db import MIN_YEAR, validate_year
 
 budget_bp = Blueprint("budget", __name__)
 
@@ -22,20 +24,33 @@ logger = logging.getLogger(__name__)
 
 @budget_bp.route("/budgets", methods=["GET"])
 def budgets_list() -> ResponseReturnValue:
-    """Display all category budgets for the current year."""
-    year = request.args.get("year")
-    if not year:
-        from datetime import datetime  # pylint: disable=import-outside-toplevel
+    """Display the year's category budgets with each one's spend for a month.
 
-        year = str(datetime.now().year)
+    The month is this month for the current year, December for a past year
+    and January for next year.
+    """
+    today = date.today()
+    year = request.args.get("year") or str(today.year)
     try:
         year_int = validate_year(year)
     except ValueError:
         flash("Invalid year.", "danger")
         return redirect(url_for("budget.budgets_list"))
+    if year_int == today.year:
+        month = today.month
+    else:
+        month = 12 if year_int < today.year else 1
     try:
         budgets = budget_repo.list_budgets(year_int)
-        return render_template("budgets.html", budgets=budgets, year=year_int)
+        spent = dict(expense_repo.category_totals(year_int, month))
+        return render_template(
+            "budgets.html",
+            budgets=budget_repo.progress(budgets, spent),
+            year=year_int,
+            month_label=date(year_int, month, 1).strftime("%B %Y"),
+            prev_year=year_int - 1 if year_int > MIN_YEAR else None,
+            next_year=year_int + 1 if year_int <= today.year else None,
+        )
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

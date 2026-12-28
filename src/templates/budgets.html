@@ -1,12 +1,20 @@
 {% extends "base.html" %}
 {% set own_flashes = true %}
-{% from "_macros.html" import category_select, flash_messages %}
+{% from "_macros.html" import category_select, flash_messages, budget_figures, edit_icon_button, delete_icon_button %}
 {% block title %}Budget Management{% endblock %}
 {% block content %}
     <main class="container mt-4">
         {{ flash_messages() }}
 
-        <h3>Monthly Budgets — {{ year }}</h3>
+        <div class="ft-month-nav mb-3" id="ft-year-nav">
+            {% if prev_year %}
+            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" id="ft-year-prev" href="{{ url_for('budget.budgets_list', year=prev_year) }}" aria-label="Previous year" title="{{ prev_year }}">&lsaquo;</a>
+            {% endif %}
+            <h3 class="ft-month-title mb-0">Monthly Budgets, {{ year }}</h3>
+            {% if next_year %}
+            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" id="ft-year-next" href="{{ url_for('budget.budgets_list', year=next_year) }}" aria-label="Next year" title="{{ next_year }}">&rsaquo;</a>
+            {% endif %}
+        </div>
 
         <!-- Add / edit budget form -->
         <div class="card mb-4 card-narrow">
@@ -17,8 +25,8 @@
                     {{ category_select('b-category') }}
                 </div>
                 <div class="mb-2">
-                    <label class="form-label">Monthly Amount (SGD)</label>
-                    <input type="number" id="b-amount" class="form-control" step="0.01" min="0" placeholder="500.00">
+                    <label class="form-label" for="b-amount">Monthly Amount (SGD)</label>
+                    <input type="number" id="b-amount" class="form-control" step="0.01" min="0" inputmode="decimal" placeholder="500.00">
                 </div>
                 <div id="b-error" class="text-danger small mb-2 d-none" role="alert"></div>
                 <button type="button" class="btn btn-success w-100" id="b-save" data-year="{{ year }}">Save Budget</button>
@@ -27,26 +35,43 @@
 
         <!-- Existing budgets table -->
         {% if budgets %}
-        <div class="table-responsive card-narrow-wide">
-            <table class="table table-striped table-sm align-middle ft-table">
+        <p class="text-muted small" id="budget-period">Spending shown for {{ month_label }}.</p>
+        <div class="table-responsive">
+            <table class="table table-striped table-sm align-middle ft-table ft-budget-table">
                 <thead class="table-success">
                     <tr>
                         <th>Category</th>
                         <th class="text-end">Monthly Budget (SGD)</th>
+                        <th class="ft-budget-progress-col">Spent in {{ month_label }}</th>
                         <th class="text-end"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody id="budget-table-body">
-                    {% for bid, bcat, bamt in budgets %}
-                    <tr id="brow-{{ bid }}">
-                        <td>{{ bcat }}</td>
-                        <td class="cell-num">{{ "%.2f"|format(bamt) }}</td>
-                        <td class="cell-actions">
-                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                    data-ft-delete="{{ url_for('budget.delete_budget', budget_id=bid) }}"
-                                    data-ft-year="{{ year }}"
-                                    data-ft-confirm="Delete this budget?"
-                                    data-ft-label="Budget">Delete</button>
+                    {% for b in budgets %}
+                    <tr id="brow-{{ b.id }}" data-category="{{ b.category }}" data-amount="{{ '%.2f'|format(b.budget) }}">
+                        <td class="ft-b-cat">{{ b.category }}</td>
+                        <td class="cell-num ft-b-amt">
+                            <span class="ft-budget-amount">{{ "%.2f"|format(b.budget) }}</span>
+                            <form class="ft-budget-edit d-none" novalidate>
+                                <label class="visually-hidden" for="b-edit-{{ b.id }}">New monthly budget for {{ b.category }}</label>
+                                <input type="number" id="b-edit-{{ b.id }}" class="form-control form-control-sm ft-budget-input"
+                                       step="0.01" min="0.01" inputmode="decimal" value="{{ '%.2f'|format(b.budget) }}">
+                                <button type="submit" class="btn btn-sm btn-success">Save</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-ft-cancel>Cancel</button>
+                            </form>
+                        </td>
+                        <td class="ft-b-prog">
+                            <div class="small ft-figures">{{ budget_figures(b.spent, b.budget, b.pct) }}</div>
+                            <div class="progress progress-thin">
+                                <div class="progress-bar {{ b.color }}" role="progressbar"
+                                     data-pct="{{ b.pct }}"
+                                     aria-valuenow="{{ [b.pct, 100] | min }}" aria-valuemin="0" aria-valuemax="100"
+                                     aria-label="{{ b.category }}: {{ '%.1f'|format(b.pct) }}% of budget"></div>
+                            </div>
+                        </td>
+                        <td class="cell-actions ft-b-act">
+                            {{ edit_icon_button('Edit amount') }}
+                            {{ delete_icon_button(url_for('budget.delete_budget', budget_id=b.id), year, 'Delete this budget?', 'Budget') }}
                         </td>
                     </tr>
                     {% endfor %}
@@ -54,7 +79,7 @@
             </table>
         </div>
         {% else %}
-        <p class="text-muted">No budgets set yet. Add one above.</p>
+        <p class="text-muted">No budgets set for {{ year }} yet. Add one above.</p>
         {% endif %}
     </main>
 {% endblock %}

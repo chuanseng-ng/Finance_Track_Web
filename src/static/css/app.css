@@ -742,3 +742,70 @@ h3 {
 .card-narrow-wide {
     max-width: 600px;
 }
+
+/* Budgets page: spent/progress column and the in-row amount editor. */
+.ft-budget-progress-col {
+    min-width: 14rem;
+}
+
+#budget-table-body .ft-figures {
+    text-align: left;
+}
+
+.ft-budget-edit {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.ft-budget-edit.d-none {
+    display: none;
+}
+
+.ft-budget-input {
+    width: 7.5rem;
+    text-align: right;
+}
+
+/* Long shell commands (admin backup hint) wrap instead of scrolling. */
+.ft-wrap-code {
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* Budgets on phones: category, amount and buttons on one line, the
+ * spent/progress figures under them (no sideways scrolling). */
+@media (max-width: 767.98px) {
+    .ft-budget-table thead {
+        display: none;
+    }
+
+    .ft-budget-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        grid-template-areas:
+            "cat amt act"
+            "prog prog prog";
+        align-items: center;
+        column-gap: 0.5rem;
+        padding: 0.5rem 0.25rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+
+    .ft-budget-table tbody td {
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        padding: 0.15rem 0.25rem;
+    }
+
+    .ft-budget-table .ft-b-cat { grid-area: cat; font-weight: 600; }
+    .ft-budget-table .ft-b-amt { grid-area: amt; }
+    .ft-budget-table .ft-b-act { grid-area: act; }
+    .ft-budget-table .ft-b-prog { grid-area: prog; }
+
+    .ft-budget-progress-col {
+        min-width: 0;
+    }
+}
