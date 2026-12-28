@@ -24,6 +24,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
 from repository import categories as category_repo
 from repository import expenses as expense_repo
+from repository import system as system_repo
+from repository.common import deleted_at_iso
 from setup.auth import usernames_match
 from setup.config import (
     admin_env_key,
@@ -244,7 +246,26 @@ def dashboard() -> ResponseReturnValue:
     if not session.get("admin_logged_in"):
         return admin_login_redirect("Please log in to access the admin dashboard.")
 
-    return render_template("admin_dashboard.html")
+    try:
+        stats: system_repo.Stats | None = system_repo.stats()
+    except sqlite3.DatabaseError:
+        logger.exception("Could not read database figures for the admin dashboard")
+        stats = None
+    return render_template(
+        "admin_dashboard.html",
+        stats=stats,
+        last_import_iso=deleted_at_iso(stats.last_import) if stats else None,
+        db_size=human_size(stats.db_bytes) if stats else None,
+    )
+
+
+def human_size(n: int) -> str:
+    """Return a byte count as e.g. ``812 KB`` or ``3.4 MB``."""
+    if n < 1024:
+        return f"{n} bytes"
+    if n < 1024 * 1024:
+        return f"{n / 1024:.0f} KB"
+    return f"{n / (1024 * 1024):.1f} MB"
 
 
 @admin_bp.route("/categories", methods=["GET", "POST"])

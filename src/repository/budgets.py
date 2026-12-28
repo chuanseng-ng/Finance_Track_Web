@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import closing
+from typing import Any
 
 from repository.common import Money, deleted_stamp, live_where
 from setup.money import from_cents, to_cents
@@ -23,6 +24,35 @@ def list_budgets(year: int, ordered: bool = True) -> list[tuple[int, str, float]
         return [
             (bid, cat, from_cents(amt)) for bid, cat, amt in conn.execute(sql, (year,))
         ]
+
+
+def progress(
+    budget_rows: Sequence[tuple[int, str, float]], spent: Mapping[str, float]
+) -> list[dict[str, Any]]:
+    """Return one progress entry per budget: id, category, budget, spent, pct, color.
+
+    ``pct`` is the real percentage (it can pass 100); only the bar's width is
+    capped, by the page's script. ``color`` is a Bootstrap ``bg-*`` class:
+    green under 60%, amber under 90%, red from 90%.
+    """
+    entries: list[dict[str, Any]] = []
+    for bid, category, amount in budget_rows:
+        used = spent.get(category, 0) or 0
+        pct = round(used / amount * 100, 1) if amount else 0
+        color = (
+            "bg-success" if pct < 60 else ("bg-warning" if pct < 90 else "bg-danger")
+        )
+        entries.append(
+            {
+                "id": bid,
+                "category": category,
+                "budget": amount,
+                "spent": used,
+                "pct": pct,
+                "color": color,
+            }
+        )
+    return entries
 
 
 def upsert_budget(year: int, category: str, monthly_amount: Money) -> None:

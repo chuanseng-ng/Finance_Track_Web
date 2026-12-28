@@ -44,6 +44,22 @@ def test_budget_and_alert_banner(logged_in_page: Page) -> None:
     expect(banner).to_be_visible()
     expect(banner).to_contain_text("Gadgets: SGD 95.00 of 100.00 (95.0%)")
 
+    # The Budgets page shows this month's spend, and the amount edits in place.
+    page.goto("/budgets")
+    row = page.locator("#budget-table-body tr", has_text="Gadgets")
+    expect(row).to_contain_text("SGD 95.00 of 100.00 (95.0%)")
+    bar = row.locator(".progress-bar")
+    expect(bar).to_have_attribute("style", re.compile(r"width: 95%"))
+    row.get_by_role("button", name="Edit amount").click()
+    amount = row.locator(".ft-budget-input")
+    expect(amount).to_be_focused()
+    amount.fill("200")
+    with page.expect_navigation():
+        row.get_by_role("button", name="Save").click()
+    row = page.locator("#budget-table-body tr", has_text="Gadgets")
+    expect(row).to_contain_text("SGD 95.00 of 200.00 (47.5%)")
+    expect(row.locator(".ft-budget-edit")).to_be_hidden()
+
 
 def _recurring_row(page: Page, item: str) -> Locator:
     return page.locator("tbody tr").filter(

@@ -165,39 +165,16 @@ def index() -> ResponseReturnValue:
             for cat, total in sorted(cat_totals.items(), key=lambda kv: -kv[1])
         ]
 
-        # Build budget progress entries
+        # Budget progress: the label shows the real percentage (e.g. 103.7%);
+        # only the bar's width is capped at 100% (dashboard.js clamps data-pct).
         cat_spend_map: dict[str, float] = {r[0]: r[1] for r in cat_rows}
         alert_threshold = get_budget_alert_threshold()
-        budget_progress: list[dict[str, Any]] = []
-        budget_alerts: list[dict[str, Any]] = []
-        for _, bcat, bamt in budget_rows:
-            spent = cat_spend_map.get(bcat, 0) or 0
-            # The label shows the real percentage (e.g. 103.7%); only the bar's
-            # width is capped at 100% (dashboard.js clamps data-pct).
-            raw_pct = round(spent / bamt * 100, 1) if bamt else 0
-            color = (
-                "bg-success"
-                if raw_pct < 60
-                else ("bg-warning" if raw_pct < 90 else "bg-danger")
-            )
-            budget_progress.append(
-                {
-                    "category": bcat,
-                    "budget": bamt,
-                    "spent": spent,
-                    "pct": raw_pct,
-                    "color": color,
-                }
-            )
-            if bamt and raw_pct >= alert_threshold:
-                budget_alerts.append(
-                    {
-                        "category": bcat,
-                        "budget": bamt,
-                        "spent": spent,
-                        "pct": raw_pct,
-                    }
-                )
+        budget_progress = budget_repo.progress(budget_rows, cat_spend_map)
+        budget_alerts: list[dict[str, Any]] = [
+            {k: b[k] for k in ("category", "budget", "spent", "pct")}
+            for b in budget_progress
+            if b["budget"] and b["pct"] >= alert_threshold
+        ]
 
         # Email any newly-crossed alerts once per category per month (deduped via
         # budget_alert_log). Best-effort: failures must not break the dashboard.

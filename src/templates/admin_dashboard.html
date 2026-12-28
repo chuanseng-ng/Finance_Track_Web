@@ -1,25 +1,74 @@
 {% extends "base.html" %}
 {% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-    <main class="container mt-5">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card shadow">
+    <main class="container mt-4">
+        <h2 class="mb-4">Admin Dashboard</h2>
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card h-100">
                     <div class="card-body">
-                        <h2 class="card-title text-center mb-4">Admin Dashboard</h2>
-                        <p class="text-center">Welcome to the admin dashboard!</p>
-                        <div class="d-grid gap-3">
-                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success btn-lg">Edit Transactions Table</a>
-                            <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success btn-lg">Categories</a>
-                            <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success btn-lg">Import Excel</a>
-                            <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-danger btn-lg">Logout</a>
+                        <h5 class="card-title">Your data</h5>
+                        {% if stats %}
+                        <dl class="row mb-0 ft-admin-stats" id="admin-stats">
+                            <dt class="col-sm-5">Expenses</dt>
+                            <dd class="col-sm-7" id="stat-expenses">{{ stats.expenses }}
+                                {%- if stats.first_expense %} <span class="text-muted small">({{ stats.first_expense }} to {{ stats.last_expense }})</span>{% endif %}</dd>
+                            <dt class="col-sm-5">Recurring expenses</dt>
+                            <dd class="col-sm-7" id="stat-recurring">{{ stats.recurring }}</dd>
+                            <dt class="col-sm-5">Salaries</dt>
+                            <dd class="col-sm-7" id="stat-salaries">{{ stats.salaries }}</dd>
+                            <dt class="col-sm-5">Budgets (all years)</dt>
+                            <dd class="col-sm-7" id="stat-budgets">{{ stats.budgets }}</dd>
+                            <dt class="col-sm-5">Categories</dt>
+                            <dd class="col-sm-7" id="stat-categories">{{ stats.categories }}</dd>
+                            <dt class="col-sm-5">Recently deleted</dt>
+                            <dd class="col-sm-7" id="stat-deleted">{{ stats.deleted }}
+                                {%- if stats.deleted %} <a class="small" href="{{ url_for('trash.deleted_list') }}">View</a>{% endif %}</dd>
+                            <dt class="col-sm-5">Last Excel import</dt>
+                            <dd class="col-sm-7" id="stat-last-import">
+                                {%- if last_import_iso -%}
+                                <time datetime="{{ last_import_iso }}" data-ft-localtime title="{{ stats.last_import }} UTC">{{ stats.last_import }} UTC</time>
+                                {%- else -%}
+                                <span class="text-muted">None recorded</span>
+                                {%- endif -%}
+                            </dd>
+                            <dt class="col-sm-5">Database size</dt>
+                            <dd class="col-sm-7" id="stat-db-size">{{ db_size }}</dd>
+                            <dt class="col-sm-5">Database file</dt>
+                            <dd class="col-sm-7"><code class="text-break">{{ stats.db_path }}</code></dd>
+                        </dl>
+                        {% else %}
+                        <p class="text-danger mb-0">The database could not be read. The server log has the details.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title">Tools</h5>
+                        <div class="d-grid gap-2">
+                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success">Edit Transactions Table</a>
+                            <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success">Categories</a>
+                            <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success">Import Excel</a>
+                            <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-danger">Admin logout</a>
                         </div>
-                        <div class="text-center mt-3">
-                            <a href="{{ url_for('index.index') }}" class="btn btn-link">Back to Home</a>
-                        </div>
+                    </div>
+                </div>
+                <div class="card" id="backup-hint">
+                    <div class="card-body">
+                        <h5 class="card-title">Backups</h5>
+                        <p class="small mb-2">Back up the running app with SQLite's backup command. A plain file copy can miss recent changes.</p>
+                        <pre class="small mb-2 ft-wrap-code"><code>sqlite3 {{ stats.db_path if stats else 'data/finance.db' }} ".backup finance-backup.db"</code></pre>
+                        <p class="small mb-2">In Docker, where there is no <code>sqlite3</code> tool, Python does the same:</p>
+                        <pre class="small mb-2 ft-wrap-code"><code>docker exec &lt;container&gt; python -c "import sqlite3; sqlite3.connect('/app/data/finance.db').backup(sqlite3.connect('/app/data/finance-backup.db'))"</code></pre>
+                        <p class="small text-muted mb-0">More in <code>docs/data.md</code>, "Data safety".</p>
                     </div>
                 </div>
             </div>
         </div>
     </main>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='localtime.js') }}"></script>
 {% endblock %}

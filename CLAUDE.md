@@ -251,6 +251,11 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   applies edits through `repository.expenses.edit_expense()` — the same whitelist and
   validation as the expense list; the grid posts one JSON `{id, fields}` edit per row.
   `/admin/categories` manages the category list (see **Categories**).
+  `/admin/dashboard` shows `repository.system.stats()` (live row counts, first/last
+  expense date, deleted rows, categories, database file and size incl. `-wal`) and the
+  last Excel import, which `update_database_from_excel()` stamps in `schema_meta`
+  (`last_import`, UTC, via `system.record_import()` inside its transaction), plus a
+  backup hint.
 - **Logging**: modules use `logging.getLogger(__name__)`; nothing configures logging at
   import time. `main.configure_logging()` (called by `create_app()`) runs
   `basicConfig(level=WARNING)` (a no-op if handlers exist) and sets the app's own
@@ -467,7 +472,11 @@ the data dir and the process uid/gid if it cannot be written.
   into another year keeps the row (same `id`), and the response returns the new `year`
   with `moved: true`.
 - `POST /expense/<id>/delete` — soft-delete a single expense row (undoable; see Phase 5).
-- `GET /budgets` — per-category monthly budget list; `POST /budgets` upserts; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
+- `GET /budgets` — the year's per-category monthly budgets (`?year=`, with year arrows)
+  with each one's spend and progress bar for a month (this month for the current year,
+  December for a past year, January for next year; `repository.budgets.progress()`, shared
+  with the dashboard). A row's Edit button swaps the amount for an input (`budgets.js`);
+  `POST /budgets` upserts by category; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 

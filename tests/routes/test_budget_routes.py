@@ -10,7 +10,7 @@ def test_budgets_list_empty(logged_in_client):
     """GET /budgets with no data renders the empty-state message."""
     response = logged_in_client.get("/budgets?year=2025")
     assert response.status_code == 200
-    assert b"No budgets set yet" in response.data
+    assert b"No budgets set for 2025 yet" in response.data
 
 
 def test_budgets_list_with_data(logged_in_client, tmp_db_dir):
