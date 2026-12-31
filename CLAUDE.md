@@ -542,7 +542,12 @@ the data dir and the process uid/gid if it cannot be written.
   `/plot_category_breakdown`) come from `setup/charts.py:category_pie()`:
   everyday slices plus hatched `"<category> (recurring)"` slices in the
   category's colour, no legend (`PIE_LAYOUT`) and a `PIE_CAPTION` note;
-  everyday slices' hover lists their foreign-currency amounts.
+  everyday slices' hover lists their foreign-currency amounts. No two
+  neighbouring slices (a ring: last touches first) share a colour:
+  `_slice_order()` moves a recurring slice away from its own everyday slice,
+  `category_colours(daily, recurring)` (also used by the dashboard's category
+  totals) gives each category the first palette colour its neighbours lack,
+  and an unavoidable own-category neighbour gets a lighter tint.
 - **Salary schema**: `salary` now has `ori_amount` and `currency` columns
   (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
   Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.

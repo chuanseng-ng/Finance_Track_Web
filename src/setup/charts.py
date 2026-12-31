@@ -65,8 +65,9 @@ def figure_html(fig: go.Figure) -> Markup:
     ).format(id=div_id, h=height, w=width, payload=Markup(payload))
 
 
-# Plotly's default qualitative colours, so a category keeps one colour across
-# its everyday and recurring slices.
+# Plotly's default qualitative colours. A category keeps one colour across
+# its everyday and recurring slices; which colour it gets is chosen so that
+# no two neighbouring slices share one (see :func:`category_colours`).
 _CATEGORY_COLOURS = (
     "#636efa",
     "#EF553B",
@@ -82,13 +83,78 @@ _CATEGORY_COLOURS = (
 
 RECURRING_SUFFIX = " (recurring)"
 
+# How far a recurring slice is lightened towards white when it cannot avoid
+# touching its own category's everyday slice (e.g. a donut of only three
+# slices, where every slice touches every other).
+_RECURRING_TINT = 0.45
 
-def category_colours(categories: list[str]) -> dict[str, str]:
-    """Colour per category, in first-seen order, as :func:`category_pie` uses."""
+
+def _tint(colour: str, amount: float) -> str:
+    """Return *colour* (``#rrggbb``) mixed *amount* of the way to white."""
+    rgb = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(c + (255 - c) * amount):02x}" for c in rgb)
+
+
+def _slice_order(
+    daily: list[tuple[str, float]], recurring: list[tuple[str, float]]
+) -> list[tuple[str, float, bool]]:
+    """Slices in drawing order as ``(category, value, is_recurring)``.
+
+    Everyday slices come first, in the order given (largest first), then the
+    recurring ones. A recurring slice that would sit next to its own
+    category's everyday slice is moved to the latest gap where neither
+    neighbour is that category, so the two do not merge into one block of
+    colour. The donut is a ring: the last slice also touches the first.
+    """
+    order: list[tuple[str, float, bool]] = [(c, v, False) for c, v in daily]
+    for category, value in recurring:
+        n = len(order)
+        position = n
+        for gap in range(n, 0, -1):
+            if category not in (order[gap - 1][0], order[gap % n][0]):
+                position = gap
+                break
+        order.insert(position, (category, value, True))
+    return order
+
+
+def _neighbours(categories: list[str]) -> dict[str, set[str]]:
+    """Each category's neighbouring categories around the ring of slices."""
+    near: dict[str, set[str]] = {c: set() for c in categories}
+    n = len(categories)
+    if n > 1:
+        for i, category in enumerate(categories):
+            for other in (categories[i - 1], categories[(i + 1) % n]):
+                if other != category:
+                    near[category].add(other)
+    return near
+
+
+def category_colours(
+    daily: list[tuple[str, float]], recurring: list[tuple[str, float]] | None = None
+) -> dict[str, str]:
+    """Colour per category, exactly as :func:`category_pie` draws them.
+
+    Categories take the palette's colours in first-seen order, as before, so
+    up to ten categories all differ. Past ten the palette wraps; a category
+    whose turn colour is already on a neighbouring slice steps on to the next
+    colour that is not. A category has at most four neighbours (two slices,
+    two sides each) and the palette has ten colours, so neighbouring slices
+    of different categories never match.
+    """
+    order = [c for c, _, _ in _slice_order(daily, recurring or [])]
+    near = _neighbours(order)
     colour: dict[str, str] = {}
-    for category in categories:
-        colour.setdefault(
-            category, _CATEGORY_COLOURS[len(colour) % len(_CATEGORY_COLOURS)]
+    size = len(_CATEGORY_COLOURS)
+    for category in order:
+        if category in colour:
+            continue
+        taken = {colour[o] for o in near[category] if o in colour}
+        turn = len(colour)
+        colour[category] = next(
+            c
+            for c in (_CATEGORY_COLOURS[(turn + i) % size] for i in range(size))
+            if c not in taken
         )
     return colour
 
@@ -102,22 +168,33 @@ def category_pie(
 
     Recurring slices are labelled ``"<category> (recurring)"`` and hatched in
     their category's colour, so a recurring payment is never mistaken for a
-    second everyday expense. *daily_hover* adds a line (e.g. per-currency
-    amounts) to an everyday slice's tooltip.
+    second everyday expense. No two neighbouring slices share a colour (see
+    :func:`category_colours`); where a recurring slice cannot avoid touching
+    its own everyday slice, it is drawn in a lighter tint. *daily_hover* adds
+    a line (e.g. per-currency amounts) to an everyday slice's tooltip.
     """
     recurring = recurring or []
-    colour = category_colours([category for category, _ in [*daily, *recurring]])
+    order = _slice_order(daily, recurring)
+    colour = category_colours(daily, recurring)
     labels, values, colours, patterns, hover = [], [], [], [], []
-    for category, value in daily:
-        labels.append(category)
+    for i, (category, value, is_recurring) in enumerate(order):
         values.append(value)
-        colours.append(colour[category])
-        patterns.append("")
-        hover.append((daily_hover or {}).get(category) or "Everyday expenses")
-    for category, value in recurring:
+        if not is_recurring:
+            labels.append(category)
+            colours.append(colour[category])
+            patterns.append("")
+            hover.append((daily_hover or {}).get(category) or "Everyday expenses")
+            continue
         labels.append(category + RECURRING_SUFFIX)
-        values.append(value)
-        colours.append(colour[category])
+        touches_own = len(order) > 1 and category in (
+            order[i - 1][0],
+            order[(i + 1) % len(order)][0],
+        )
+        colours.append(
+            _tint(colour[category], _RECURRING_TINT)
+            if touches_own
+            else colour[category]
+        )
         patterns.append("/")
         hover.append("Recurring: this month's share")
     return go.Pie(
