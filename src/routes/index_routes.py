@@ -158,9 +158,7 @@ def index() -> ResponseReturnValue:
         cat_totals: dict[str, float] = {}
         for cat, amount in [*cat_rows, *recurring.by_category]:
             cat_totals[cat] = cat_totals.get(cat, 0) + (amount or 0)
-        colours = category_colours(
-            [cat for cat, _ in [*cat_rows, *recurring.by_category]]
-        )
+        colours = category_colours(cat_rows, recurring.by_category)
         category_totals = [
             {"category": cat, "total": total, "colour": colours[cat]}
             for cat, total in sorted(cat_totals.items(), key=lambda kv: -kv[1])

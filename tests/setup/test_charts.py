@@ -5,7 +5,7 @@ import re
 
 import plotly.graph_objects as go
 
-from setup.charts import category_pie, figure_html
+from setup.charts import _tint, category_colours, category_pie, figure_html
 
 
 def _payload(html: str) -> dict:
@@ -67,7 +67,82 @@ def test_category_pie_marks_recurring_slices():
     assert list(pie.labels) == ["Food", "Bills", "Bills (recurring)"]
     assert list(pie.values) == [30.0, 5.0, 50.0]
     colours = list(pie.marker.colors)
-    assert colours[1] == colours[2] != colours[0]
+    # Three slices all touch each other, so "Bills (recurring)" cannot avoid
+    # its everyday slice: it gets a lighter tint of Bills' colour.
+    assert len(set(colours)) == 3
+    assert colours[2] == _tint(colours[1], 0.45)
     assert list(pie.marker.pattern.shape) == ["", "", "/"]
     assert pie.customdata[0] == "JPY 100.00 → SGD 1.00"
     assert pie.customdata[2].startswith("Recurring")
+
+
+def _ring_clashes(pie):
+    """Pairs of neighbouring slices (the donut is a ring) with one colour."""
+    colours = list(pie.marker.colors)
+    labels = list(pie.labels)
+    n = len(colours)
+    return [
+        (labels[i], labels[(i + 1) % n])
+        for i in range(n)
+        if n > 1 and colours[i] == colours[(i + 1) % n]
+    ]
+
+
+def test_category_pie_neighbours_never_share_a_colour_past_the_palette():
+    """Twelve categories wrap the ten-colour palette without a clash."""
+    daily = [(f"Cat {i}", float(100 - i)) for i in range(12)]
+    pie = category_pie(daily)
+    assert _ring_clashes(pie) == []
+
+
+def test_category_pie_first_and_last_slices_differ():
+    """Eleven slices: the last one touches the first and must differ from it."""
+    daily = [(f"Cat {i}", float(100 - i)) for i in range(11)]
+    colours = list(category_pie(daily).marker.colors)
+    assert colours[-1] != colours[0]
+
+
+def test_category_pie_keeps_recurring_off_its_own_everyday_slice():
+    """A recurring slice moves so it does not sit next to its own category."""
+    pie = category_pie(
+        [("Food", 50.0), ("Bills", 30.0), ("Transport", 10.0)],
+        [("Transport", 40.0), ("Food", 20.0)],
+    )
+    labels = list(pie.labels)
+    n = len(labels)
+    for i, label in enumerate(labels):
+        if label.endswith(" (recurring)"):
+            category = label.removesuffix(" (recurring)")
+            assert category not in (labels[i - 1], labels[(i + 1) % n])
+    assert _ring_clashes(pie) == []
+    # Recurring slices still share their category's colour and are hatched.
+    colours = dict(zip(labels, pie.marker.colors, strict=True))
+    assert colours["Food (recurring)"] == colours["Food"]
+    assert colours["Transport (recurring)"] == colours["Transport"]
+    assert sorted(pie.values) == [10.0, 20.0, 30.0, 40.0, 50.0]
+
+
+def test_category_pie_many_categories_with_recurring_has_no_clash():
+    daily = [(f"Cat {i}", float(100 - i)) for i in range(14)]
+    recurring = [(f"Cat {i}", 5.0) for i in range(0, 14, 3)] + [("Rent", 900.0)]
+    pie = category_pie(daily, recurring)
+    assert _ring_clashes(pie) == []
+
+
+def test_category_colours_match_the_pie():
+    """The dashboard's category list uses the same colours as the donut."""
+    daily = [(f"Cat {i}", float(100 - i)) for i in range(12)]
+    recurring = [("Cat 11", 5.0), ("Rent", 900.0)]
+    pie = category_pie(daily, recurring)
+    colours = category_colours(daily, recurring)
+    for label, colour in zip(pie.labels, pie.marker.colors, strict=True):
+        if not label.endswith(" (recurring)"):
+            assert colours[label] == colour
+
+
+def test_category_colours_up_to_ten_categories_all_differ():
+    """With ten categories or fewer every category gets its own colour."""
+    daily = [(f"Cat {i}", float(100 - i)) for i in range(8)]
+    colours = category_colours(daily, [("Cat 7", 3.0), ("Rent", 900.0), ("Gym", 1)])
+    assert len(colours) == 10
+    assert len(set(colours.values())) == 10
