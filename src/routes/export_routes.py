@@ -7,7 +7,6 @@ import io
 import logging
 import sqlite3
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any
 
 import pandas as pd
@@ -15,6 +14,7 @@ from flask import Blueprint, Response, request
 from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
+from setup import clock
 
 export_bp = Blueprint("export", __name__)
 
@@ -43,7 +43,7 @@ def _sanitize_rows(rows: Sequence[Sequence[Any]]) -> list[list[Any]]:
 @export_bp.route("/export")
 def export_expenses() -> ResponseReturnValue:
     """Download filtered expenses as CSV or XLSX."""
-    year_str = request.args.get("year", str(datetime.now().year))
+    year_str = request.args.get("year", str(clock.now().year))
     month = request.args.get("month", "")
     category = request.args.get("category", "")
     q = request.args.get("q", "")

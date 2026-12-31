@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date
 
 from repository.common import Money, active_rows, year_of
+from setup import clock
 from setup.money import from_cents, to_cents
 from setup.setup_db import database_exists, get_db, read_db
 
@@ -63,7 +63,7 @@ def active_total(range_start: str, range_end: str) -> float:
 def list_salaries(today: str | None = None) -> list[Salary]:
     """Every salary period, newest first; ``is_current`` marks the one paid
     on *today* (default: the real today, ISO date)."""
-    today = today or date.today().isoformat()
+    today = today or clock.today().isoformat()
     with read_db() as conn:
         rows = conn.execute(
             "SELECT id, start_date, end_date, amount, ori_amount, currency, "

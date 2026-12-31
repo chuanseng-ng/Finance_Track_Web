@@ -51,6 +51,10 @@ API key and admin credentials are re-read from the YAML without a restart
    # Budget alert threshold (percent of budget) that triggers a dashboard alert
    budget_alert_threshold: 90
 
+   # Optional: the time zone "today" and "this month" are measured in (an IANA
+   # name). Leave empty to follow each browser's own time zone.
+   timezone: ""
+
    # Optional email alerts — leave smtp_host empty to disable email (the in-page
    # banner and browser notification still work). Email needs smtp_host + alert_email_to.
    smtp_host: ""
@@ -75,6 +79,7 @@ API key and admin credentials are re-read from the YAML without a restart
 | `allow_remote` | `false` | Answer requests from other machines (required behind a published Docker port) |
 | `trusted_proxies` | `0` | Number of reverse proxies whose `X-Forwarded-For`/`-Proto` to trust (0-5); see [Remote access](remote-access.md) |
 | `budget_alert_threshold` | `90` | Percent of a category budget that raises an alert |
+| `timezone` | empty | IANA time zone (e.g. `Asia/Singapore`) for "today" and "this month". Empty: the browser's own zone, else `Asia/Singapore`. See [Time zone](#time-zone) |
 | `smtp_*`, `alert_email_to` | empty | Optional budget-alert emails (TLS only); off unless `smtp_host` and `alert_email_to` are set |
 
 ## Environment variables
@@ -88,6 +93,7 @@ API key and admin credentials are re-read from the YAML without a restart
 | `FINANCE_ADMIN_PASSWORD` | `admin_password` | plaintext, deprecated |
 | `FINANCE_APP_USERNAME` | `app_username` | |
 | `FINANCE_APP_PASSWORD_HASH` | `app_password_hash` | werkzeug hash; no plaintext form |
+| `FINANCE_TIMEZONE` | `timezone` | IANA name such as `Asia/Singapore`; an unknown name is logged and ignored |
 | `FINANCE_DB_DIR` | data directory | default `data/` (`/app/data` in Docker) |
 | `FLASK_SECRET_KEY` | — | fixed value keeps sessions across restarts (random otherwise) |
 | `FINANCE_SECURE_COOKIES` | — | `true` sets the cookie `Secure` flag (use behind HTTPS). Then the app works **only** at its `https://` address: over plain `http://` (e.g. the LAN IP) every login fails with "That didn't go through" |
@@ -100,6 +106,22 @@ is generated at each start, which logs everyone out and invalidates open forms
 At startup the app logs a warning when admin credentials are unset, when
 `allow_remote` is false inside a container, and an error when the data
 directory is not writable.
+
+## Time zone
+
+The server's clock is often UTC (Docker, a NAS), which is eight hours behind
+Singapore: on its own it would keep showing last month until 8 am on the 1st.
+So the app measures "today" and "this month" (the dashboard month, budget
+progress, default years, which salary and recurring rows are current) in the
+user's time zone, chosen in this order:
+
+1. `FINANCE_TIMEZONE`, or `timezone` in `user_config.yaml`, when set;
+2. the browser's own time zone, which every page tells the server in a small
+   `ft_tz` cookie (if a page was drawn in another zone it reloads once);
+3. `Asia/Singapore`.
+
+**Admin > Dashboard** shows the zone in use and where it came from. Set
+`timezone` if several devices in different zones should agree on one.
 
 ## Budget alerts
 

@@ -96,6 +96,9 @@ ruff check && ruff format --check && mypy src && pytest tests
   `CREATE TABLE` statements.
 - **Years** from any input (query string, JSON, a date) go through
   `setup_db.validate_year()`.
+- **"Today" comes from `setup/clock.py`** (`clock.now()` / `clock.today()`, in the
+  user's time zone), never `datetime.now()` / `date.today()`: the server clock is
+  often UTC.
 - **Categories come from a fixed list** (`categories` table,
   `repository/categories.py`). Writes check a category with
   `categories.canonical()`; tests add the categories they use first

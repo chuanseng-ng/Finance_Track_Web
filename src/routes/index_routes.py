@@ -41,6 +41,7 @@ from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.admin_routes import admin_login_redirect
 from routes.trash_routes import purge_expired_quietly
+from setup import clock
 from setup.charts import (
     PIE_CAPTION,
     PIE_LAYOUT,
@@ -64,7 +65,7 @@ def index() -> ResponseReturnValue:
     # Permanently remove rows soft-deleted more than RETENTION_DAYS ago (cheap
     # read-only probe when nothing is due; failures are logged, not raised).
     purge_expired_quietly()
-    today = datetime.now()
+    today = clock.now()
     viewed = _parse_month(request.args.get("month"), today)
     if viewed is None:
         flash("Invalid month; showing this month.", "warning")
@@ -488,7 +489,7 @@ def upload_excel_cancel() -> ResponseReturnValue:
 @index_bp.route("/expenses")
 def expenses_list() -> ResponseReturnValue:
     """Paginated, filtered expense list view."""
-    year_str = request.args.get("year", str(datetime.now().year))
+    year_str = request.args.get("year", str(clock.now().year))
     month = request.args.get("month", "")
     category = request.args.get("category", "")
     q = request.args.get("q", "")

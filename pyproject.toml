@@ -12,6 +12,8 @@ dependencies = [
     "plotly>=7.3.0",
     "werkzeug",
     "waitress",
+    # IANA time-zone data for zoneinfo (Alpine and Windows ship none).
+    "tzdata",
 ]
 
 [project.optional-dependencies]

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -440,6 +440,7 @@ dependencies = [
     { name = "plotly" },
     { name = "pyyaml" },
     { name = "requests" },
+    { name = "tzdata" },
     { name = "waitress" },
     { name = "werkzeug" },
 ]
@@ -477,6 +478,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "types-pyyaml", marker = "extra == 'dev'" },
     { name = "types-requests", marker = "extra == 'dev'" },
+    { name = "tzdata" },
     { name = "waitress" },
     { name = "werkzeug" },
 ]

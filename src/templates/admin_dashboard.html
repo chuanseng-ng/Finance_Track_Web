@@ -32,6 +32,10 @@
                                 <span class="text-muted">None recorded</span>
                                 {%- endif -%}
                             </dd>
+                            {%- set tz = timezone_info() %}
+                            <dt class="col-sm-5">Time zone</dt>
+                            <dd class="col-sm-7" id="stat-timezone">{{ tz.name }}
+                                <span class="text-muted">({{ {"setting": "set by FINANCE_TIMEZONE / timezone", "browser": "from your browser", "default": "default"}[tz.source] }})</span></dd>
                             <dt class="col-sm-5">Database size</dt>
                             <dd class="col-sm-7" id="stat-db-size">{{ db_size }}</dd>
                             <dt class="col-sm-5">Database file</dt>
