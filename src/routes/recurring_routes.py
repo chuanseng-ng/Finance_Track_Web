@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request, url_for
@@ -14,7 +14,7 @@ from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import recurring as recurring_repo
 from repository import trash as trash_repo
 from repository.common import check_text_length
-from setup import setup_stg
+from setup import clock, setup_stg
 from setup.money import to_positive_cents
 from setup.setup_db import validate_year
 
@@ -129,7 +129,7 @@ def recurring_list() -> ResponseReturnValue:
 
     Rows that ended before today are hidden unless ``?show=all``.
     """
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     show_all = request.args.get("show") == "all"
     rows: list[Any] = recurring_repo.list_recurring(None if show_all else today)
     return render_template(

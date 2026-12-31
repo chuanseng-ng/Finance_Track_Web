@@ -261,6 +261,17 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `basicConfig(level=WARNING)` (a no-op if handlers exist) and sets the app's own
   packages (`main`, `setup`, `routes`, `repository`, `db_import`) to INFO. Route error
   handlers use `logger.exception()` and catch specific exceptions, not `Exception`.
+- **Time zone** (`setup/clock.py`): every "what is today / this month / this year"
+  goes through `clock.now()` / `clock.today()` (naive, in the user's zone), never
+  `datetime.now()` / `date.today()`, because the server clock is often UTC. Zone
+  order: `FINANCE_TIMEZONE` / `timezone` (YAML) > the browser's zone in the `ft_tz`
+  cookie (set by the inline head script in `base.html`, which reloads a GET once if
+  the page was drawn in another zone) > `DEFAULT_TIMEZONE` (`Asia/Singapore`).
+  `clock.timezone_info()` (Jinja global) feeds that script and the admin dashboard.
+  `tzdata` is a runtime dependency (Alpine/Windows have no zone files). Tests: the
+  autouse `system_clock` fixture (`tests/conftest.py`) makes `clock.now()` the
+  machine's local time to match tests' `date.today()`; override the fixture and
+  patch `clock._utc_now` to test real zones.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
   (Bootstrap CDN, Google Fonts, `static/css/app.css`, plotly.js when `needs_plotly`),
@@ -326,7 +337,8 @@ hash only), `allow_remote` (bool, default `false`), `trusted_proxies` (int 0-5, 
 `0`), `budget_alert_threshold` (percent,
 default `90`), and the optional email-alert keys `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, `alert_email_to` (email is disabled unless both
-`smtp_host` and `alert_email_to` are set).
+`smtp_host` and `alert_email_to` are set), and `timezone` (IANA name; see
+**Time zone**).
 
 The committed `.claude/settings.json` denies Claude Code's `Read`/`Edit` tools on
 `user_config.yaml`, so credentials stay out of agent sessions. This is a tool-level
@@ -348,6 +360,7 @@ Personal overrides belong in the untracked `.claude/settings.local.json`.
 - `FINANCE_APP_USERNAME` / `FINANCE_APP_PASSWORD_HASH` → `app_username` /
   `app_password_hash` (`config.resolve_app_credentials`; a half-set pair or a malformed
   hash is logged and ignored)
+- `FINANCE_TIMEZONE` → `timezone` (IANA name; see **Time zone** under Architecture)
 - `FINANCE_DB_DIR` — DB directory (default `data/`; `/app/data` in Docker)
 - `FLASK_SECRET_KEY` — stable session/CSRF key
 - `FINANCE_SECURE_COOKIES` — set the session cookie `Secure` flag (use behind HTTPS)

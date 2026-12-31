@@ -59,3 +59,18 @@ def admin_client(client):
         sess["logged_in"] = True
         sess["admin_logged_in"] = True
     return client
+
+
+@pytest.fixture(autouse=True)
+def system_clock(monkeypatch):
+    """Make the app's "now" the machine's local time, as the tests' own
+    ``date.today()`` is. The app measures "today" in the user's time zone
+    (``setup/clock.py``, default Asia/Singapore), which differs from a UTC test
+    machine for hours a day. ``tests/setup/test_clock.py`` overrides this
+    fixture to test the real clock.
+    """
+    from datetime import datetime
+
+    from setup import clock
+
+    monkeypatch.setattr(clock, "now", lambda: datetime.now())

@@ -14,6 +14,7 @@ from repository import budgets as budget_repo
 from repository import categories
 from repository import expenses as expense_repo
 from repository import trash as trash_repo
+from setup import clock
 from setup.money import to_positive_cents
 from setup.setup_db import MIN_YEAR, validate_year
 
@@ -29,7 +30,7 @@ def budgets_list() -> ResponseReturnValue:
     The month is this month for the current year, December for a past year
     and January for next year.
     """
-    today = date.today()
+    today = clock.today()
     year = request.args.get("year") or str(today.year)
     try:
         year_int = validate_year(year)

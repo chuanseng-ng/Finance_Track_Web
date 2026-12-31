@@ -17,7 +17,7 @@ from routes.admin_routes import admin_bp, get_admin_credentials, get_app_credent
 from routes.auth_routes import auth_bp
 from routes.index_routes import MAX_UPLOAD_BYTES
 from routes.trash_routes import purge_expired_quietly
-from setup import setup_stg
+from setup import clock, setup_stg
 from setup.auth import (
     load_allow_remote,
     load_trusted_proxies,
@@ -97,6 +97,7 @@ def create_app() -> Flask:
     app.jinja_env.globals["category_names"] = categories.names
     app.jinja_env.globals["common_currencies"] = setup_stg.COMMON_CURRENCIES
     app.jinja_env.globals["max_text_length"] = MAX_TEXT_LENGTH
+    app.jinja_env.globals["timezone_info"] = clock.timezone_info
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
 

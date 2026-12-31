@@ -21,10 +21,10 @@ import sqlite3
 import threading
 from collections.abc import Generator
 from contextlib import closing, contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from setup import clock
 from setup.migrations import MIGRATIONS, apply_migrations
 
 logger = logging.getLogger(__name__)
@@ -72,7 +72,7 @@ def validate_year(value: Any) -> int:
         year = int(str(value).strip())
     except (TypeError, ValueError):
         raise ValueError("Invalid year") from None
-    max_year = datetime.now().year + 1
+    max_year = clock.now().year + 1
     if not MIN_YEAR <= year <= max_year:
         raise ValueError(f"Year must be between {MIN_YEAR} and {max_year}")
     return year

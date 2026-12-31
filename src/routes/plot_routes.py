@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
+from setup import clock
 from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
 from setup.setup_db import month_filter, validate_year
 
@@ -29,8 +30,8 @@ ACCENT_COLOR = "#059669"
 def plot_expenditure() -> ResponseReturnValue:
     """Function to plot the monthly and yearly expenditure"""
     try:
-        current_year = datetime.now().year
-        current_month = datetime.now().strftime("%m")
+        current_year = clock.now().year
+        current_month = clock.now().strftime("%m")
         month_data = expense_repo.daily_totals(current_year, current_month)
         year_data = expense_repo.monthly_totals(current_year)
 
@@ -120,7 +121,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
 
         if not start_date and not end_date:
             # Reports > Custom date range: the form, defaulting to this month.
-            today = datetime.now()
+            today = clock.now()
             return render_template(
                 "custom_plot.html",
                 plot_html=None,
@@ -186,8 +187,8 @@ def plot_custom_expenditure() -> ResponseReturnValue:
 def plot_category_breakdown() -> ResponseReturnValue:
     """Donut chart of spending by category for a given year/month."""
     try:
-        year_str = request.args.get("year", datetime.now().strftime("%Y"))
-        month_str = request.args.get("month", datetime.now().strftime("%m"))
+        year_str = request.args.get("year", clock.now().strftime("%Y"))
+        month_str = request.args.get("month", clock.now().strftime("%m"))
         try:
             year_int = validate_year(year_str)
             month_filter(year_int, month_str)  # validates 1-12

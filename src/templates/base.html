@@ -22,6 +22,31 @@
                 document.documentElement.setAttribute('data-bs-theme', theme);
             } catch (e) { /* localStorage unavailable; default to light */ }
         })();
+        {#- Tell the server this browser's time zone (setup/clock.py), so
+            "today" and "this month" follow the user, not the server's clock.
+            If the page was rendered with another zone, reload a GET once. -#}
+        {%- set ft_tz = timezone_info() %}
+        (function () {
+            try {
+                var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                // IANA names are cookie-safe as they are; skip anything else.
+                if (!tz || !/^[A-Za-z0-9_+\-\/]{1,64}$/.test(tz)) return;
+                var has = document.cookie.split('; ').indexOf('ft_tz=' + tz) !== -1;
+                if (!has) {
+                    document.cookie = 'ft_tz=' + tz + '; path=/; max-age=31536000; SameSite=Lax' +
+                        (location.protocol === 'https:' ? '; Secure' : '');
+                }
+                var rendered = {{ ft_tz.name | tojson }};
+                var pinned = {{ (ft_tz.source == 'setting') | tojson }};
+                var isGet = {{ (request.method == 'GET') | tojson }};
+                var key = 'ft_tz_reloaded';
+                if (!pinned && isGet && tz !== rendered && !sessionStorage.getItem(key) &&
+                        document.cookie.split('; ').indexOf('ft_tz=' + tz) !== -1) {
+                    sessionStorage.setItem(key, '1');
+                    location.reload();
+                }
+            } catch (e) { /* no Intl, cookies or sessionStorage: server default */ }
+        })();
     </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
