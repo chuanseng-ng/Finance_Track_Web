@@ -29,6 +29,7 @@ from typing import IO, Any
 import pandas as pd
 
 from repository.common import LIVE
+from repository.salary import day_before, end_before_next
 from repository.system import record_import
 from setup.migrations import sync_categories
 from setup.money import to_cents
@@ -233,11 +234,19 @@ def find_blank_prices(source: ExcelSource) -> list[BlankPrice]:
     return parse_workbook(source).blank_prices
 
 
+def _row_count(cursor: Any) -> int:
+    count: int = cursor.execute(
+        "SELECT (SELECT COUNT(*) FROM expenses) + (SELECT COUNT(*) FROM salary)"
+        " + (SELECT COUNT(*) FROM recurring_expenses)"
+    ).fetchone()[0]
+    return count
+
+
 def update_database_from_excel(
     source: ExcelSource, price_overrides: PriceOverrides | None = None
-) -> None:
+) -> int:
     """
-    Update the database with data from an Excel workbook.
+    Update the database with data from an Excel workbook; return rows added.
 
     Rows with a blank or non-numeric Price raise ``BlankPriceError`` before
     anything is written, unless *price_overrides* supplies an SGD price for
@@ -271,12 +280,15 @@ def update_database_from_excel(
     with closing(get_db()) as conn:
         try:
             cursor = conn.cursor()
+            before = _row_count(cursor)
             _import_recurring(cursor, book.recurring)
             _import_expenses(cursor, book.expenses)
             # The categories the workbook uses join the category list.
             sync_categories(cursor)
             record_import(cursor)
+            added = _row_count(cursor) - before
             conn.commit()
+            return added
         except Exception:
             conn.rollback()
             raise
@@ -719,8 +731,10 @@ def _import_salary(
     Salary rows end on a real day: a bounded period ends on the last day of
     its end month, and a new salary closes the one before it the day before.
     """
-    end_day = _month_end(end) if end else ""
-    day_before = date.fromordinal(date.fromisoformat(start).toordinal() - 1).isoformat()
+    # An older workbook imported after a newer one must not run into the
+    # salaries already recorded after it.
+    end_day = end_before_next(cursor, start, _month_end(end) if end else "")
+    previous_day = day_before(start)
     cursor.execute(
         "SELECT id, start_date, end_date FROM salary"
         " WHERE amount = ? AND currency IS ? ORDER BY start_date",
@@ -731,7 +745,7 @@ def _import_salary(
             continue
         if old_end == "" or (end_day and old_end >= end_day):
             return  # already recorded
-        if old_end >= day_before:
+        if old_end >= previous_day:
             cursor.execute(
                 "UPDATE salary SET end_date = ? WHERE id = ?", (end_day, row_id)
             )
@@ -739,7 +753,7 @@ def _import_salary(
     cursor.execute(
         "UPDATE salary SET end_date = ?"
         " WHERE start_date < ? AND (end_date = '' OR end_date >= ?)",
-        (day_before, start, start),
+        (previous_day, start, start),
     )
     cursor.execute(
         "INSERT INTO salary (start_date, end_date, amount, ori_amount, currency)"

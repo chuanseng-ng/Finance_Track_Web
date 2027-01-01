@@ -60,7 +60,7 @@ def test_add_expense_via_dashboard(logged_in_page: Page) -> None:
 def test_quick_add_validation_error_shows_server_message(
     logged_in_page: Page,
 ) -> None:
-    """A rejected quick-add shows the server's ``error`` text in a toast."""
+    """A rejected quick-add shows the server's ``error`` text in the form."""
     page = logged_in_page
     page.goto("/")
 
@@ -76,8 +76,7 @@ def test_quick_add_validation_error_shows_server_message(
         "s => { s.add(new Option('XYZ', 'XYZ')); s.value = 'XYZ'; }"
     )
     form.get_by_role("button", name="Add Expense").click()
-    toast = expect_toast(page, "Unsupported currency code: XYZ")
-    expect(toast).to_have_class(re.compile(r"\bis-error\b"))
+    expect(form.get_by_role("alert")).to_have_text("Unsupported currency code: XYZ")
     # A failed add keeps what was typed.
     expect(form.locator("#item")).to_have_value("Bagel")
 
@@ -92,7 +91,9 @@ def test_quick_add_validation_error_shows_server_message(
     form.locator("#recurring_location").fill("Telco")
     form.locator("#recurring_price").fill("30")
     form.get_by_role("button", name="Add Recurring Expense").click()
-    expect_toast(page, "end_date must not be before start_date.")
+    expect(form.get_by_role("alert")).to_have_text(
+        "end_date must not be before start_date."
+    )
 
     open_expenses(page)
     expect(expense_row(page, "Bagel")).to_have_count(0)

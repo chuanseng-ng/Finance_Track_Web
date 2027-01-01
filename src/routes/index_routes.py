@@ -20,7 +20,6 @@ from flask import (
     Blueprint,
     current_app,
     flash,
-    jsonify,
     redirect,
     render_template,
     request,
@@ -40,6 +39,8 @@ from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
 from routes.admin_routes import admin_login_redirect
+from routes.budget_routes import carry_over_budgets
+from routes.errors import error_page
 from routes.trash_routes import purge_expired_quietly
 from setup import clock
 from setup.charts import (
@@ -85,6 +86,8 @@ def index() -> ResponseReturnValue:
         expense_currency_rows: list[Any] = summary.by_currency
         cat_currency_rows: list[Any] = summary.by_category_currency
         cat_rows: list[Any] = summary.by_category
+        if current_year == today.year:
+            carry_over_budgets(current_year)
         budget_rows: list[Any] = budget_repo.list_budgets(current_year, ordered=False)
 
         # Recurring expenses and salary span year boundaries: they are matched
@@ -216,7 +219,7 @@ def index() -> ResponseReturnValue:
 
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)
 
 
 # Expenses listed on the dashboard's Recent card.
@@ -374,6 +377,12 @@ def _entered_prices(
     return overrides, errors, values
 
 
+def _import_summary(added: int) -> str:
+    if not added:
+        return "Workbook read: every row was already here, so nothing was added."
+    return f"Workbook imported: {added} new {'entry' if added == 1 else 'entries'}."
+
+
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
 def upload_excel() -> ResponseReturnValue:
     """Upload an .xlsx workbook (admin only) and import it into the DB."""
@@ -409,7 +418,7 @@ def upload_excel() -> ResponseReturnValue:
             return redirect(url_for("index.upload_excel"))
 
         try:
-            update_database_from_excel(io.BytesIO(content))
+            added = update_database_from_excel(io.BytesIO(content))
         except BlankPriceError as exc:
             # Nothing is imported yet: keep the workbook and ask for the prices.
             session[_PENDING_KEY] = _save_pending(content)
@@ -422,6 +431,7 @@ def upload_excel() -> ResponseReturnValue:
             )
             return redirect(url_for("index.upload_excel"))
 
+        flash(_import_summary(added), "success")
         return redirect(url_for("index.index"))
 
     return render_template("upload_excel.html", max_mb=max_mb)
@@ -454,7 +464,7 @@ def upload_excel_fix() -> ResponseReturnValue:
                 ),
                 400,
             )
-        update_database_from_excel(io.BytesIO(content), overrides)
+        added = update_database_from_excel(io.BytesIO(content), overrides)
     except _IMPORT_ERRORS:
         logger.exception("Excel import failed")
         _discard_pending()
@@ -466,7 +476,7 @@ def upload_excel_fix() -> ResponseReturnValue:
 
     _discard_pending()
     flash(
-        f"Workbook imported, with the {len(overrides)} price(s) you entered.",
+        f"{_import_summary(added)} Used the {len(overrides)} price(s) you entered.",
         "success",
     )
     return redirect(url_for("index.upload_excel"))
@@ -542,4 +552,4 @@ def expenses_list() -> ResponseReturnValue:
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)

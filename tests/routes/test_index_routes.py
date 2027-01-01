@@ -434,7 +434,7 @@ def test_fix_imports_with_typed_prices(admin_client, tmp_db_dir):
     assert _expense_items() == [("Lunch", 1250), ("Dinner", 820)]
     assert _pending_files(tmp_db_dir) == []
     page = admin_client.get("/upload_excel").get_data(as_text=True)
-    assert "with the 1 price(s) you entered" in page
+    assert "Used the 1 price(s) you entered" in page
 
 
 @pytest.mark.parametrize(

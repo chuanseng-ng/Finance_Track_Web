@@ -7,11 +7,12 @@ import sqlite3
 from datetime import datetime
 
 import plotly.graph_objects as go
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, render_template, request
 from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
+from routes.errors import error_page
 from setup import clock
 from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
 from setup.setup_db import month_filter, validate_year
@@ -116,7 +117,21 @@ def plot_expenditure() -> ResponseReturnValue:
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)
+
+
+def _range_error(message: str) -> ResponseReturnValue:
+    """The date form again, as filled in, with what to fix."""
+    return (
+        render_template(
+            "custom_plot.html",
+            plot_html=None,
+            start_date=request.args.get("start_date", ""),
+            end_date=request.args.get("end_date", ""),
+            error=message,
+        ),
+        400,
+    )
 
 
 @plot_bp.route("/plot_custom_expenditure")
@@ -136,15 +151,15 @@ def plot_custom_expenditure() -> ResponseReturnValue:
                 end_date=today.strftime("%Y-%m-%d"),
             )
         if not start_date or not end_date:
-            return jsonify({"error": "Start date and end date are required"}), 400
+            return _range_error("Choose both a From and a To date.")
 
         try:
             start = datetime.strptime(start_date, "%Y-%m-%d")
             end = datetime.strptime(end_date, "%Y-%m-%d")
         except ValueError:
-            return jsonify({"error": "Dates must be YYYY-MM-DD"}), 400
+            return _range_error("Enter both dates as YYYY-MM-DD.")
         if end < start:
-            return jsonify({"error": "end_date must not be before start_date"}), 400
+            return _range_error("The To date must not be before the From date.")
         start_date = start.strftime("%Y-%m-%d")
         end_date = end.strftime("%Y-%m-%d")
 
@@ -187,7 +202,7 @@ def plot_custom_expenditure() -> ResponseReturnValue:
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)
 
 
 @plot_bp.route("/plot_category_breakdown")
@@ -200,7 +215,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
             year_int = validate_year(year_str)
             month_filter(year_int, month_str)  # validates 1-12
         except ValueError as exc:
-            return jsonify({"error": str(exc)}), 400
+            return error_page(400, str(exc))
         rows = expense_repo.category_totals(year_int, month_str)
         recurring = recurring_repo.month_totals(year_int, int(month_str)).by_category
 
@@ -232,4 +247,4 @@ def plot_category_breakdown() -> ResponseReturnValue:
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)

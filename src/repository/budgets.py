@@ -26,6 +26,43 @@ def list_budgets(year: int, ordered: bool = True) -> list[tuple[int, str, float]
         ]
 
 
+def carry_over(year: int) -> int:
+    """Copy last year's budgets into ``year``, once; return how many.
+
+    Only an empty year is filled, so budgets already set for it are never added
+    to. The ``schema_meta`` marker keeps budgets removed later from coming back.
+    """
+    if not database_exists():
+        return 0
+    key = f"budgets_carried_{year}"
+    with read_db() as conn:
+        due = conn.execute(
+            f"SELECT 1 FROM budgets WHERE {live_where('year = ?')} "
+            "AND NOT EXISTS (SELECT 1 FROM budgets WHERE year = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM schema_meta WHERE key = ?) LIMIT 1",
+            (year - 1, year, key),
+        ).fetchone()
+    if not due:
+        return 0
+    with closing(get_db()) as conn:
+        # Writing the marker first takes the lock: a second request at the same
+        # moment finds it there and copies nothing.
+        marked = conn.execute(
+            "INSERT OR IGNORE INTO schema_meta (key, value) VALUES (?, ?)",
+            (key, deleted_stamp()),
+        ).rowcount
+        copied = 0
+        if marked:
+            copied = conn.execute(
+                "INSERT OR IGNORE INTO budgets (year, category, monthly_amount) "
+                "SELECT ?, category, monthly_amount FROM budgets "
+                f"WHERE {live_where('year = ?')} ORDER BY id",
+                (year, year - 1),
+            ).rowcount
+        conn.commit()
+    return copied
+
+
 def progress(
     budget_rows: Sequence[tuple[int, str, float]], spent: Mapping[str, float]
 ) -> list[dict[str, Any]]:

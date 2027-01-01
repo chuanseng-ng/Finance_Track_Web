@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 
-from repository import RecordNotFound, system
+from repository import InvalidEdit, RecordNotFound, system
 from repository import budgets as budget_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
@@ -133,8 +133,8 @@ def test_recurring_crud(tmp_db_dir):
 
 def test_salary_add_closes_open_salary_from_earlier_years(tmp_db_dir):
     """A new salary closes the open-ended one, whatever year it started in."""
-    salary_repo.add_salary("2024-01-01", "2023-12-31", 5000, 5000, "SGD")
-    salary_repo.add_salary("2025-04-01", "2025-03-31", 6000.5, 4500, "USD")
+    salary_repo.add_salary("2024-01-01", 5000, 5000, "SGD")
+    salary_repo.add_salary("2025-04-01", 6000.5, 4500, "USD")
     with _db(tmp_db_dir) as conn:
         assert conn.execute(
             "SELECT start_date, end_date, amount, ori_amount, currency FROM salary "
@@ -149,21 +149,82 @@ def test_salary_add_closes_open_salary_from_earlier_years(tmp_db_dir):
 
 def test_salary_is_prorated_when_it_changes_mid_month(tmp_db_dir):
     """A raise on 16 April blends 15 days of each salary, not their sum."""
-    salary_repo.add_salary("2025-01-01", "2024-12-31", 5000, 5000, "SGD")
-    salary_repo.add_salary("2025-04-16", "2025-04-15", 6000, 6000, "SGD")
+    salary_repo.add_salary("2025-01-01", 5000, 5000, "SGD")
+    salary_repo.add_salary("2025-04-16", 6000, 6000, "SGD")
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 5500.0
     assert salary_repo.active_total("2025-03-01", "2025-03-31") == 5000.0
     assert salary_repo.active_total("2025-05-01", "2025-05-31") == 6000.0
 
 
 def test_salary_ending_before_it_starts_counts_nothing(tmp_db_dir):
-    salary_repo.add_salary("2025-04-20", "2025-04-19", 3000, 3000, "SGD")
-    salary_repo.add_salary("2025-04-01", "2025-04-10", 1500, 1500, "SGD")
+    """Rows like this were left behind by backdated salaries before V5.13."""
+    salary_repo.add_salary("2025-04-01", 1500, 1500, "SGD")
+    with _db(tmp_db_dir) as conn:
+        conn.execute(
+            "INSERT INTO salary (start_date, end_date, amount) "
+            "VALUES ('2025-04-20', '2025-04-10', 300000)"
+        )
+        conn.commit()
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 1500.0
 
 
+def _periods():
+    return [(s.start_date, s.end_date) for s in reversed(salary_repo.list_salaries())]
+
+
+def test_backdated_salary_fits_between_its_neighbours(tmp_db_dir):
+    for start in ("2025-01-01", "2025-07-01", "2025-04-01", "2024-06-01"):
+        salary_repo.add_salary(start, 1000, 1000, "SGD")
+    assert _periods() == [
+        ("2024-06-01", "2024-12-31"),
+        ("2025-01-01", "2025-03-31"),
+        ("2025-04-01", "2025-06-30"),
+        ("2025-07-01", ""),
+    ]
+    with pytest.raises(InvalidEdit):
+        salary_repo.add_salary("2025-04-01", 2000, 2000, "SGD")
+
+
+def test_deleting_a_salary_gives_its_dates_to_the_one_before(tmp_db_dir):
+    assert salary_repo.delete_salary(1) is False  # no database yet
+    for start in ("2025-01-01", "2025-04-01", "2025-07-01"):
+        salary_repo.add_salary(start, 1000, 1000, "SGD")
+    newest, middle, _ = (s.id for s in salary_repo.list_salaries())
+    assert salary_repo.delete_salary(middle)
+    assert _periods() == [("2025-01-01", "2025-06-30"), ("2025-07-01", "")]
+    assert salary_repo.delete_salary(newest)
+    assert _periods() == [("2025-01-01", "")]
+    assert salary_repo.delete_salary(newest) is False
+
+
+def test_budgets_carry_over_once_into_an_empty_year(tmp_db_dir):
+    assert budget_repo.carry_over(2026) == 0  # no database yet
+    budget_repo.upsert_budget(2025, "Food", 100)
+    budget_repo.upsert_budget(2025, "Travel", 200)
+    budget_repo.upsert_budget(2025, "Gone", 1)
+    gone = next(b[0] for b in budget_repo.list_budgets(2025) if b[1] == "Gone")
+    budget_repo.delete_budget(2025, gone)
+    assert budget_repo.carry_over(2026) == 2
+    carried = budget_repo.list_budgets(2026)
+    assert [b[1:] for b in carried] == [("Food", 100.0), ("Travel", 200.0)]
+    assert len(budget_repo.list_budgets(2025)) == 2
+    # Removed for good later: they do not come back.
+    with _db(tmp_db_dir) as conn:
+        conn.execute("DELETE FROM budgets WHERE year = 2026")
+        conn.commit()
+    assert budget_repo.carry_over(2026) == 0
+    assert budget_repo.list_budgets(2026) == []
+
+
+def test_budgets_are_not_carried_into_a_year_that_has_some(tmp_db_dir):
+    budget_repo.upsert_budget(2025, "Food", 100)
+    budget_repo.upsert_budget(2026, "Travel", 50)
+    assert budget_repo.carry_over(2026) == 0
+    assert len(budget_repo.list_budgets(2026)) == 1
+
+
 def test_first_salary_starting_mid_month_is_prorated(tmp_db_dir):
-    salary_repo.add_salary("2025-04-21", "2025-04-20", 3000, 3000, "SGD")
+    salary_repo.add_salary("2025-04-21", 3000, 3000, "SGD")
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 1000.0
 
 

@@ -104,6 +104,11 @@
             showError(result.data.error || 'Delete failed.');
             return;
         }
+        // The delete changed other rows too (a salary's neighbour): redraw all.
+        if (btn.hasAttribute('data-ft-reload')) {
+            window.location.reload();
+            return;
+        }
         var removed = null;
         var tr = btn.closest('tr');
         if (tr) {

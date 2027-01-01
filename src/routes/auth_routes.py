@@ -18,7 +18,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from flask_wtf.csrf import CSRFError
 
-from setup.auth import verify_credentials
+from setup.auth import SESSION_ENDED, verify_credentials, wants_json
 from setup.login_security import client_key, get_login_limiter, safe_next_url
 
 auth_bp = Blueprint("auth", __name__)
@@ -45,6 +45,8 @@ def csrf_error(err: CSRFError) -> ResponseReturnValue:
         current_app.config.get("SESSION_COOKIE_SECURE") and not request.is_secure
     )
     message = _SECURE_COOKIE_OVER_HTTP if secure_mismatch else _SESSION_MISSING
+    if wants_json() and not secure_mismatch and not session.get("logged_in"):
+        message = SESSION_ENDED
     logger.warning(
         "Rejected %s %s: %s%s",
         request.method,
@@ -52,7 +54,7 @@ def csrf_error(err: CSRFError) -> ResponseReturnValue:
         err.description,
         " (secure cookies over plain http)" if secure_mismatch else "",
     )
-    if request.is_json or request.headers.get("X-CSRFToken") is not None:
+    if wants_json():
         return jsonify({"success": False, "error": message}), 400
     return render_template("csrf_error.html", message=message), 400
 

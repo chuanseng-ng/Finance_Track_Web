@@ -41,6 +41,7 @@
             e.preventDefault();
             var submit = form.querySelector('button[type="submit"]');
             submit.disabled = true;
+            window.FTForms.showFormError(form, '');
             var data = await postJSON('/add_salary', {
                 employer: value('salary_employer'),
                 start_date: value('salary_start_date'),
@@ -49,7 +50,7 @@
             });
             submit.disabled = false;
             if (data.error) {
-                window.FTUndo.showError(data.error);
+                window.FTForms.showFormError(form, data.error);
                 return;
             }
             window.location.reload();

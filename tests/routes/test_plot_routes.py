@@ -33,7 +33,7 @@ def test_plot_expenditure_error(mock_get_db, logged_in_client):
     """GET /plot_expenditure returns 500 when DB raises."""
     response = logged_in_client.get("/plot_expenditure")
     assert response.status_code == 500
-    assert response.json == {"error": "An internal error has occurred!"}
+    assert "Something went wrong" in response.get_data(as_text=True)
 
 
 def test_plot_custom_expenditure_success(logged_in_client):
@@ -58,7 +58,7 @@ def test_plot_custom_expenditure_one_date_missing(logged_in_client):
     """Only one of the two dates is a 400."""
     response = logged_in_client.get("/plot_custom_expenditure?start_date=2025-01-01")
     assert response.status_code == 400
-    assert response.json == {"error": "Start date and end date are required"}
+    assert "Choose both a From and a To date." in response.get_data(as_text=True)
 
 
 @patch(
@@ -71,7 +71,7 @@ def test_plot_custom_expenditure_error(mock_read_db, logged_in_client):
         "/plot_custom_expenditure?start_date=2025-03-01&end_date=2025-03-02"
     )
     assert response.status_code == 500
-    assert response.json == {"error": "An internal error has occurred!"}
+    assert "Something went wrong" in response.get_data(as_text=True)
 
 
 def test_plot_category_breakdown_with_data(logged_in_client, tmp_db_dir):

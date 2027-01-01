@@ -10,6 +10,7 @@ from flask.typing import ResponseReturnValue
 
 from repository import trash as trash_repo
 from repository.common import deleted_at_iso
+from routes.errors import error_page
 
 trash_bp = Blueprint("trash", __name__)
 
@@ -60,7 +61,7 @@ def deleted_list() -> ResponseReturnValue:
         items = trash_repo.list_deleted()
     except sqlite3.DatabaseError:
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)
     rows = [
         {
             "item": item,

@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.ui import expect_toast, today
+from tests.e2e.ui import today
 
 pytestmark = pytest.mark.e2e
 
@@ -42,11 +42,24 @@ def test_add_and_edit_salary(logged_in_page: Page) -> None:
     expect(row).to_contain_text("SGD 6,200.00")
 
 
-def test_add_salary_error_shows_toast(logged_in_page: Page) -> None:
+def test_add_salary_error_shows_in_the_form(logged_in_page: Page) -> None:
     page = logged_in_page
     page.goto("/income")
     form = page.locator("#salary-form")
     form.locator("#salary_start_date").fill("1999-01-01")
     form.locator("#salary_amount").fill("100")
     form.get_by_role("button", name="Add Salary").click()
-    expect_toast(page, "2000")
+    expect(form.get_by_role("alert")).to_contain_text("2000")
+
+
+def test_delete_salary(logged_in_page: Page) -> None:
+    page = logged_in_page
+    page.goto("/income")
+    form = page.locator("#salary-form")
+    form.locator("#salary_employer").fill("Mistake E2E")
+    form.locator("#salary_start_date").fill((today() - timedelta(days=90)).isoformat())
+    form.locator("#salary_amount").fill("1")
+    form.get_by_role("button", name="Add Salary").click()
+    row = page.locator("#salary-table tbody tr", has_text="Mistake E2E")
+    row.get_by_role("button", name="Delete salary").click()
+    expect(row).to_have_count(0)

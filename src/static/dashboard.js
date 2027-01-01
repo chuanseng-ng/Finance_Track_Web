@@ -79,8 +79,8 @@
 
     // POST `body()` as JSON to `url` when form `formId` is submitted. Success
     // replies carry `message`, errors `error`; a non-JSON reply (e.g. a proxy
-    // error page) or a network failure gets a generic message. Results show
-    // as toasts; on success `afterSave(form, sent)` resets the form.
+    // error page) or a network failure gets a generic message. An error stays
+    // in the form, success is a toast; on success `afterSave(form, sent)` resets the form.
     function bindQuickAdd(formId, url, body, afterSave) {
         var form = document.getElementById(formId);
         if (!form) return;
@@ -88,6 +88,7 @@
             e.preventDefault();
             var submit = form.querySelector('button[type="submit"]');
             if (submit) submit.disabled = true;
+            window.FTForms.showFormError(form, '');
             var sent = body();
             fetch(url, {
                 method: 'POST',
@@ -106,7 +107,7 @@
             }).then(function (data) {
                 if (submit) submit.disabled = false;
                 if (!data.ok) {
-                    toast(data.error || 'Request failed.', true);
+                    window.FTForms.showFormError(form, data.error || 'Request failed.');
                     return;
                 }
                 toast(data.message || 'Saved.');

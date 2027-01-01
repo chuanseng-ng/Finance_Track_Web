@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import currency_field, currency_select, edit_icon_button, field, money_field %}
+{% from "_macros.html" import currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Income{% endblock %}
 {% block content %}
     <main class="container mt-4">
@@ -27,7 +27,7 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <h4 class="card-title">Add a Salary</h4>
-                        <p class="text-muted small">A new salary starts on its date and ends the one before it the day before. In a month where the salary changes, each one counts for the days it applies.</p>
+                        <p class="text-muted small">A new salary starts on its date and ends the one before it the day before. An earlier date is fine: it runs until the next salary starts. In a month where the salary changes, each one counts for the days it applies.</p>
                         <form id="salary-form">
                             {{ field('Employer', 'salary_employer', required=false, maxlength=max_text_length) }}
                             {{ field('Start Date', 'salary_start_date', type='date') }}
@@ -76,6 +76,7 @@
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit salary') }}
+                            {{ delete_icon_button(url_for('salary.delete_salary', salary_id=s.id), s.start_date[:4], 'Delete the salary from ' ~ s.start_date ~ '? This can\'t be undone. The salary before it, if there is one, covers its dates.', 'Salary', reload=true) }}
                         </td>
                     </tr>
                     {% endfor %}
