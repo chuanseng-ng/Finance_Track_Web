@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from calendar import month_abbr
+from calendar import month_abbr, monthrange
 from datetime import datetime
 
 import plotly.graph_objects as go
@@ -47,6 +47,7 @@ def plot_expenditure() -> ResponseReturnValue:
             if recurring_total:
                 by_month[month] = by_month.get(month, 0) + recurring_total
         by_day = dict(month_data)
+        days_in_month = monthrange(today.year, today.month)[1]
         # Every day and month so far gets its place, spent or not.
         month_rows = [
             (day, by_day.get(day, 0.0))
@@ -58,12 +59,17 @@ def plot_expenditure() -> ResponseReturnValue:
         ]
         return render_template(
             "graph_plot.html",
-            month_plot_html=spending_bars(month_rows),
+            month_plot_html=spending_bars(
+                # The axis runs to the month's end, so bars keep their size.
+                [(d, by_day.get(d, 0.0)) for d in range(1, days_in_month + 1)]
+            ),
             month_summary=spending_summary(
                 [(today.replace(day=day).strftime("%d %b"), v) for day, v in month_rows]
             ),
             month_rows=month_rows,
-            year_plot_html=spending_bars(year_rows),
+            year_plot_html=spending_bars(
+                [(month_abbr[m], by_month.get(m, 0.0)) for m in range(1, 13)]
+            ),
             year_summary=spending_summary(year_rows),
             year_rows=year_rows,
         )

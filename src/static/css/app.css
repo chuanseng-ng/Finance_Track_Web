@@ -326,6 +326,11 @@ main.container {
     margin-bottom: 1rem;
 }
 
+/* A page whose title sits inside its panel. */
+h1.card-title {
+    font-size: 1.625rem;
+}
+
 /* A panel heading with a link or action on the right. */
 .ft-panel-head {
     display: flex;
