@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request
@@ -61,10 +61,8 @@ def add_salary() -> ResponseReturnValue:
         amount_sgd = setup_stg.to_sgd(data["amount"], data["currency"])
         if amount_sgd is None:
             return jsonify({"error": str(ConversionFailed(data["currency"]))}), 502
-        # Closes any open-ended salary across all year DBs, then inserts.
         salary_repo.add_salary(
             start_date=start.strftime("%Y-%m-%d"),
-            close_date=(start - timedelta(days=1)).strftime("%Y-%m-%d"),
             amount_sgd=amount_sgd,
             ori_amount=data["amount"],
             currency=data["currency"],
@@ -72,6 +70,8 @@ def add_salary() -> ResponseReturnValue:
         )
         return jsonify({"message": "Salary added successfully"})
 
+    except InvalidEdit as exc:
+        return jsonify({"error": str(exc)}), 400
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500
@@ -127,5 +127,17 @@ def edit_salary(salary_id: int) -> ResponseReturnValue:
             return jsonify({"error": "Record not found."}), 404
         return jsonify({"success": True, "id": salary_id})
     except (ValueError, TypeError, sqlite3.DatabaseError):
+        logger.exception("Exception occurred")
+        return jsonify({"error": "An internal error has occurred!"}), 500
+
+
+@salary_bp.route("/salary/<int:salary_id>/delete", methods=["POST"])
+def delete_salary(salary_id: int) -> ResponseReturnValue:
+    """Permanently delete a salary; the one before it takes over its dates."""
+    try:
+        if not salary_repo.delete_salary(salary_id):
+            return jsonify({"error": "Record not found."}), 404
+        return jsonify({"success": True, "id": salary_id})
+    except (ValueError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
         return jsonify({"error": "An internal error has occurred!"}), 500

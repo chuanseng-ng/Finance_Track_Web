@@ -15,6 +15,7 @@ from repository import categories
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import trash as trash_repo
+from routes.errors import error_page
 from setup import clock
 from setup.money import to_positive_cents
 from setup.setup_db import MIN_YEAR, validate_year
@@ -22,6 +23,16 @@ from setup.setup_db import MIN_YEAR, validate_year
 budget_bp = Blueprint("budget", __name__)
 
 logger = logging.getLogger(__name__)
+
+
+def carry_over_budgets(year: int) -> None:
+    """Start a new year with last year's budgets, and say so (once)."""
+    if copied := budget_repo.carry_over(year):
+        flash(
+            f"Carried {copied} budget{'' if copied == 1 else 's'} over from "
+            f"{year - 1}. You can change them on the Budgets page.",
+            "info",
+        )
 
 
 @budget_bp.route("/budgets", methods=["GET"])
@@ -43,6 +54,8 @@ def budgets_list() -> ResponseReturnValue:
     else:
         month = 12 if year_int < today.year else 1
     try:
+        if year_int == today.year:
+            carry_over_budgets(year_int)
         budgets = budget_repo.list_budgets(year_int)
         spent = dict(expense_repo.category_totals(year_int, month))
         for cat, amount in recurring_repo.month_totals(year_int, month).by_category:
@@ -57,7 +70,7 @@ def budgets_list() -> ResponseReturnValue:
         )
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return error_page(500)
 
 
 @budget_bp.route("/budgets", methods=["POST"])

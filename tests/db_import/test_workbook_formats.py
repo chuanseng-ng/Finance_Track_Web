@@ -310,3 +310,19 @@ def test_missing_override_still_raises(tmp_db_dir):
     with pytest.raises(BlankPriceError) as exc:
         update_database_from_excel(_blank_book(), {("March", 11): "7.80"})
     assert [r.row for r in exc.value.rows] == [12, 3]
+
+
+def test_older_workbook_does_not_overlap_later_salaries(tmp_db_dir):
+    """Importing (or re-importing) an old year keeps the newer salary's dates."""
+    for year, amount in ((2025, 4500), (2024, 4000), (2024, 4000)):
+        row = _open("Work", "Monthly Salary", amount, "Feb", year)
+        update_database_from_excel(_book({"Recurring": _recurring("Price", [row])}))
+    assert _rows(
+        "SELECT start_date, end_date, amount FROM salary ORDER BY start_date"
+    ) == [("2024-02-01", "2025-01-31", 400000), ("2025-02-01", "", 450000)]
+
+
+def test_import_returns_the_number_of_rows_added(tmp_db_dir):
+    book = {"May": _month_2024("May", [_lunch(_day(2025, 5, 2))])}
+    assert update_database_from_excel(_book(book)) == 1
+    assert update_database_from_excel(_book(book)) == 0

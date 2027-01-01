@@ -15,6 +15,7 @@ from repository.common import MAX_TEXT_LENGTH
 from routes import register_blueprints
 from routes.admin_routes import admin_bp, get_admin_credentials, get_app_credentials
 from routes.auth_routes import auth_bp
+from routes.errors import register_error_pages
 from routes.index_routes import MAX_UPLOAD_BYTES
 from routes.trash_routes import purge_expired_quietly
 from setup import clock, setup_stg
@@ -103,6 +104,7 @@ def create_app() -> Flask:
     app.jinja_env.filters["short_date"] = clock.short_date
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
+    register_error_pages(app)
 
     # Behind N reverse proxies, take the client address and scheme from the
     # last N X-Forwarded-For / X-Forwarded-Proto entries, so the localhost

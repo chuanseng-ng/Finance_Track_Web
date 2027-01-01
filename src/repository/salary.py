@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from repository.common import Money, active_rows, year_of
+from repository.errors import InvalidEdit
 from setup import clock
 from setup.money import from_cents, to_cents
 from setup.setup_db import database_exists, get_db, read_db
@@ -26,31 +28,61 @@ class Salary:
     is_current: bool
 
 
+def day_before(day: str) -> str:
+    """The ISO date one day before ``day``."""
+    return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+
+
+def end_before_next(cur: sqlite3.Cursor, start: str, end: str = "") -> str:
+    """``end``, or the day before the next salary after ``start`` if earlier."""
+    following = cur.execute(
+        "SELECT MIN(start_date) FROM salary WHERE start_date > ?", (start,)
+    ).fetchone()[0]
+    if not following:
+        return end
+    last = day_before(following)
+    return min(end, last) if end else last
+
+
 def add_salary(
     start_date: str,
-    close_date: str,
     amount_sgd: Money,
     ori_amount: Money,
     currency: str,
     employer: str = "",
 ) -> None:
-    """Close any open-ended salary and insert a new open-ended one (atomically).
+    """Insert a salary from ``start_date`` and fit it between its neighbours.
 
-    Open-ended salaries get ``end_date = close_date``; the new row has an open
-    end (``''``).
+    The salary in force on that day now ends the day before. The new one runs
+    until the day before the next salary starts, or has an open end (``''``)
+    when it is the newest. Raises InvalidEdit if one already starts that day.
     """
     year_of(start_date)  # validates the date's year
     amount_cents = to_cents(amount_sgd)
     ori_cents = to_cents(ori_amount)
     with closing(get_db()) as conn:
-        conn.execute(
-            "UPDATE salary SET end_date = ? WHERE end_date = ''", (close_date,)
+        cur = conn.cursor()
+        if cur.execute(
+            "SELECT 1 FROM salary WHERE start_date = ?", (start_date,)
+        ).fetchone():
+            raise InvalidEdit("A salary already starts on that date. Edit it instead.")
+        cur.execute(
+            "UPDATE salary SET end_date = ? "
+            "WHERE start_date < ? AND (end_date = '' OR end_date >= ?)",
+            (day_before(start_date), start_date, start_date),
         )
-        conn.execute(
+        cur.execute(
             "INSERT INTO salary "
             "(start_date, end_date, amount, ori_amount, currency, employer) "
             "VALUES (?, ?, ?, ?, ?, ?)",
-            (start_date, "", amount_cents, ori_cents, currency, employer.strip()),
+            (
+                start_date,
+                end_before_next(cur, start_date),
+                amount_cents,
+                ori_cents,
+                currency,
+                employer.strip(),
+            ),
         )
         conn.commit()
 
@@ -124,3 +156,26 @@ def update_salary(
         )
         conn.commit()
         return cursor.rowcount > 0
+
+
+def delete_salary(salary_id: int) -> bool:
+    """Permanently delete a salary. False if no such row.
+
+    The salary that ended the day before it began takes over its period, so
+    removing a mistaken entry puts the earlier salary back in force.
+    """
+    if not database_exists():
+        return False
+    with closing(get_db()) as conn:
+        row = conn.execute(
+            "SELECT start_date, end_date FROM salary WHERE id = ?", (salary_id,)
+        ).fetchone()
+        if row is None:
+            return False
+        conn.execute("DELETE FROM salary WHERE id = ?", (salary_id,))
+        conn.execute(
+            "UPDATE salary SET end_date = ? WHERE end_date = ?",
+            (row[1], day_before(row[0])),
+        )
+        conn.commit()
+    return True

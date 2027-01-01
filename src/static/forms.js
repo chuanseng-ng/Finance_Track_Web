@@ -97,7 +97,24 @@
 
     applyRemembered(document);
 
+    // Show `message` above the form's buttons, where it stays until the next
+    // submit; an empty message clears it.
+    function showFormError(form, message) {
+        var el = form.querySelector('.ft-form-error');
+        if (!el) {
+            el = document.createElement('p');
+            el.className = 'ft-form-error text-danger small mb-2';
+            el.setAttribute('role', 'alert');
+            var submit = form.querySelector('button[type="submit"]');
+            var row = submit;
+            while (row.parentElement !== form) row = row.parentElement;
+            form.insertBefore(el, row);
+        }
+        el.textContent = message || '';
+    }
+
     window.FTForms = {
+        showFormError: showFormError,
         applyRemembered: applyRemembered,
         rememberItemCategory: rememberItemCategory
     };

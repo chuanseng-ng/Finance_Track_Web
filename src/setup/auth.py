@@ -6,9 +6,11 @@ import hmac
 import os
 from collections.abc import Callable
 
-from flask import abort, redirect, request, session, url_for
+from flask import abort, jsonify, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash
+
+from setup.login_security import current_path
 
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
 
@@ -108,11 +110,25 @@ def make_localhost_guard(
     return _guard
 
 
+SESSION_ENDED = (
+    "Your session ended, so nothing was saved. Reload the page to log in again."
+)
+
+
+def wants_json() -> bool:
+    """True for the pages' own fetch calls, which read a JSON reply."""
+    return request.is_json or request.headers.get("X-CSRFToken") is not None
+
+
 def require_login() -> ResponseReturnValue | None:
     """before_request: redirect to /login unless authenticated
     or on an exempt endpoint."""
     if request.endpoint in _EXEMPT_ENDPOINTS:
         return None
     if not session.get("logged_in"):
-        return redirect(url_for("auth.login", next=request.path))
+        if wants_json():
+            return jsonify({"success": False, "error": SESSION_ENDED}), 401
+        # Return to the same view after login; a POST-only URL can't be reopened.
+        target = current_path() if request.method in ("GET", "HEAD") else "/"
+        return redirect(url_for("auth.login", next=target))
     return None

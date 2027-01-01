@@ -126,3 +126,22 @@ def test_employer_migration_is_idempotent():
     cols = [r[1] for r in conn.execute("PRAGMA table_info(salary)")]
     assert cols.count("employer") == 1
     assert conn.execute("SELECT employer FROM salary").fetchone() == (None,)
+
+
+def test_delete_salary_reopens_the_one_before(logged_in_client):
+    seed_salary(logged_in_client, start_date=_ago(400), amount=4000)
+    seed_salary(logged_in_client, start_date=_ago(30), amount=5200)
+    mistaken = salary_repo.list_salaries()[0].id
+    assert f"/salary/{mistaken}/delete" in logged_in_client.get("/income").text
+    url = f"/salary/{mistaken}/delete"
+    assert logged_in_client.post(url, json={}).get_json()["success"] is True
+    (left,) = salary_repo.list_salaries()
+    assert left.is_current and left.end_date == ""
+    assert logged_in_client.post(url, json={}).status_code == 404
+
+
+def test_second_salary_on_the_same_day_is_refused(logged_in_client):
+    seed_salary(logged_in_client, start_date=_ago(30))
+    resp = seed_salary(logged_in_client, start_date=_ago(30))
+    assert resp.status_code == 400
+    assert "already starts on that date" in resp.get_json()["error"]

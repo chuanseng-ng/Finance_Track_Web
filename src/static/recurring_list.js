@@ -22,13 +22,14 @@
     }
 
     // Add a recurring expense; the page reloads to list it (an error shows
-    // as a toast and keeps what was typed).
+    // in the form and keeps what was typed).
     var addForm = document.getElementById('recurring-form');
     if (addForm) {
         addForm.addEventListener('submit', async function (e) {
             e.preventDefault();
             var submit = addForm.querySelector('button[type="submit"]');
             submit.disabled = true;
+            window.FTForms.showFormError(addForm, '');
             var val = function (id) { return document.getElementById(id).value; };
             var data = await fetchJSON('/add_recurring', {
                 method: 'POST',
@@ -48,7 +49,7 @@
             });
             submit.disabled = false;
             if (data.error || !data.message) {
-                window.FTUndo.showError(data.error || 'Request failed.');
+                window.FTForms.showFormError(addForm, data.error || 'Request failed.');
                 return;
             }
             window.location.reload();

@@ -256,6 +256,11 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   last Excel import, which `update_database_from_excel()` stamps in `schema_meta`
   (`last_import`, UTC, via `system.record_import()` inside its transaction), plus a
   backup hint.
+- **Error pages** (`routes/errors.py`): `register_error_pages()` answers every HTTP
+  error with `error.html`, or JSON for the pages' own fetch calls (`auth.wants_json()`:
+  a JSON body or an `X-CSRFToken` header). A page view that fails returns
+  `error_page(500)`, never JSON. `require_login` gives fetch calls a 401 with
+  `SESSION_ENDED`. Form errors go in the form: `FTForms.showFormError(form, message)`.
 - **Logging**: modules use `logging.getLogger(__name__)`; nothing configures logging at
   import time. `main.configure_logging()` (called by `create_app()`) runs
   `basicConfig(level=WARNING)` (a no-op if handlers exist) and sets the app's own
@@ -503,7 +508,9 @@ the data dir and the process uid/gid if it cannot be written.
   with each one's spend and progress bar for a month (this month for the current year,
   December for a past year, January for next year; `repository.budgets.progress()`, shared
   with the dashboard). A row's Edit button swaps the amount for an input (`budgets.js`);
-  `POST /budgets` upserts by category; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
+  `POST /budgets` upserts by category. `budgets.carry_over(year)` copies last
+  year's budgets into the current year once (on `GET /` and `GET /budgets`), only while
+  that year has none; the `schema_meta` key `budgets_carried_<year>` stops a repeat; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 
@@ -576,6 +583,10 @@ the data dir and the process uid/gid if it cannot be written.
   (`repository.salary.list_salaries()`, `is_current` = active today).
   `POST /salary/<id>/edit` changes amount, currency and employer only (re-converting to
   SGD); dates are fixed because each salary ends the day before the next starts.
+  `salary.add_salary()` keeps that chain for a backdated start too (`end_before_next()`,
+  shared with the Excel importer; a second salary on the same start date is a 400).
+  `POST /salary/<id>/delete` is permanent (no Undo): the salary that ended the day before
+  takes over the deleted one's end date.
   `salary.active_total()` prorates: each salary counts for the share of the month's days
   it is in force, so a mid-month raise blends the two.
 - **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`

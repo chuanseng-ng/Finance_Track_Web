@@ -141,3 +141,14 @@ def test_budgets_count_recurring_costs(logged_in_client):
     for path in ("/", "/budgets"):
         page = logged_in_client.get(path).get_data(as_text=True)
         assert "SGD 40.00 of 100.00 (40.0%)" in page, path
+
+
+@pytest.mark.parametrize("path", ["/", "/budgets"])
+def test_last_years_budgets_carry_over_with_a_notice(logged_in_client, path):
+    seed_budget(
+        logged_in_client, category="Food", monthly_amount=80, year=THIS_YEAR - 1
+    )
+    notice = f"Carried 1 budget over from {THIS_YEAR - 1}"
+    page = logged_in_client.get(path).get_data(as_text=True)
+    assert notice in page and "of 80.00" in page
+    assert notice not in logged_in_client.get(path).get_data(as_text=True)
