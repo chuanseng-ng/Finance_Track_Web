@@ -58,7 +58,7 @@
                 'yaxis.gridcolor': c.grid,
                 'xaxis.zerolinecolor': c.grid,
                 'yaxis.zerolinecolor': c.grid,
-                'font.family': '"Hanken Grotesk", system-ui, sans-serif'
+                'font.family': getComputedStyle(document.body).fontFamily
             });
             function traces(type) {
                 return (div.data || []).reduce(function (acc, trace, i) {
@@ -81,12 +81,17 @@
 
     function applyTheme(theme) {
         root.setAttribute('data-bs-theme', theme);
-        try {
-            localStorage.setItem('theme', theme);
-        } catch (e) { /* ignore */ }
         setIcon(theme);
         restylePlots(theme);
     }
+
+    // Until the user picks a theme with the button, follow the device's.
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        try {
+            if (localStorage.getItem('theme')) return;
+        } catch (err) { /* ignore */ }
+        applyTheme(e.matches ? 'dark' : 'light');
+    });
 
     // dashboard.js recolours charts it swaps in after a quick add.
     window.FTTheme = {
@@ -101,7 +106,11 @@
         var btn = document.getElementById('theme-toggle');
         if (btn) {
             btn.addEventListener('click', function () {
-                applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+                var theme = currentTheme() === 'dark' ? 'light' : 'dark';
+                try {
+                    localStorage.setItem('theme', theme);
+                } catch (e) { /* ignore */ }
+                applyTheme(theme);
             });
         }
     });

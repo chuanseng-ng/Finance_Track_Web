@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
+{% from "_macros.html" import date_text, currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Income{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
@@ -13,9 +13,9 @@
                         <p class="metric-value is-accent mb-1"><span class="metric-unit">SGD</span>{{ current.amount_sgd|money }}</p>
                         <p class="text-muted small mb-0" id="current-salary-details">
                             {%- if current.employer %}{{ current.employer }} · {% endif -%}
-                            since {{ current.start_date }}
-                            {%- if current.end_date %}, until {{ current.end_date }}{% endif -%}
-                            {%- if current.currency and current.currency != 'SGD' %} · {{ current.currency }} {{ (current.ori_amount or 0)|money }}{% endif %}
+                            since {{ date_text(current.start_date) }}
+                            {%- if current.end_date %}, until {{ date_text(current.end_date) }}{% endif -%}
+                            {%- if current.currency and current.currency != 'SGD' %} · <span data-ft-num>{{ current.currency }} {{ (current.ori_amount or 0)|money }}</span>{% endif %}
                         </p>
                         {% else %}
                         <p class="text-muted mb-0" id="current-salary-details">No salary is active today. Add one to see this month's balance on the dashboard.</p>
@@ -66,13 +66,13 @@
                             {%- if s.employer %}{{ s.employer }}{% else %}<span class="text-muted">Not set</span>{% endif %}
                             {%- if s.is_current %} <span class="badge text-bg-success">Current</span>{% endif -%}
                         </td>
-                        <td class="cell-nowrap">{{ s.start_date }}</td>
-                        <td class="cell-nowrap">{{ s.end_date or '—' }}</td>
+                        <td class="cell-nowrap">{{ date_text(s.start_date) }}</td>
+                        <td class="cell-nowrap">{{ date_text(s.end_date) if s.end_date else '—' }}</td>
                         <td class="cell-num">
                             {% if s.currency and s.currency != 'SGD' %}
-                            <span class="cell-sub">{{ (s.ori_amount or 0)|money }} {{ s.currency }}</span>
+                            <span class="cell-sub" data-ft-num>{{ (s.ori_amount or 0)|money }} {{ s.currency }}</span>
                             {% endif %}
-                            <span class="cell-sgd">SGD {{ s.amount_sgd|money }}</span>
+                            <span class="cell-sgd" data-ft-num>SGD {{ s.amount_sgd|money }}</span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit salary') }}

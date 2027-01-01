@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set needs_plotly = plot_html %}
-{% from "_macros.html" import chart_table %}
+{% from "_macros.html" import date_text, chart_table %}
 {% block title %}Custom Date Range{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
@@ -22,10 +22,10 @@
         {% if plot_html %}
         <div class="card">
             <div class="card-body">
-                <h2 class="h5 mb-3">Expenditure from <strong>{{ start_date }}</strong> to <strong>{{ end_date }}</strong></h2>
+                <h2 class="h5 mb-3">Expenditure from <strong>{{ date_text(start_date) }}</strong> to <strong>{{ date_text(end_date) }}</strong></h2>
                 <p class="text-muted small">Everyday expenses only. Recurring costs count per month, not per day.</p>
                 {{ plot_html|safe }}
-                <p class="ft-caption">{{ summary }}</p>
+                <p class="ft-caption" data-ft-num>{{ summary }}</p>
                 {{ chart_table('Month' if by_month else 'Date', rows) }}
             </div>
         </div>

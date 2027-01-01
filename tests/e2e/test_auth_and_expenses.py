@@ -133,7 +133,7 @@ def test_edit_expense_price_and_move_to_previous_year(logged_in_page: Page) -> N
     open_expenses(page, prev_year)
     moved = expense_row(page, "Coffee")
     expect(moved).to_have_count(1)
-    expect(moved.locator(".cell-date")).to_have_text(moved_date)
+    expect(moved.locator(".cell-date time")).to_have_attribute("datetime", moved_date)
     expect(moved.locator(".cell-price_sgd")).to_have_text("6.25")
 
 

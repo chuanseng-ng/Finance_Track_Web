@@ -455,7 +455,7 @@ the data dir and the process uid/gid if it cannot be written.
   `cdn.jsdelivr.net` (Bootstrap), `code.jquery.com`, `cdn.datatables.net` (admin grid);
   plotly.js is same-origin (`/vendor/plotly.min.js`). No `'unsafe-inline'`, no
   `'unsafe-eval'` (plotly.js draws scatter/pie charts without eval — verified by e2e).
-  `STYLE_CDN_ORIGINS` is `cdn.jsdelivr.net`, `cdn.datatables.net`, `fonts.googleapis.com`.
+  `STYLE_CDN_ORIGINS` is `cdn.jsdelivr.net`, `cdn.datatables.net`.
 - **Adding styles**: classes in `static/css/app.css`, never `style=` attributes or
   un-nonced `<style>` (both blocked). A value known only at render time goes in a
   `data-*` attribute and is applied by the page's static JS through the CSSOM
@@ -476,6 +476,13 @@ the data dir and the process uid/gid if it cannot be written.
   `charts.spending_summary(rows)` as caption and `chart_table(label, rows)`
   (`_macros.html`) below it. Pass every day or month, spent or not; give other figures
   an `alt=` in `figure_html()`.
+- **Visitor formats** (`static/locale.js`): the server writes ISO dates and `1,234.56`;
+  the script rewrites them for `navigator.language`. Dates go through the `date_text()`
+  macro; numbers are picked up in `.cell-num`, `.metric-value` and `[data-ft-num]` (only
+  on text the app wrote, never user text). `FTLocale.apply(node)` after swapping markup.
+- **Font and theme**: Hanken Grotesk is served from `static/fonts` (`@font-face` in
+  `app.css`; no Google Fonts request). The theme follows `prefers-color-scheme` until the
+  toggle stores a choice. Form-field borders use `--ft-border-input` (3:1 contrast).
 - **Page structure**: one `<h1>` per page (looks come from `.h2`/`.h3` classes), content in
   `<main id="main" tabindex="-1">` (skip-link target), a label or `aria-label` per field;
   `tests/routes/test_accessibility.py` checks every page.

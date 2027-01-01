@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import category_field, category_select, currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
+{% from "_macros.html" import date_text, category_field, category_select, currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Recurring Expenses{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
@@ -61,16 +61,16 @@
                         data-price="{{ row[6] }}"
                         data-currency="{{ row[7] }}"
                         data-price_sgd="{{ row[8] }}">
-                        <td class="cell-start_date cell-nowrap">{{ row[1] }}</td>
-                        <td class="cell-end_date cell-nowrap">{{ row[2] or '—' }}</td>
+                        <td class="cell-start_date cell-nowrap">{{ date_text(row[1]) }}</td>
+                        <td class="cell-end_date cell-nowrap">{{ date_text(row[2]) if row[2] else '—' }}</td>
                         <td class="cell-category">{{ row[3] }}</td>
                         <td class="cell-item cell-wide">{{ row[4] }}</td>
                         <td class="cell-location">{{ row[5] }}</td>
                         <td class="cell-amount cell-num">
                             {% if row[7] != 'SGD' %}
-                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span></span>
+                            <span class="cell-original cell-sub"><span class="cell-price" data-ft-num>{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span></span>
                             {% endif %}
-                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ row[8]|money }}</span>/mo</span>
+                            <span class="cell-sgd">SGD <span class="cell-price_sgd" data-ft-num>{{ row[8]|money }}</span>/mo</span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit recurring expense') }}

@@ -30,6 +30,7 @@
             } catch (e) {
                 return;
             }
+            fig.layout.separators = window.FTLocale.separators;
             window.Plotly.newPlot(div, fig.data, fig.layout, fig.config);
         });
     }
