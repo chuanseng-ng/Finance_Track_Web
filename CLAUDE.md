@@ -309,13 +309,27 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   name and icons), and uses the SVG as the navbar mark (`.brand-icon`); `README.md`
   shows it too. Change the SVG, then re-export the PNGs at the same sizes
   (`tests/routes/test_app_icon.py` checks the manifest sizes).
-- **Design system** (`src/static/css/app.css`): a "refined-fintech" theme layered on
+- **Design system** (`src/static/css/app.css`): a "statement" theme layered on
   Bootstrap. It defines `--ft-*` design tokens (color, shadow, radii) per theme, keyed
   on `data-bs-theme` (light/dark), then re-points Bootstrap's own `--bs-*` variables
   (e.g. `--bs-primary`, `--bs-success`, `--bs-body-bg`, fonts) at those tokens so
-  existing utility classes inherit the brand with no markup churn. Palette: slate/ink
-  base with a single emerald accent (`#059669` light / `#34d399` dark); Space Grotesk
-  display + Inter body; tabular-figure hero metrics (`.metric-label` / `.metric-value`).
+  existing utility classes inherit the brand with no markup churn. Palette: cool paper
+  background, ink text, one deep petrol accent (`#0b5d73` light / `#6cc4d1` dark),
+  `--ft-positive` / `--ft-danger` for money left / overspent; one typeface, Hanken
+  Grotesk, with tabular figures everywhere. Panels (`.card`) are flat with a hairline
+  border (no shadow, no hover lift); list tables sit in a panel
+  (`.table-responsive:has(> .ft-table)`); row icon buttons are quiet until hovered;
+  labels are sentence case (no all-caps). The dashboard opens with `.ft-statement`: the
+  month's spending as the one large, light figure (`.ft-lead .metric-value`), and
+  "Left from salary" with a salary-used bar (`.ft-meter`, fed by `monthly_income`).
+  Money on screen goes through the Jinja filter `money` (`setup/money.py:format_money`,
+  `4,626.20`); values JS or forms read back (`data-*`, input values) stay plain
+  `"%.2f"`. `short_date` (`setup/clock.py`) shows `31 Dec` in month-scoped lists. The
+  dark-mode toggle is an icon button (`.ft-theme-toggle`, moon/sun SVGs shown by CSS;
+  `theme.js` sets `aria-pressed`). Chart colours: `charts._CATEGORY_COLOURS` is a
+  colour-blind-checked 10-colour palette; `figure_html(fig, modebar=False)` hides
+  Plotly's toolbar (the dashboard donut); `theme.js` also sets the chart font and the
+  donut's slice-gap colour per theme.
   Add classes/tokens here: inline `style=` attributes are blocked by the CSP
   (`style-src-attr 'none'`). Every data table carries `.ft-table` and marks its cells
   with the shared helpers: `cell-nowrap` (dates, codes), `cell-num` (money/ids:

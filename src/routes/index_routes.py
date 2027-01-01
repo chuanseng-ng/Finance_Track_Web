@@ -142,14 +142,16 @@ def index() -> ResponseReturnValue:
             )
             fig.update_layout(
                 PIE_LAYOUT,
-                title="Spending by Category",
-                margin=dict(t=40, b=0, l=0, r=0),
+                margin=dict(t=8, b=8, l=8, r=8),
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                height=320,
+                height=260,
             )
-            category_chart_html = figure_html(fig)
+            # The list beside the donut names every slice, so the slices
+            # carry only their share.
+            fig.update_traces(textinfo="percent")
+            category_chart_html = figure_html(fig, modebar=False)
         else:
             category_chart_html = None
 
@@ -194,6 +196,7 @@ def index() -> ResponseReturnValue:
             "index.html",
             monthly_spending=total_month_spend,
             monthly_balance=total_month_balance,
+            monthly_income=month_salary,
             datetime=datetime,
             category_chart_html=category_chart_html,
             budget_progress=budget_progress,

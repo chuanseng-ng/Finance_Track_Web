@@ -77,3 +77,13 @@ def rows_money_to_dollars(
                 new_row[i] = from_cents(new_row[i])
         out.append(new_row)
     return out
+
+
+def format_money(value: float | int | None) -> str:
+    """Return a dollar amount for display: ``4626.2`` -> ``"4,626.20"``.
+
+    The Jinja filter ``money``. Thousands are grouped so large totals read at
+    a glance; ``None`` shows as ``0.00``. Only for display: values that JS or
+    a form reads back (``data-*`` attributes, input values) stay plain.
+    """
+    return f"{value or 0:,.2f}"

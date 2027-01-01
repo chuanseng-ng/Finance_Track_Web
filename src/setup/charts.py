@@ -40,12 +40,13 @@ def _css_size(value: Any) -> str:
     return "100%"
 
 
-def figure_html(fig: go.Figure) -> Markup:
+def figure_html(fig: go.Figure, *, modebar: bool = True) -> Markup:
     """Return markup that renders *fig* through ``static/plots.js``.
 
     The ``<div>`` sizing follows ``fig.to_html(full_html=False)``: the layout's
     (or template's) width/height in px, else ``100%``. The chart is responsive,
-    as with ``to_html``.
+    as with ``to_html``. ``modebar=False`` hides Plotly's toolbar (zoom,
+    download), for small charts where it would only cover the figure.
     """
     fig_dict = fig.to_dict()
     layout: dict[str, Any] = fig_dict.get("layout", {})
@@ -54,9 +55,18 @@ def figure_html(fig: go.Figure) -> Markup:
     height = _css_size(layout.get("height", template_layout.get("height")))
 
     div_id = f"plot-{uuid.uuid4()}"
+    config: dict[str, Any] = {
+        "responsive": True,
+        "displaylogo": False,
+        "displayModeBar": "hover" if modebar else False,
+    }
     payload = (
-        '{"data":%s,"layout":%s,"config":{"responsive":true}}'
-        % (to_json_plotly(fig_dict.get("data", [])), to_json_plotly(layout))
+        '{"data":%s,"layout":%s,"config":%s}'
+        % (
+            to_json_plotly(fig_dict.get("data", [])),
+            to_json_plotly(layout),
+            to_json_plotly(config),
+        )
     ).translate(_SCRIPT_SAFE)
     return Markup(
         '<div id="{id}" class="plotly-graph-div" data-ft-plot="{id}-data"'
@@ -65,20 +75,23 @@ def figure_html(fig: go.Figure) -> Markup:
     ).format(id=div_id, h=height, w=width, payload=Markup(payload))
 
 
-# Plotly's default qualitative colours. A category keeps one colour across
-# its everyday and recurring slices; which colour it gets is chosen so that
-# no two neighbouring slices share one (see :func:`category_colours`).
+# Category colours: a categorical palette checked for colour-blind and
+# normal-vision separation between neighbouring colours (the first eight are
+# a validated reference order; the last two extend it, also checked). A
+# category keeps one colour across its everyday and recurring slices; which
+# colour it gets is chosen so that no two neighbouring slices share one (see
+# :func:`category_colours`).
 _CATEGORY_COLOURS = (
-    "#636efa",
-    "#EF553B",
-    "#00cc96",
-    "#ab63fa",
-    "#FFA15A",
-    "#19d3f3",
-    "#FF6692",
-    "#B6E880",
-    "#FF97FF",
-    "#FECB52",
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "#ec4647",
+    "#0aa5c2",
+    "#a8651e",
 )
 
 RECURRING_SUFFIX = " (recurring)"
@@ -200,7 +213,7 @@ def category_pie(
     return go.Pie(
         labels=labels,
         values=values,
-        hole=0.4,
+        hole=0.58,
         sort=False,
         # Percentages inside the slices only: outside labels for many small
         # slices squeeze the donut. Layouts set ``uniformtext`` (see
@@ -210,8 +223,11 @@ def category_pie(
         customdata=hover,
         # "overlay" keeps the slice's solid colour under light stripes, so
         # its label stays readable.
+        # A thin line in the card's colour parts the slices (theme.js
+        # repaints it for dark mode).
         marker={
             "colors": colours,
+            "line": {"color": "#ffffff", "width": 2},
             "pattern": {
                 "shape": patterns,
                 "fillmode": "overlay",

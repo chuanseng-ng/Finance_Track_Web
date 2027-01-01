@@ -38,7 +38,7 @@ def test_plot_expenditure_does_not_inline_plotly(logged_in_client):
     assert len(response.data) < 200_000
     assert response.data.count(_PLOTLY_URL) == 1
     assert b"cdn.plot.ly" not in response.data
-    assert b"#059669" in response.data
+    assert b"#0b5d73" in response.data
 
 
 def test_category_breakdown_loads_vendor_plotly(logged_in_client):

@@ -28,7 +28,7 @@ def test_add_and_edit_salary(logged_in_page: Page) -> None:
 
     row = page.locator("#salary-table tbody tr", has_text="Globex E2E")
     expect(row).to_contain_text("Current")
-    expect(row).to_contain_text("SGD 6100.00")
+    expect(row).to_contain_text("SGD 6,100.00")
     expect(page.locator("#current-salary-details")).to_contain_text("Globex E2E")
 
     row.get_by_role("button", name="Edit").click()
@@ -39,7 +39,7 @@ def test_add_and_edit_salary(logged_in_page: Page) -> None:
     modal.locator("#edit-amount").fill("6200")
     modal.get_by_role("button", name="Save").click()
     row = page.locator("#salary-table tbody tr", has_text="Globex Corp E2E")
-    expect(row).to_contain_text("SGD 6200.00")
+    expect(row).to_contain_text("SGD 6,200.00")
 
 
 def test_add_salary_error_shows_toast(logged_in_page: Page) -> None:

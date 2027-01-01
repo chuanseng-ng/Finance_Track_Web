@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 # Design-system accent (--ft-accent in static/css/app.css, light theme).
-ACCENT_COLOR = "#059669"
+ACCENT_COLOR = "#0b5d73"
 
 
 @plot_bp.route("/plot_expenditure")

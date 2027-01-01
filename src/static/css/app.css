@@ -1,5 +1,5 @@
 /*
- * Finance Track — refined-fintech design system.
+ * Finance Track — "statement" design system.
  *
  * Layered on top of Bootstrap 5.3 (loaded first). The strategy:
  *   1. Define our own `--ft-*` design tokens per theme (light/dark), keyed on
@@ -8,7 +8,12 @@
  *      utility classes (btn-success, bg-success, text-muted, links, …) inherit
  *      the brand with no markup churn.
  *   3. Add a thin layer of component overrides for the pieces that need a
- *      distinct, deliberate look (navbar, cards, forms, tables, metrics).
+ *      distinct, deliberate look (navbar, panels, forms, tables, figures).
+ *
+ * The idea: a calm, precise bank statement. Cool paper, ink text, one deep
+ * petrol accent, flat panels parted by hairlines (no floating cards), and
+ * money set in tabular figures. The one loud element is the month's spending,
+ * set large and light at the top of the dashboard.
  */
 
 /* ----------------------------------------------------------------------------
@@ -16,46 +21,59 @@
  * ------------------------------------------------------------------------- */
 :root,
 [data-bs-theme="light"] {
-    --ft-bg: #f6f7f9;
+    --ft-bg: #f3f5f4;
     --ft-surface: #ffffff;
-    --ft-surface-2: #f1f3f5;
-    --ft-text: #0f172a;
-    --ft-muted: #64748b;
-    --ft-border: #e5e7eb;
-    --ft-accent: #059669;
-    --ft-accent-hover: #047857;
-    --ft-accent-rgb: 5, 150, 105;
+    --ft-surface-2: #eef1f0;
+    --ft-text: #15202b;
+    --ft-muted: #5c6873;
+    --ft-border: #dde2e0;
+    --ft-border-strong: #c3cbc9;
+    --ft-accent: #0b5d73;
+    --ft-accent-hover: #084a5c;
+    --ft-accent-rgb: 11, 93, 115;
+    --ft-accent-soft: #e3eff1;
     --ft-accent-contrast: #ffffff;
-    --ft-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
-    --ft-shadow-lg: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 40px rgba(15, 23, 42, 0.12);
+    --ft-positive: #1e7f5c;
+    --ft-danger: #b3412f;
+    --ft-danger-rgb: 179, 65, 47;
+    --ft-warning: #a86a00;
+    --ft-shadow-lg: 0 8px 28px rgba(21, 32, 43, 0.12), 0 1px 3px rgba(21, 32, 43, 0.08);
 }
 
 [data-bs-theme="dark"] {
-    --ft-bg: #0b1120;
-    --ft-surface: #111827;
-    --ft-surface-2: #1a2233;
-    --ft-text: #e5e7eb;
-    --ft-muted: #94a3b8;
-    --ft-border: rgba(255, 255, 255, 0.08);
-    --ft-accent: #34d399;
-    --ft-accent-hover: #6ee7b7;
-    --ft-accent-rgb: 52, 211, 153;
-    --ft-accent-contrast: #062014;
-    --ft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.4);
-    --ft-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.55);
+    --ft-bg: #0e1317;
+    --ft-surface: #161c21;
+    --ft-surface-2: #1d252b;
+    --ft-text: #e7ebe9;
+    --ft-muted: #97a3aa;
+    --ft-border: #2a3339;
+    --ft-border-strong: #3a454c;
+    --ft-accent: #6cc4d1;
+    --ft-accent-hover: #93d6e0;
+    --ft-accent-rgb: 108, 196, 209;
+    --ft-accent-soft: #15333a;
+    --ft-accent-contrast: #06262d;
+    --ft-positive: #5cc59a;
+    --ft-danger: #ee7a6a;
+    --ft-danger-rgb: 238, 122, 106;
+    --ft-warning: #e3a33b;
+    --ft-shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
-/* Shared radii (theme-independent). */
+/* Shared radii and type (theme-independent). */
 :root {
-    --ft-radius: 14px;
-    --ft-radius-sm: 10px;
+    --ft-radius: 12px;
+    --ft-radius-sm: 8px;
     --ft-radius-pill: 999px;
+    --ft-font: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 /* ----------------------------------------------------------------------------
  * Bootstrap variable re-mapping (applies to both themes via the tokens above)
  * ------------------------------------------------------------------------- */
-:root {
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
     --bs-body-bg: var(--ft-bg);
     --bs-body-color: var(--ft-text);
     --bs-emphasis-color: var(--ft-text);
@@ -63,56 +81,75 @@
     --bs-tertiary-color: var(--ft-muted);
     --bs-border-color: var(--ft-border);
     --bs-border-radius: var(--ft-radius-sm);
+    --bs-secondary-bg: var(--ft-surface-2);
+    --bs-tertiary-bg: var(--ft-surface-2);
 
     --bs-primary: var(--ft-accent);
     --bs-primary-rgb: var(--ft-accent-rgb);
-    --bs-success: var(--ft-accent);
-    --bs-success-rgb: var(--ft-accent-rgb);
+    --bs-success: var(--ft-positive);
+    --bs-danger: var(--ft-danger);
+    --bs-danger-rgb: var(--ft-danger-rgb);
+    --bs-warning: var(--ft-warning);
 
     --bs-link-color: var(--ft-accent);
     --bs-link-color-rgb: var(--ft-accent-rgb);
     --bs-link-hover-color: var(--ft-accent-hover);
+    --bs-link-hover-color-rgb: var(--ft-accent-rgb);
 
-    --bs-font-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bs-font-sans-serif: var(--ft-font);
+    --bs-body-font-family: var(--ft-font);
 }
 
 /* ----------------------------------------------------------------------------
  * Base / typography
  * ------------------------------------------------------------------------- */
 body {
-    font-family: var(--bs-font-sans-serif);
+    font-family: var(--ft-font);
+    font-size: 0.9375rem;
+    line-height: 1.5;
     background-color: var(--ft-bg);
-    /* Subtle atmosphere — a faint accent glow anchored top-right. */
-    background-image: radial-gradient(
-        1000px 560px at 100% -8%,
-        rgba(var(--ft-accent-rgb), 0.07),
-        transparent 60%
-    );
-    background-attachment: fixed;
-    background-repeat: no-repeat;
     color: var(--ft-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 h1, h2, h3, h4, h5, h6,
 .card-title,
-.navbar-brand,
-.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
-    font-family: "Space Grotesk", var(--bs-font-sans-serif);
-    letter-spacing: -0.015em;
+.navbar-brand {
+    font-family: var(--ft-font);
     font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ft-text);
+}
+
+/* Page titles ("Expense List", "Budgets", …): the first heading of a page. */
+main > h2:first-child,
+main > h3:first-child,
+main > .d-flex:first-child h3,
+main > .d-flex:first-child h2 {
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
 }
 
 h3 {
     margin-bottom: 1rem;
-    font-weight: 700;
 }
 
-.display-6 {
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
+a {
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 1px;
+}
+
+main.container {
+    padding-bottom: 3rem;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ft-accent);
+    outline-offset: 2px;
 }
 
 /* ----------------------------------------------------------------------------
@@ -121,16 +158,19 @@ h3 {
 .navbar {
     background-color: var(--ft-surface);
     border-bottom: 1px solid var(--ft-border);
-    box-shadow: var(--ft-shadow);
-    backdrop-filter: saturate(140%) blur(6px);
+    padding-top: 0;
+    padding-bottom: 0;
+    min-height: 3.75rem;
 }
 
 .navbar .navbar-brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    color: var(--ft-text);
+    gap: 0.6rem;
+    font-size: 1.0625rem;
     font-weight: 700;
+    letter-spacing: -0.015em;
+    padding: 0.85rem 0;
 }
 
 /* The app icon (static/icons/icon.svg) as the navbar mark. */
@@ -140,215 +180,280 @@ h3 {
 }
 
 .navbar .nav-link {
+    position: relative;
     color: var(--ft-muted);
     font-weight: 500;
-    padding: 0.4rem 0.75rem;
-    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    border-radius: 6px;
     transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .navbar .nav-link:hover,
-.navbar .nav-link:focus {
+.navbar .nav-link:focus-visible {
+    color: var(--ft-text);
+    background-color: var(--ft-surface-2);
+}
+
+.navbar .nav-link.active,
+.navbar .nav-link.show {
     color: var(--ft-text);
 }
 
-.navbar .nav-link.active {
-    color: var(--ft-accent);
-    background-color: rgba(var(--ft-accent-rgb), 0.1);
+/* Wide screens: the current page is underlined by a bar that sits on the
+ * navbar's bottom edge, like a tab. */
+@media (min-width: 992px) {
+    .navbar .nav-link.active::after {
+        content: "";
+        position: absolute;
+        left: 0.7rem;
+        right: 0.7rem;
+        bottom: -0.7rem;
+        height: 2px;
+        border-radius: 2px;
+        background-color: var(--ft-accent);
+    }
+
+    .navbar .nav-link.dropdown-toggle.active::after {
+        right: 1.6rem;
+        border: 0;
+        margin: 0;
+        width: auto;
+        vertical-align: 0;
+    }
+}
+
+/* Phones: the open menu is a plain list; the current page gets an accent bar. */
+@media (max-width: 991.98px) {
+    .navbar-collapse {
+        border-top: 1px solid var(--ft-border);
+        padding: 0.5rem 0 0.85rem;
+    }
+
+    .navbar .nav-link.active {
+        background-color: var(--ft-accent-soft);
+        box-shadow: inset 3px 0 0 var(--ft-accent);
+    }
+}
+
+.navbar-toggler {
+    border: 1px solid var(--ft-border);
+    padding: 0.35rem 0.55rem;
+}
+
+.navbar-toggler:focus {
+    box-shadow: 0 0 0 2px rgba(var(--ft-accent-rgb), 0.35);
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--ft-surface);
+    --bs-dropdown-border-color: var(--ft-border);
+    --bs-dropdown-link-color: var(--ft-text);
+    --bs-dropdown-link-hover-bg: var(--ft-surface-2);
+    --bs-dropdown-link-hover-color: var(--ft-text);
+    --bs-dropdown-link-active-bg: var(--ft-accent-soft);
+    --bs-dropdown-link-active-color: var(--ft-text);
+    border-radius: var(--ft-radius-sm);
+    box-shadow: var(--ft-shadow-lg);
+    padding: 0.35rem;
+}
+
+.dropdown-item {
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+}
+
+/* Dark-mode toggle: an icon button; CSS shows the moon in light mode and the
+ * sun in dark mode (theme.js keeps aria-pressed in step). */
+.ft-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: var(--ft-muted);
+    background: transparent;
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius-sm);
+}
+
+.ft-theme-toggle:hover {
+    color: var(--ft-text);
+    background-color: var(--ft-surface-2);
+}
+
+.ft-theme-toggle .ft-icon-sun,
+[data-bs-theme="dark"] .ft-theme-toggle .ft-icon-moon {
+    display: none;
+}
+
+[data-bs-theme="dark"] .ft-theme-toggle .ft-icon-sun {
+    display: inline;
 }
 
 /* ----------------------------------------------------------------------------
- * Cards
+ * Panels (Bootstrap cards): flat, hairline border, no lift.
  * ------------------------------------------------------------------------- */
 .card {
+    --bs-card-bg: var(--ft-surface);
+    --bs-card-border-color: var(--ft-border);
     background-color: var(--ft-surface);
     border: 1px solid var(--ft-border);
     border-radius: var(--ft-radius);
-    box-shadow: var(--ft-shadow);
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.card:hover {
-    box-shadow: var(--ft-shadow-lg);
-    transform: translateY(-2px);
+    box-shadow: none;
 }
 
 .card-body {
-    padding: 1.5rem;
+    padding: 1.35rem 1.5rem;
 }
 
 .card-title {
-    font-size: 1.05rem;
+    font-size: 1rem;
+    font-weight: 600;
     margin-bottom: 1rem;
 }
 
+/* A panel heading with a link or action on the right. */
+.ft-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.ft-panel-head .card-title {
+    margin-bottom: 0;
+}
+
+.ft-panel-head a {
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
 /* ----------------------------------------------------------------------------
- * Hero metrics (dashboard)
+ * Figures (money headlines)
  * ------------------------------------------------------------------------- */
 .metric-label {
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: 600;
+    font-size: 0.875rem;
+    font-weight: 500;
     color: var(--ft-muted);
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.2rem;
 }
 
 .metric-value {
-    font-family: "Space Grotesk", var(--bs-font-sans-serif);
-    font-size: 2.1rem;
-    font-weight: 700;
+    font-size: 1.875rem;
+    font-weight: 500;
     letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.15;
     margin-bottom: 0.5rem;
 }
 
 .metric-value .metric-unit {
-    font-size: 0.95rem;
-    font-weight: 600;
+    font-size: 0.5em;
+    font-weight: 500;
+    letter-spacing: 0;
     color: var(--ft-muted);
-    margin-right: 0.25rem;
+    margin-right: 0.35em;
+    vertical-align: 0.5em;
 }
 
 .metric-value.is-accent {
-    color: var(--ft-accent);
+    color: var(--ft-positive);
+}
+
+.metric-value.is-negative {
+    color: var(--ft-danger);
 }
 
 /* ----------------------------------------------------------------------------
- * Buttons
+ * Dashboard: the statement header
  * ------------------------------------------------------------------------- */
-.btn {
-    font-weight: 600;
-    border-radius: var(--ft-radius-sm);
-    padding: 0.5rem 1rem;
+.ft-statement {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0;
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius);
+    margin-bottom: 1.5rem;
 }
 
-.btn-sm {
-    border-radius: 8px;
+.ft-statement > * {
+    padding: 1.5rem 1.75rem;
+    min-width: 0;
 }
 
-.btn-success,
-.btn-primary {
-    background-color: var(--ft-accent);
-    border-color: var(--ft-accent);
-    color: var(--ft-accent-contrast);
+.ft-statement > * + * {
+    border-left: 1px solid var(--ft-border);
 }
 
-.btn-success:hover,
-.btn-success:focus,
-.btn-primary:hover,
-.btn-primary:focus {
-    background-color: var(--ft-accent-hover);
-    border-color: var(--ft-accent-hover);
-    color: var(--ft-accent-contrast);
+/* The month's spending: the one large figure in the app. */
+.ft-statement .ft-lead .metric-value {
+    font-size: clamp(2.5rem, 6vw, 3.75rem);
+    font-weight: 300;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    margin: 0.35rem 0 1rem;
 }
 
-.btn-outline-primary,
-.btn-outline-success {
-    color: var(--ft-accent);
-    border-color: var(--ft-accent);
-}
-
-.btn-outline-primary:hover,
-.btn-outline-success:hover {
-    background-color: var(--ft-accent);
-    border-color: var(--ft-accent);
-    color: var(--ft-accent-contrast);
-}
-
-.btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 0.2rem rgba(var(--ft-accent-rgb), 0.35);
-}
-
-/* ----------------------------------------------------------------------------
- * Forms
- * ------------------------------------------------------------------------- */
-.form-label {
-    font-size: 0.875rem;
+.ft-statement .ft-lead .metric-unit {
+    font-size: 0.32em;
     font-weight: 500;
+    vertical-align: 1.55em;
+}
+
+.ft-statement .ft-side .metric-value {
+    margin-bottom: 0.9rem;
+}
+
+/* Salary used: a slim bar with the figures under it. */
+.ft-meter {
+    margin-bottom: 0.9rem;
+}
+
+.ft-meter .progress {
+    height: 6px;
+    margin-bottom: 0.45rem;
+}
+
+.ft-meter-figures {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--ft-muted);
-    margin-bottom: 0.35rem;
+    font-variant-numeric: tabular-nums;
 }
 
-.form-control,
-.form-select {
-    background-color: var(--ft-surface);
-    border-color: var(--ft-border);
-    color: var(--ft-text);
-    border-radius: var(--ft-radius-sm);
-    padding: 0.55rem 0.85rem;
-}
+@media (max-width: 767.98px) {
+    .ft-statement {
+        grid-template-columns: minmax(0, 1fr);
+    }
 
-/* Keep select text clear of the drop-down arrow (the padding above would
- * otherwise override Bootstrap's room for it). */
-.form-select {
-    padding-right: 2.25rem;
-}
+    .ft-statement > * {
+        padding: 1.25rem 1.25rem;
+    }
 
-.form-control::placeholder {
-    color: var(--ft-muted);
-    opacity: 0.7;
-}
-
-.form-control:focus,
-.form-select:focus {
-    background-color: var(--ft-surface);
-    border-color: var(--ft-accent);
-    color: var(--ft-text);
-    box-shadow: 0 0 0 0.2rem rgba(var(--ft-accent-rgb), 0.2);
-}
-
-.form-control:disabled,
-.form-control[readonly] {
-    background-color: var(--ft-surface-2);
-    color: var(--ft-muted);
-}
-
-.form-text {
-    color: var(--ft-muted);
-}
-
-/* ----------------------------------------------------------------------------
- * Tables
- * ------------------------------------------------------------------------- */
-.table {
-    --bs-table-bg: var(--ft-surface);
-    --bs-table-color: var(--ft-text);
-    color: var(--ft-text);
-}
-
-/* Neutralise Bootstrap's heavy green header into a quiet, uppercase header
- * row that fits the system (templates use `thead.table-success`). */
-.table-success {
-    --bs-table-bg: var(--ft-surface-2);
-    --bs-table-color: var(--ft-muted);
-}
-
-.table > thead th {
-    font-size: 0.74rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--ft-muted);
-    border-bottom: 1px solid var(--ft-border);
-}
-
-.table > :not(caption) > * > * {
-    border-bottom-color: var(--ft-border);
+    .ft-statement > * + * {
+        border-left: 0;
+        border-top: 1px solid var(--ft-border);
+    }
 }
 
 /* Dashboard spending breakdown: label left, SGD amount right-aligned. */
 .ft-breakdown {
     color: var(--ft-muted);
     font-variant-numeric: tabular-nums;
+    max-width: 30rem;
 }
 
 .ft-breakdown-row {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
+    padding: 0.2rem 0;
 }
 
 .ft-breakdown-row dt {
@@ -358,6 +463,7 @@ h3 {
 .ft-breakdown-row dd {
     margin: 0;
     white-space: nowrap;
+    color: var(--ft-text);
 }
 
 .ft-breakdown-row.is-sub {
@@ -365,24 +471,50 @@ h3 {
     font-size: 0.92em;
 }
 
-.ft-breakdown-row.is-sub dt {
+.ft-breakdown-row.is-sub dt,
+.ft-breakdown-row.is-sub dd {
     font-weight: 400;
+    color: var(--ft-muted);
 }
 
-/* Dashboard: category totals under the donut, in the donut's colours (the
- * swatch colour comes from data-ft-color, set by dashboard.js). */
+/* Dashboard: the donut with its category list beside it (below on phones). */
+.ft-where {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: center;
+}
+
+@media (max-width: 575.98px) {
+    .ft-where {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
+    }
+}
+
+/* Category totals in the donut's colours (the swatch colour comes from
+ * data-ft-color, set by dashboard.js). */
+.ft-legend {
+    margin: 0;
+}
+
 .ft-legend-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.1rem 0;
+    gap: 0.6rem;
+    padding: 0.32rem 0;
+    border-bottom: 1px solid var(--ft-border);
+}
+
+.ft-legend-row:last-child {
+    border-bottom: 0;
 }
 
 .ft-legend-swatch {
     flex: 0 0 auto;
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 3px;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 2px;
     background-color: var(--ft-muted);
 }
 
@@ -397,46 +529,107 @@ h3 {
     white-space: nowrap;
 }
 
+.ft-caption {
+    font-size: 0.8125rem;
+    color: var(--ft-muted);
+    margin: 0.85rem 0 0;
+}
+
 /* Budget figures ("SGD 155.57 of 150.00 (103.7%)"), right-aligned beside
  * the category name. */
 .ft-figures {
     font-variant-numeric: tabular-nums;
     text-align: right;
+    color: var(--ft-muted);
 }
 
-/* Dashboard month switcher: < December 2026 > */
+/* Dashboard budgets: name and figures on one line, the bar under them. */
+.ft-budget-row {
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--ft-border);
+}
+
+.ft-budget-row:first-of-type {
+    padding-top: 0;
+}
+
+.ft-budget-row:last-of-type {
+    border-bottom: 0;
+}
+
+.ft-budget-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    font-size: 0.875rem;
+    margin-bottom: 0.4rem;
+}
+
+.ft-budget-line > span:first-child {
+    font-weight: 500;
+}
+
+/* Dashboard month switcher: ‹ December 2026 › */
 .ft-month-nav {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin-bottom: 1.25rem;
 }
 
 .ft-month-nav .ft-icon-btn {
-    width: 2.1rem;
-    height: 2.1rem;
-    font-size: 1.25rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.35rem;
+    color: var(--ft-muted);
+    border: 1px solid var(--ft-border);
+    background-color: var(--ft-surface);
+}
+
+.ft-month-nav .ft-icon-btn:hover {
+    color: var(--ft-text);
+    border-color: var(--ft-border-strong);
+    background-color: var(--ft-surface);
+}
+
+.ft-month-nav .ft-icon-btn.disabled {
+    opacity: 0.4;
 }
 
 .ft-month-title {
-    margin: 0;
-    font-size: 1.5rem;
-    min-width: 11ch;
-    text-align: center;
+    margin: 0 0.35rem;
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
 }
 
-/* Dashboard: the month's recent expenses. */
+.ft-month-nav .ft-back {
+    margin-left: auto;
+    font-size: 0.875rem;
+}
+
+/* Dashboard: the month's recent expenses, as statement lines. */
 .ft-recent-row {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 4.25rem minmax(0, 1fr) auto;
     align-items: baseline;
     gap: 0.75rem;
-    padding: 0.5rem 0;
+    padding: 0.6rem 0;
     border-bottom: 1px solid var(--ft-border);
 }
 
 .ft-recent-row:last-child {
     border-bottom: 0;
+}
+
+.ft-recent-date {
+    color: var(--ft-muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
 }
 
 .ft-recent-main {
@@ -451,7 +644,7 @@ h3 {
 
 .ft-recent-meta {
     display: block;
-    font-size: 0.85em;
+    font-size: 0.8125rem;
     color: var(--ft-muted);
 }
 
@@ -459,11 +652,13 @@ h3 {
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    font-weight: 500;
 }
 
 .ft-recent-amount .cell-sub {
     display: block;
     font-size: 0.8em;
+    font-weight: 400;
     color: var(--ft-muted);
 }
 
@@ -479,7 +674,8 @@ h3 {
     background: var(--ft-accent);
     color: var(--ft-accent-contrast);
     font-size: 2rem;
-    line-height: 3.5rem;
+    font-weight: 300;
+    line-height: 3.4rem;
     text-align: center;
     text-decoration: none;
     box-shadow: var(--ft-shadow-lg);
@@ -491,18 +687,218 @@ h3 {
     color: var(--ft-accent-contrast);
 }
 
-/* A collapsible "Add ..." card (Recurring page). */
+/* A collapsible "Add ..." panel (Recurring page). */
 .ft-add-card > summary {
     cursor: pointer;
     font-weight: 600;
 }
 
-/* Dashboard card shown before anything is spent this month. */
+/* Dashboard panel shown before anything is spent this month. */
 .ft-empty-state {
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-height: 12rem;
+}
+
+/* ----------------------------------------------------------------------------
+ * Buttons
+ * ------------------------------------------------------------------------- */
+.btn {
+    --bs-btn-font-weight: 600;
+    font-weight: 600;
+    border-radius: var(--ft-radius-sm);
+    padding: 0.5rem 1rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-sm {
+    border-radius: 6px;
+    padding: 0.3rem 0.65rem;
+}
+
+.btn-success,
+.btn-primary {
+    background-color: var(--ft-accent);
+    border-color: var(--ft-accent);
+    color: var(--ft-accent-contrast);
+}
+
+.btn-success:hover,
+.btn-success:focus,
+.btn-success:active,
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: var(--ft-accent-hover) !important;
+    border-color: var(--ft-accent-hover) !important;
+    color: var(--ft-accent-contrast) !important;
+}
+
+.btn-outline-primary,
+.btn-outline-success {
+    color: var(--ft-accent);
+    border-color: var(--ft-border-strong);
+    background-color: var(--ft-surface);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-success:hover {
+    background-color: var(--ft-accent-soft);
+    border-color: var(--ft-accent);
+    color: var(--ft-accent);
+}
+
+.btn-outline-secondary {
+    color: var(--ft-text);
+    border-color: var(--ft-border-strong);
+    background-color: var(--ft-surface);
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:active {
+    color: var(--ft-text) !important;
+    background-color: var(--ft-surface-2) !important;
+    border-color: var(--ft-border-strong) !important;
+}
+
+.btn-outline-danger {
+    color: var(--ft-danger);
+    border-color: rgba(var(--ft-danger-rgb), 0.45);
+}
+
+.btn-outline-danger:hover {
+    color: #fff;
+    background-color: var(--ft-danger);
+    border-color: var(--ft-danger);
+}
+
+.btn-danger {
+    background-color: var(--ft-danger);
+    border-color: var(--ft-danger);
+}
+
+.btn:focus-visible {
+    outline: 2px solid var(--ft-accent);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* ----------------------------------------------------------------------------
+ * Forms
+ * ------------------------------------------------------------------------- */
+.form-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--ft-muted);
+    margin-bottom: 0.3rem;
+}
+
+.form-control,
+.form-select {
+    background-color: var(--ft-surface);
+    border-color: var(--ft-border-strong);
+    color: var(--ft-text);
+    border-radius: var(--ft-radius-sm);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+}
+
+/* Keep select text clear of the drop-down arrow (the padding above would
+ * otherwise override Bootstrap's room for it). */
+.form-select {
+    padding-right: 2.25rem;
+}
+
+.form-control::placeholder {
+    color: var(--ft-muted);
+    opacity: 0.75;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--ft-surface);
+    border-color: var(--ft-accent);
+    color: var(--ft-text);
+    box-shadow: 0 0 0 3px rgba(var(--ft-accent-rgb), 0.18);
+}
+
+.form-control:disabled,
+.form-control[readonly] {
+    background-color: var(--ft-surface-2);
+    color: var(--ft-muted);
+}
+
+.form-text {
+    color: var(--ft-muted);
+}
+
+.form-check-input:checked {
+    background-color: var(--ft-accent);
+    border-color: var(--ft-accent);
+}
+
+/* ----------------------------------------------------------------------------
+ * Tables
+ * ------------------------------------------------------------------------- */
+.table {
+    --bs-table-bg: var(--ft-surface);
+    --bs-table-color: var(--ft-text);
+    --bs-table-striped-bg: transparent;
+    --bs-table-striped-color: var(--ft-text);
+    --bs-table-hover-bg: var(--ft-surface-2);
+    --bs-table-hover-color: var(--ft-text);
+    --bs-table-border-color: var(--ft-border);
+    color: var(--ft-text);
+    margin-bottom: 0;
+}
+
+/* A list's table sits in a panel: the surface, a hairline and rounded corners. */
+.table-responsive:has(> .ft-table),
+.ft-table-panel {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius);
+    margin-bottom: 1rem;
+}
+
+/* Quiet header row (templates use `thead.table-success`). */
+.table-success,
+.table-primary {
+    --bs-table-bg: var(--ft-surface);
+    --bs-table-color: var(--ft-muted);
+    --bs-table-border-color: var(--ft-border);
+}
+
+.table > thead th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ft-muted);
+    border-bottom: 1px solid var(--ft-border-strong);
+    padding-top: 0.7rem;
+    padding-bottom: 0.6rem;
+    white-space: nowrap;
+}
+
+.table > :not(caption) > * > * {
+    border-bottom-color: var(--ft-border);
+    padding: 0.6rem 0.75rem;
+}
+
+.table-sm > :not(caption) > * > * {
+    padding: 0.45rem 0.6rem;
+}
+
+.table > :not(caption) > * > *:first-child {
+    padding-left: 1.1rem;
+}
+
+.table > :not(caption) > * > *:last-child {
+    padding-right: 1.1rem;
+}
+
+.table > tbody > tr:last-child > * {
+    border-bottom: 0;
 }
 
 /* Data tables (`.ft-table`): shared cell helpers so every list lines up the
@@ -521,10 +917,11 @@ h3 {
 .ft-table .cell-actions {
     text-align: right;
     white-space: nowrap;
+    width: 1%;
 }
 
 .ft-table .cell-actions .btn + .btn {
-    margin-left: 0.25rem;
+    margin-left: 0.15rem;
 }
 
 /* A secondary line inside a cell, e.g. the original-currency amount. */
@@ -538,13 +935,42 @@ h3 {
     min-width: 12rem;
 }
 
-/* Compact icon buttons (Edit / Delete) in list rows. */
+.ft-table .cell-date,
+.ft-table .cell-category,
+.ft-table .cell-location {
+    color: var(--ft-muted);
+}
+
+.ft-table .cell-item {
+    font-weight: 500;
+}
+
+/* Compact icon buttons (Edit / Delete) in list rows: quiet until pointed at. */
 .ft-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.3rem;
+    padding: 0.35rem;
     line-height: 1;
+}
+
+.ft-table .ft-icon-btn.btn-outline-primary,
+.ft-table .ft-icon-btn.btn-outline-danger,
+.ft-table .ft-icon-btn.btn-outline-secondary {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--ft-muted);
+}
+
+.ft-table .ft-icon-btn.btn-outline-primary:hover,
+.ft-table .ft-icon-btn.btn-outline-secondary:hover {
+    color: var(--ft-accent);
+    background-color: var(--ft-accent-soft);
+}
+
+.ft-table .ft-icon-btn.btn-outline-danger:hover {
+    color: var(--ft-danger);
+    background-color: rgba(var(--ft-danger-rgb), 0.1);
 }
 
 /* Rows that open their Edit dialog when tapped. */
@@ -554,7 +980,19 @@ h3 {
 
 .ft-list-summary {
     font-variant-numeric: tabular-nums;
+    color: var(--ft-muted);
     margin-bottom: 0.75rem;
+}
+
+.ft-list-summary strong {
+    color: var(--ft-text);
+    font-weight: 600;
+}
+
+/* List filters: one row of controls above the table. */
+.ft-filters .form-control,
+.ft-filters .form-select {
+    min-height: 2.5rem;
 }
 
 /* Narrow screens: each list row becomes two lines, item and amount on the
@@ -573,12 +1011,17 @@ h3 {
         column-gap: 0.4rem;
         row-gap: 0.15rem;
         align-items: center;
-        padding: 0.55rem 0.25rem;
+        padding: 0.65rem 0.9rem;
         border-bottom: 1px solid var(--ft-border);
     }
 
+    .ft-list tbody tr:last-child {
+        border-bottom: 0;
+    }
+
     /* No per-cell stripes: on a two-line row they would show as patches. */
-    .ft-list tbody td {
+    .ft-list tbody td,
+    .ft-list.table > :not(caption) > * > * {
         display: block;
         padding: 0;
         border: 0;
@@ -599,15 +1042,17 @@ h3 {
 
     .ft-list .cell-amount {
         grid-area: amount;
+        font-weight: 500;
     }
 
     .ft-list .cell-amount .cell-sub {
         display: inline;
         margin-right: 0.35rem;
+        font-weight: 400;
     }
 
     .ft-list .ft-meta {
-        font-size: 0.85em;
+        font-size: 0.8125rem;
         color: var(--ft-muted);
     }
 
@@ -633,6 +1078,7 @@ h3 {
 
     .ft-list .cell-actions {
         grid-area: actions;
+        width: auto;
     }
 }
 
@@ -645,6 +1091,7 @@ h3 {
  * Progress bars
  * ------------------------------------------------------------------------- */
 .progress {
+    --bs-progress-bg: var(--ft-surface-2);
     background-color: var(--ft-surface-2);
     border-radius: var(--ft-radius-pill);
 }
@@ -653,16 +1100,51 @@ h3 {
     border-radius: var(--ft-radius-pill);
 }
 
+.progress-bar.bg-success {
+    background-color: var(--ft-accent) !important;
+}
+
+.progress-bar.bg-warning {
+    background-color: var(--ft-warning) !important;
+}
+
+.progress-bar.bg-danger {
+    background-color: var(--ft-danger) !important;
+}
+
 .progress-thin {
-    height: 10px;
+    height: 6px;
 }
 
 /* ----------------------------------------------------------------------------
- * Alerts / modals / pagination
+ * Alerts / modals / pagination / badges
  * ------------------------------------------------------------------------- */
 .alert {
+    --bs-alert-bg: var(--ft-surface);
+    --bs-alert-color: var(--ft-text);
+    --bs-alert-border-color: var(--ft-border);
     border-radius: var(--ft-radius-sm);
     border: 1px solid var(--ft-border);
+    border-left: 3px solid var(--ft-accent);
+    background-color: var(--ft-surface);
+    color: var(--ft-text);
+}
+
+.alert-danger {
+    border-left-color: var(--ft-danger);
+    background-color: rgba(var(--ft-danger-rgb), 0.06);
+}
+
+.alert-warning {
+    border-left-color: var(--ft-warning);
+}
+
+.alert-success {
+    border-left-color: var(--ft-positive);
+}
+
+.alert ul {
+    padding-left: 1.1rem;
 }
 
 .modal-content {
@@ -672,10 +1154,21 @@ h3 {
     box-shadow: var(--ft-shadow-lg);
 }
 
+.modal-header,
+.modal-footer {
+    border-color: var(--ft-border);
+}
+
 .page-link {
-    color: var(--ft-accent);
+    color: var(--ft-text);
     border-color: var(--ft-border);
     background-color: var(--ft-surface);
+}
+
+.page-link:hover {
+    color: var(--ft-accent);
+    background-color: var(--ft-surface-2);
+    border-color: var(--ft-border);
 }
 
 .page-item.active .page-link {
@@ -688,6 +1181,22 @@ h3 {
     color: var(--ft-muted);
     background-color: var(--ft-surface);
     border-color: var(--ft-border);
+}
+
+.badge.bg-success {
+    background-color: var(--ft-accent-soft) !important;
+    color: var(--ft-accent);
+    font-weight: 600;
+}
+
+.badge.bg-secondary {
+    background-color: var(--ft-surface-2) !important;
+    color: var(--ft-muted);
+    font-weight: 600;
+}
+
+code {
+    color: var(--ft-accent);
 }
 
 /* ----------------------------------------------------------------------------
@@ -703,11 +1212,11 @@ h3 {
     --bs-toast-border-color: var(--ft-border);
     --bs-toast-border-radius: var(--ft-radius-sm);
     --bs-toast-box-shadow: var(--ft-shadow-lg);
-    border-left: 4px solid var(--ft-accent);
+    border-left: 3px solid var(--ft-accent);
 }
 
 .ft-toast.is-error {
-    border-left-color: var(--bs-danger);
+    border-left-color: var(--ft-danger);
 }
 
 /* A row put back by Undo briefly glows in the accent colour (undo.js). The
@@ -715,7 +1224,7 @@ h3 {
    table row colours, so it fades smoothly over striped and hover rows. */
 @keyframes ft-row-restored {
     from {
-        box-shadow: inset 0 0 0 9999px rgba(var(--ft-accent-rgb), 0.28);
+        box-shadow: inset 0 0 0 9999px rgba(var(--ft-accent-rgb), 0.22);
     }
     to {
         box-shadow: inset 0 0 0 9999px rgba(var(--ft-accent-rgb), 0);
@@ -729,6 +1238,11 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
     .ft-row-restored > * {
         animation: none;
+    }
+
+    .btn,
+    .navbar .nav-link {
+        transition: none;
     }
 }
 
@@ -789,11 +1303,16 @@ h3 {
             "prog prog prog";
         align-items: center;
         column-gap: 0.5rem;
-        padding: 0.5rem 0.25rem;
+        padding: 0.6rem 0.75rem;
         border-bottom: 1px solid var(--bs-border-color);
     }
 
-    .ft-budget-table tbody td {
+    .ft-budget-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .ft-budget-table tbody td,
+    .ft-budget-table.table > :not(caption) > * > * {
         border: 0;
         background: transparent;
         box-shadow: none;
@@ -808,4 +1327,17 @@ h3 {
     .ft-budget-progress-col {
         min-width: 0;
     }
+}
+
+/* The donut keeps a modest size when the list drops under it on phones. */
+.ft-where > :first-child {
+    width: 100%;
+    max-width: 16rem;
+    margin: 0 auto;
+}
+
+/* Panels stay flat even where a template still asks for a shadow. */
+.card.shadow,
+.card.shadow-sm {
+    box-shadow: none !important;
 }

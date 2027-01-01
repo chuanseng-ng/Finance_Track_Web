@@ -72,9 +72,9 @@
                             {#- ori_price is the total entered for the whole span; show it
                                 only when it says more than the monthly SGD figure. -#}
                             {% if row[7] != 'SGD' or "%.2f"|format(row[6]) != "%.2f"|format(row[8]) %}
-                            <span class="cell-original cell-sub"><span class="cell-price">{{ "%.2f"|format(row[6]) }}</span> <span class="cell-currency">{{ row[7] }}</span>{% if row[2] %} total{% endif %}</span>
+                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span>{% if row[2] %} total{% endif %}</span>
                             {% endif %}
-                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[8]) }}</span>/mo</span>
+                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ row[8]|money }}</span>/mo</span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit recurring expense') }}

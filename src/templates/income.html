@@ -10,12 +10,12 @@
                     <div class="card-body">
                         <p class="metric-label">Current salary</p>
                         {% if current %}
-                        <p class="metric-value is-accent mb-1"><span class="metric-unit">SGD</span>{{ "%.2f"|format(current.amount_sgd) }}</p>
+                        <p class="metric-value is-accent mb-1"><span class="metric-unit">SGD</span>{{ current.amount_sgd|money }}</p>
                         <p class="text-muted small mb-0" id="current-salary-details">
                             {%- if current.employer %}{{ current.employer }} · {% endif -%}
                             since {{ current.start_date }}
                             {%- if current.end_date %}, until {{ current.end_date }}{% endif -%}
-                            {%- if current.currency and current.currency != 'SGD' %} · {{ current.currency }} {{ "%.2f"|format(current.ori_amount or 0) }}{% endif %}
+                            {%- if current.currency and current.currency != 'SGD' %} · {{ current.currency }} {{ (current.ori_amount or 0)|money }}{% endif %}
                         </p>
                         {% else %}
                         <p class="text-muted mb-0" id="current-salary-details">No salary is active today. Add one to see this month's balance on the dashboard.</p>
@@ -70,9 +70,9 @@
                         <td class="cell-nowrap">{{ s.end_date or '—' }}</td>
                         <td class="cell-num">
                             {% if s.currency and s.currency != 'SGD' %}
-                            <span class="cell-sub">{{ "%.2f"|format(s.ori_amount or 0) }} {{ s.currency }}</span>
+                            <span class="cell-sub">{{ (s.ori_amount or 0)|money }} {{ s.currency }}</span>
                             {% endif %}
-                            <span class="cell-sgd">SGD {{ "%.2f"|format(s.amount_sgd) }}</span>
+                            <span class="cell-sgd">SGD {{ s.amount_sgd|money }}</span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit salary') }}

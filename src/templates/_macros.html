@@ -52,7 +52,7 @@
 
 {#- "SGD 155.57 of 150.00 (103.7%)": one style for budget figures everywhere. -#}
 {% macro budget_figures(spent, budget, pct) -%}
-SGD {{ "%.2f"|format(spent or 0) }} of {{ "%.2f"|format(budget or 0) }} ({{ "%.1f"|format(pct or 0) }}%)
+SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct or 0) }}%)
 {%- endmacro %}
 
 {% macro quick_add_card(title, form_id, submit_label, col='col-md-4') -%}

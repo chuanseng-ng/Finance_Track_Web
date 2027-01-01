@@ -77,3 +77,11 @@ def test_bad_setting_is_logged_once_and_skipped(monkeypatch, caplog):
         "Unknown time zone 'Mars/Olympus' (FINANCE_TIMEZONE / timezone in "
         "user_config.yaml); ignoring it"
     ) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [("2026-12-31", "31 Dec"), (date(2027, 1, 5), "5 Jan"), ("", ""), (None, "")],
+)
+def test_short_date(value, shown):
+    assert clock.short_date(value) == shown

@@ -111,3 +111,18 @@ def now() -> datetime:
 def today() -> date:
     """Today's date in the app's time zone."""
     return now().date()
+
+
+def short_date(value: str | date | None) -> str:
+    """Return ``"31 Dec"`` for ``"2026-12-31"`` (the Jinja filter ``short_date``).
+
+    For lists already scoped to one month, where the year adds nothing. A
+    value that is not an ISO date is returned unchanged.
+    """
+    if value is None:
+        return ""
+    try:
+        day = value if isinstance(value, date) else date.fromisoformat(str(value))
+    except ValueError:
+        return str(value)
+    return f"{day.day} {day:%b}"
