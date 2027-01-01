@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 
 from repository.common import Money, active_rows, year_of
 from setup import clock
@@ -55,9 +56,20 @@ def add_salary(
 
 
 def active_total(range_start: str, range_end: str) -> float:
-    """Return the SGD salary active in the date range, in dollars."""
-    rows = active_rows("salary", ("amount",), range_start, range_end)
-    return from_cents(sum(r[0] or 0 for r in rows))
+    """Return the SGD salary for the (one-month) date range, in dollars.
+
+    Each salary counts for the share of the range's days it is in force, so a
+    raise on the 15th blends both salaries instead of adding them up.
+    """
+    first, last = date.fromisoformat(range_start), date.fromisoformat(range_end)
+    weighted = 0
+    for amount, start, end in active_rows(
+        "salary", ("amount", "start_date", "end_date"), range_start, range_end
+    ):
+        begins = max(first, date.fromisoformat(start[:10]))
+        ends = min(last, date.fromisoformat(end[:10])) if end else last
+        weighted += (amount or 0) * ((ends - begins).days + 1)
+    return from_cents(round(weighted / ((last - first).days + 1)))
 
 
 def list_salaries(today: str | None = None) -> list[Salary]:

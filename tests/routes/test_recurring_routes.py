@@ -105,7 +105,7 @@ def _edit_payload(**overrides):
 
 
 def test_edit_recurring_success(logged_in_client, tmp_db_dir):
-    """Editing amount + end_date updates ori_price and re-amortizes price_sgd."""
+    """Editing amount + end_date updates ori_price and price_sgd, both per month."""
     seed_recurring(logged_in_client)  # 2025-01-01 .. 2025-12-31, price 10
     rec_id = _recurring_row(tmp_db_dir)[0]
 
@@ -120,12 +120,11 @@ def test_edit_recurring_success(logged_in_client, tmp_db_dir):
     assert end_date == "2025-12-31"
     # Money is stored as integer cents: 120.00 -> 12000.
     assert ori_price == 12000
-    # 12 inclusive months -> monthly = 120 / 12 = 10.00 -> 1000 cents.
-    assert price_sgd == 1000
+    assert price_sgd == 12000
 
 
-def test_edit_recurring_reamortizes_on_end_date(logged_in_client, tmp_db_dir):
-    """Adding an end_date to an open-ended row shrinks the monthly amount."""
+def test_edit_recurring_end_date_keeps_the_monthly_amount(logged_in_client, tmp_db_dir):
+    """Adding an end_date does not change what the row costs per month."""
     seed_recurring(logged_in_client, end_date=None, price=60.0)
     rec_id, _, _, _, price_sgd = _recurring_row(tmp_db_dir)
     assert price_sgd == 6000  # open-ended: full 60.00 monthly -> 6000 cents
@@ -135,11 +134,11 @@ def test_edit_recurring_reamortizes_on_end_date(logged_in_client, tmp_db_dir):
         json=_edit_payload(price=60.0, end_date="2025-12-31"),
     )
     assert resp.status_code == 200
-    assert _recurring_row(tmp_db_dir)[4] == 500  # 60 / 12 = 5.00 -> 500 cents
+    assert _recurring_row(tmp_db_dir)[4] == 6000
 
 
 def test_edit_recurring_clears_end_date_to_empty_string(logged_in_client, tmp_db_dir):
-    """Clearing the end_date stores '' (not NULL) and restores the full monthly."""
+    """Clearing the end_date stores '' (not NULL)."""
     seed_recurring(logged_in_client, price=60.0)  # ends 2025-12-31
     rec_id = _recurring_row(tmp_db_dir)[0]
 

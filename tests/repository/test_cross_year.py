@@ -63,20 +63,18 @@ def test_recurring_active_totals_sum_cents(tmp_db_dir):
 
 
 def test_recurring_active_totals_are_per_month(tmp_db_dir):
-    """A spread row reports its monthly share of the original amount too."""
-    # 1200 JPY over Jan-Dec (12 months) = 100 JPY and 1.00 SGD a month.
-    _recurring(start="2025-01-01", end="2025-12-31", ori=1200, cur="JPY", monthly=1)
+    """Both stored amounts are monthly, with or without an end date."""
+    _recurring(start="2025-01-01", end="2025-12-31", ori=100, cur="JPY", monthly=1)
     _recurring(start="2025-01-01", ori=5, monthly=5, category="Phone")
     totals = recurring_repo.active_totals("2025-05-01", "2025-05-31")
     assert sorted(totals.by_currency) == [("JPY", 100.0, 1.0), ("SGD", 5.0, 5.0)]
     assert totals.by_category[0] == ("Phone", 5.0)
 
 
-def test_span_months():
-    assert recurring_repo.span_months("2025-01-15", "2025-12-01") == 12
-    assert recurring_repo.span_months("2025-11-01", "2026-02-28") == 4
-    assert recurring_repo.span_months("2025-01-01", "") == 1
-    assert recurring_repo.span_months("2025-01-01", None) == 1
+def test_recurring_month_totals_covers_the_whole_month(tmp_db_dir):
+    _recurring(start="2024-02-29", ori=5, monthly=5)
+    assert recurring_repo.month_totals(2024, 2).total_sgd == 5.0
+    assert recurring_repo.month_totals(2024, 1).total_sgd == 0.0
 
 
 def test_list_recurring_not_ended_on(tmp_db_dir):
@@ -147,6 +145,20 @@ def test_salary_add_closes_open_salary_from_earlier_years(tmp_db_dir):
         ]
     assert salary_repo.active_total("2025-03-01", "2025-03-31") == 5000.0
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 6000.5
+
+
+def test_salary_is_prorated_when_it_changes_mid_month(tmp_db_dir):
+    """A raise on 16 April blends 15 days of each salary, not their sum."""
+    salary_repo.add_salary("2025-01-01", "2024-12-31", 5000, 5000, "SGD")
+    salary_repo.add_salary("2025-04-16", "2025-04-15", 6000, 6000, "SGD")
+    assert salary_repo.active_total("2025-04-01", "2025-04-30") == 5500.0
+    assert salary_repo.active_total("2025-03-01", "2025-03-31") == 5000.0
+    assert salary_repo.active_total("2025-05-01", "2025-05-31") == 6000.0
+
+
+def test_first_salary_starting_mid_month_is_prorated(tmp_db_dir):
+    salary_repo.add_salary("2025-04-21", "2025-04-20", 3000, 3000, "SGD")
+    assert salary_repo.active_total("2025-04-01", "2025-04-30") == 1000.0
 
 
 def test_budgets_crud_and_ordering(tmp_db_dir):

@@ -486,3 +486,51 @@ def test_soft_delete_migration_skips_missing_tables(fresh_conn):
     )
     apply_migrations(fresh_conn)
     assert fresh_conn.execute("PRAGMA user_version").fetchone()[0] == HEAD
+
+
+def _recurring_at_v6(conn):
+    """A v6 DB: fixed-term rows hold the total over their months."""
+    _create_base_tables(conn)
+    with patch("setup.migrations.MIGRATIONS", MIGRATIONS[:6]):
+        apply_migrations(conn)
+    conn.executemany(
+        "INSERT INTO recurring_expenses (start_date, end_date, ori_price, price_sgd)"
+        " VALUES (?, ?, ?, ?)",
+        [
+            ("2025-01-15", "2025-12-01", 12000, 1000),
+            ("2025-11-01", "2026-02-28", 10000, 2500),
+            ("2025-01-01", "2025-03-31", 1000, 333),  # does not divide evenly
+            ("2025-01-01", "", 6000, 6000),
+            ("2025-01-01", None, 7000, 7000),
+        ],
+    )
+    conn.commit()
+
+
+_MONTHLY = [(1000, 1000), (2500, 2500), (333, 333), (6000, 6000), (7000, 7000)]
+
+
+def test_recurring_totals_become_monthly(fresh_conn):
+    """v7 divides fixed-term totals by their months; price_sgd is untouched."""
+    _recurring_at_v6(fresh_conn)
+    apply_migrations(fresh_conn)
+    assert (
+        fresh_conn.execute(
+            "SELECT ori_price, price_sgd FROM recurring_expenses ORDER BY id"
+        ).fetchall()
+        == _MONTHLY
+    )
+
+
+def test_recurring_monthly_migration_never_divides_twice(fresh_conn):
+    """A reset user_version re-runs v7 as a no-op (schema_meta marker)."""
+    _recurring_at_v6(fresh_conn)
+    apply_migrations(fresh_conn)
+    fresh_conn.execute("PRAGMA user_version = 6")
+    apply_migrations(fresh_conn)
+    assert (
+        fresh_conn.execute(
+            "SELECT ori_price, price_sgd FROM recurring_expenses ORDER BY id"
+        ).fetchall()
+        == _MONTHLY
+    )

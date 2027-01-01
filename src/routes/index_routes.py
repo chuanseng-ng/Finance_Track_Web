@@ -89,7 +89,7 @@ def index() -> ResponseReturnValue:
 
         # Recurring expenses and salary span year boundaries: they are matched
         # on their active date range, not on a year.
-        recurring = recurring_repo.active_totals(month_start, month_end)
+        recurring = recurring_repo.month_totals(current_year, viewed.month)
         month_recur_spend: float = recurring.total_sgd
         recur_currency_rows: list[Any] = recurring.by_currency
         month_salary: float = salary_repo.active_total(month_start, month_end)
@@ -166,11 +166,11 @@ def index() -> ResponseReturnValue:
             for cat, total in sorted(cat_totals.items(), key=lambda kv: -kv[1])
         ]
 
-        # Budget progress: the label shows the real percentage (e.g. 103.7%);
+        # Budgets count recurring costs too. The label shows the real percentage
+        # (e.g. 103.7%);
         # only the bar's width is capped at 100% (dashboard.js clamps data-pct).
-        cat_spend_map: dict[str, float] = {r[0]: r[1] for r in cat_rows}
         alert_threshold = get_budget_alert_threshold()
-        budget_progress = budget_repo.progress(budget_rows, cat_spend_map)
+        budget_progress = budget_repo.progress(budget_rows, cat_totals)
         budget_alerts: list[dict[str, Any]] = [
             {k: b[k] for k in ("category", "budget", "spent", "pct")}
             for b in budget_progress

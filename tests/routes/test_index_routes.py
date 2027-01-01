@@ -67,23 +67,21 @@ def test_index_multi_currency_shows_breakdown(logged_in_client, tmp_db_dir):
 
 
 def test_index_recurring_is_listed_apart_from_everyday(logged_in_client, tmp_db_dir):
-    """A recurring row shows its monthly share on its own line and chart slice."""
+    """A recurring row shows its monthly cost on its own line and chart slice."""
     seed_expense(logged_in_client, date=f"{_YEAR}-{_MONTH}-01", price=25.0)
-    # 1200 over the 12 months of this year: 100 a month.
+    # The cost is per month, end date or not.
     seed_recurring(
         logged_in_client,
         start_date=f"{_YEAR}-01-01",
         end_date=f"{_YEAR}-12-31",
         category="Insurance",
-        price=1200.0,
+        price=100.0,
     )
     body = logged_in_client.get("/").get_data(as_text=True)
     assert "Everyday expenses" in body
     assert "Recurring (this month)" in body
     assert "SGD 100.00" in body
-    # The whole-span total is not mixed into this month's figures.
-    assert "1200.00" not in body
-    assert "SGD 1225.00" not in body
+    assert "125.00" in body
     assert "Insurance (recurring)" in body
 
 

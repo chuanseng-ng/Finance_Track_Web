@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from repository import budgets as budget_repo
 from repository import categories
 from repository import expenses as expense_repo
+from repository import recurring as recurring_repo
 from repository import trash as trash_repo
 from setup import clock
 from setup.money import to_positive_cents
@@ -44,6 +45,8 @@ def budgets_list() -> ResponseReturnValue:
     try:
         budgets = budget_repo.list_budgets(year_int)
         spent = dict(expense_repo.category_totals(year_int, month))
+        for cat, amount in recurring_repo.month_totals(year_int, month).by_category:
+            spent[cat] = spent.get(cat, 0) + amount
         return render_template(
             "budgets.html",
             budgets=budget_repo.progress(budgets, spent),

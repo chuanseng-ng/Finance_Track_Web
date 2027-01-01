@@ -5,8 +5,7 @@
     <main class="container mt-4">
         <h3>{{ 'All' if show_all else 'Active' }} Recurring Expenses</h3>
         <p class="text-muted small">
-            Editing the amount, currency, or end date recalculates the monthly SGD figure.
-            Start date is fixed. {{ rows|length }} recurring expense{{ 's' if rows|length != 1 }} shown.
+            Amounts are per month. The start date is fixed. {{ rows|length }} recurring expense{{ 's' if rows|length != 1 }} shown.
             {% if show_all %}
             <a href="{{ url_for('recurring.recurring_list') }}">Hide ended ones</a>
             {% elif ended_count %}
@@ -24,13 +23,12 @@
                     <div class="col-sm-6 col-lg-3">{{ category_field('Category', 'recurring_category') }}</div>
                     <div class="col-sm-6 col-lg-3">{{ field('Item', 'recurring_item', maxlength=max_text_length) }}</div>
                     <div class="col-sm-6 col-lg-3">{{ field('Location', 'recurring_location', maxlength=max_text_length) }}</div>
-                    <div class="col-sm-6 col-lg-3">{{ money_field('Cost', 'recurring_price') }}</div>
+                    <div class="col-sm-6 col-lg-3">{{ money_field('Cost per month', 'recurring_price') }}</div>
                     <div class="col-sm-6 col-lg-3">{{ currency_field('Currency', 'recurring_currency') }}</div>
                     <div class="col-sm-6 col-lg-3 d-flex align-items-end">
                         <button type="submit" class="btn btn-success w-100 mb-3">Add Recurring Expense</button>
                     </div>
                 </form>
-                <p class="form-text mb-0">With an end date, the cost is the total for the whole period and is spread over its months; without one, it is the monthly amount.</p>
             </div>
         </details>
 
@@ -69,10 +67,8 @@
                         <td class="cell-item cell-wide">{{ row[4] }}</td>
                         <td class="cell-location">{{ row[5] }}</td>
                         <td class="cell-amount cell-num">
-                            {#- ori_price is the total entered for the whole span; show it
-                                only when it says more than the monthly SGD figure. -#}
-                            {% if row[7] != 'SGD' or "%.2f"|format(row[6]) != "%.2f"|format(row[8]) %}
-                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span>{% if row[2] %} total{% endif %}</span>
+                            {% if row[7] != 'SGD' %}
+                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span></span>
                             {% endif %}
                             <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ row[8]|money }}</span>/mo</span>
                         </td>
@@ -123,7 +119,7 @@
                         <input type="text" id="edit-location" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Amount</label>
+                        <label class="form-label" for="edit-price">Amount per month</label>
                         <input type="number" id="edit-price" class="form-control" step="0.01" min="0" inputmode="decimal">
                     </div>
                     <div class="mb-2">

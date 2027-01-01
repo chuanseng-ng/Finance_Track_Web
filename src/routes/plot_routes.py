@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import calendar
 import logging
 import sqlite3
 from datetime import datetime
@@ -30,10 +29,18 @@ ACCENT_COLOR = "#0b5d73"
 def plot_expenditure() -> ResponseReturnValue:
     """Function to plot the monthly and yearly expenditure"""
     try:
-        current_year = clock.now().year
-        current_month = clock.now().strftime("%m")
+        today = clock.now()
+        current_year = today.year
+        current_month = today.strftime("%m")
         month_data = expense_repo.daily_totals(current_year, current_month)
-        year_data = expense_repo.monthly_totals(current_year)
+        # Recurring costs belong to a month, not a day: only the year chart
+        # can include them (up to this month).
+        by_month = dict(expense_repo.monthly_totals(current_year))
+        for month in range(1, today.month + 1):
+            recurring_total = recurring_repo.month_totals(current_year, month).total_sgd
+            if recurring_total:
+                by_month[month] = by_month.get(month, 0) + recurring_total
+        year_data = sorted(by_month.items())
 
         days = [day for day, _ in month_data]
         month_expenses = [expense for _, expense in month_data]
@@ -195,11 +202,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         rows = expense_repo.category_totals(year_int, month_str)
-        month_num = int(month_str)
-        last_day = calendar.monthrange(year_int, month_num)[1]
-        recurring = recurring_repo.active_totals(
-            f"{year_int}-{month_num:02d}-01", f"{year_int}-{month_num:02d}-{last_day}"
-        ).by_category
+        recurring = recurring_repo.month_totals(year_int, int(month_str)).by_category
 
         if rows or recurring:
             fig = go.Figure(category_pie(rows, recurring))

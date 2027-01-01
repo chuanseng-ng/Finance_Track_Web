@@ -25,28 +25,10 @@ logger = logging.getLogger(__name__)
 _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "currency"]
 
 # Fields editable on an existing recurring expense. start_date is immutable: its
-# year is the row's year in edit/delete requests (and amortization depends on it).
+# year is the row's year in edit/delete requests.
 _EDIT_FIELDS = ["category", "item", "location", "price", "currency"]
 
 _PRICE_ERROR = "Price must be a number greater than zero."
-
-
-def _compute_monthly_sgd(
-    price_sgd: float, start_date: str, end_date: str | None
-) -> float:
-    """Amortize a recurring SGD total over its active months.
-
-    With an end_date, divide the total by the inclusive month span between
-    start_date and end_date; otherwise the total is the monthly amount (open-ended).
-    """
-    if end_date:
-        start = datetime.strptime(start_date, "%Y-%m-%d")
-        end = datetime.strptime(end_date, "%Y-%m-%d")
-        months_count = (end.year - start.year) * 12 + (end.month - start.month) + 1
-        if months_count <= 0:
-            raise ValueError("end_date must not be before start_date")
-        return float(price_sgd) / months_count
-    return float(price_sgd)
 
 
 def _normalize_date(value: str) -> str:
@@ -115,7 +97,7 @@ def add_recurring() -> ResponseReturnValue:
             location=data["location"],
             ori_price=data["price"],
             currency=data["currency"],
-            monthly_sgd=_compute_monthly_sgd(float(price_sgd), start_date, end_date),
+            monthly_sgd=price_sgd,
         )
         return jsonify({"message": "Recurring expense added successfully"})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
@@ -142,7 +124,7 @@ def recurring_list() -> ResponseReturnValue:
 
 @recurring_bp.route("/recurring/<int:rec_id>/edit", methods=["POST"])
 def edit_recurring(rec_id: int) -> ResponseReturnValue:
-    """Edit a recurring expense, re-running conversion and re-amortizing price_sgd."""
+    """Edit a recurring expense, re-running the SGD conversion."""
     data: Any = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON"}), 400
@@ -186,7 +168,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
             location=data["location"],
             ori_price=data["price"],
             currency=data["currency"],
-            monthly_sgd=_compute_monthly_sgd(float(price_sgd), start_date, end_date),
+            monthly_sgd=price_sgd,
         )
         if not updated:
             return jsonify({"error": "Record not found."}), 404

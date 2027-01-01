@@ -113,3 +113,13 @@ def test_plot_category_breakdown_includes_recurring(logged_in_client, tmp_db_dir
     resp = logged_in_client.get(f"/plot_category_breakdown?year={_YEAR}&month={_MONTH}")
     assert resp.status_code == 200
     assert "Phone (recurring)" in resp.get_data(as_text=True)
+
+
+def test_year_chart_includes_recurring_costs(logged_in_client):
+    """Each month so far counts its recurring costs; the daily chart does not."""
+    year = date.today().year
+    seed_recurring(
+        logged_in_client, start_date=f"{year}-01-01", end_date="", price=77.25
+    )
+    body = logged_in_client.get("/plot_expenditure").get_data(as_text=True)
+    assert body.count("77.25") == date.today().month
