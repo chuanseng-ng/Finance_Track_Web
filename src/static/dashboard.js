@@ -66,6 +66,7 @@
                 var node = document.importNode(fresh, true);
                 old.replaceWith(node);
                 applyStyles(node);
+                window.FTLocale.apply(node);
                 if (window.FTPlots) window.FTPlots.render(node);
             });
             if (window.FTTheme) window.FTTheme.restylePlots();

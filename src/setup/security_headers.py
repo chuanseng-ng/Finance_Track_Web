@@ -48,13 +48,11 @@ SCRIPT_CDN_ORIGINS: tuple[str, ...] = (
     "https://cdn.datatables.net",
 )
 
-# Origins of the third-party stylesheets: Bootstrap (base.html), DataTables
-# (edit_table.html) and the Google Fonts CSS (base.html). Font files come from
-# fonts.gstatic.com under font-src, which is not restricted.
+# Origins of the third-party stylesheets: Bootstrap (base.html) and DataTables
+# (edit_table.html). The font is served from static/fonts.
 STYLE_CDN_ORIGINS: tuple[str, ...] = (
     "https://cdn.jsdelivr.net",
     "https://cdn.datatables.net",
-    "https://fonts.googleapis.com",
 )
 
 # Directives that do not depend on the request. frame-ancestors and

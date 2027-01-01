@@ -79,7 +79,7 @@ Every response carries a strict CSP (`src/setup/security_headers.py`):
 frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
 script-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net;
 script-src-attr 'none';
-style-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://cdn.datatables.net https://fonts.googleapis.com;
+style-src 'self' 'nonce-<per-request>' https://cdn.jsdelivr.net https://cdn.datatables.net;
 style-src-attr 'none'
 ```
 

@@ -51,7 +51,7 @@
                     <tr id="brow-{{ b.id }}" data-category="{{ b.category }}" data-amount="{{ '%.2f'|format(b.budget) }}">
                         <td class="ft-b-cat">{{ b.category }}</td>
                         <td class="cell-num ft-b-amt">
-                            <span class="ft-budget-amount">{{ b.budget|money }}</span>
+                            <span class="ft-budget-amount" data-ft-num>{{ b.budget|money }}</span>
                             <form class="ft-budget-edit d-none" novalidate>
                                 <label class="visually-hidden" for="b-edit-{{ b.id }}">New monthly budget for {{ b.category }}</label>
                                 <input type="number" id="b-edit-{{ b.id }}" class="form-control form-control-sm ft-budget-input"
@@ -61,7 +61,7 @@
                             </form>
                         </td>
                         <td class="ft-b-prog">
-                            <div class="small ft-figures">{{ budget_figures(b.spent, b.budget, b.pct) }}</div>
+                            <div class="small ft-figures" data-ft-num>{{ budget_figures(b.spent, b.budget, b.pct) }}</div>
                             <div class="progress progress-thin">
                                 <div class="progress-bar {{ b.color }}" role="progressbar"
                                      data-pct="{{ b.pct }}"

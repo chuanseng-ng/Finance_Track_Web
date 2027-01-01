@@ -14,11 +14,12 @@
     {#- Inline (not a static file) so it blocks before first paint without an
         extra request; the CSP nonce lets it run. -#}
     <script nonce="{{ csp_nonce() }}">
-        // Apply the persisted theme before the page paints to avoid a flash of
-        // light content when the user has chosen dark mode.
+        // Apply the theme before the page paints, to avoid a flash of light
+        // content: the user's own choice, else the device's setting.
         (function () {
             try {
-                var theme = localStorage.getItem('theme') || 'light';
+                var theme = localStorage.getItem('theme') ||
+                    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                 document.documentElement.setAttribute('data-bs-theme', theme);
             } catch (e) { /* localStorage unavailable; default to light */ }
         })();
@@ -49,9 +50,6 @@
         })();
     </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
     {#- Chart pages set `needs_plotly` at top level (outside any block). Figures
         are embedded as JSON (setup/charts.py) and drawn by static/plots.js.
@@ -142,6 +140,7 @@
     <script src="{{ url_for('static', filename='plots.js') }}" defer></script>
     {% endif %}
     <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='locale.js') }}"></script>
     <script src="{{ url_for('static', filename='undo.js') }}"></script>
     <script src="{{ url_for('static', filename='forms.js') }}"></script>
     {% block scripts %}{% endblock %}

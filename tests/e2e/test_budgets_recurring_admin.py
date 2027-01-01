@@ -85,7 +85,7 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     # The page reloads with the new row listed.
     row = _recurring_row(page, "Music")
     expect(row).to_have_count(1)
-    expect(row.locator(".cell-start_date")).to_have_text(start)
+    expect(row.locator(".cell-start_date time")).to_have_attribute("datetime", start)
     expect(row.locator(".cell-end_date")).to_have_text("—")
     expect(row.locator(".cell-price_sgd")).to_have_text("12.00")
 
@@ -101,7 +101,9 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
         modal.get_by_role("button", name="Save").click()
 
     row = _recurring_row(page, "Music")
-    expect(row.locator(".cell-end_date")).to_have_text(f"{today().year + 1}-03-31")
+    expect(row.locator(".cell-end_date time")).to_have_attribute(
+        "datetime", f"{today().year + 1}-03-31"
+    )
     expect(row.locator(".cell-price_sgd")).to_have_text("45.00")
 
     row.get_by_role("button", name="Delete").click()

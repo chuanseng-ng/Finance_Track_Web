@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import category_select, currency_select, delete_icon_button, edit_icon_button %}
+{% from "_macros.html" import date_text, category_select, currency_select, delete_icon_button, edit_icon_button %}
 {% block title %}Expense List{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
@@ -48,7 +48,7 @@
 
         <p class="ft-list-summary" id="ft-list-summary">
             <strong>{{ total }} expense{{ 's' if total != 1 }}</strong>
-            · <strong>SGD {{ total_sgd|money }}</strong> total
+            · <strong data-ft-num>SGD {{ total_sgd|money }}</strong> total
             {%- if total_pages > 1 %} <span class="text-muted">· page {{ page }} of {{ total_pages }}</span>{% endif %}
         </p>
 
@@ -80,15 +80,15 @@
                         data-currency="{{ row[6] }}"
                         data-price_sgd="{{ row[7] }}"
                         data-year="{{ year }}">
-                        <td class="cell-date cell-nowrap ft-meta">{{ row[1] }}</td>
+                        <td class="cell-date cell-nowrap ft-meta">{{ date_text(row[1]) }}</td>
                         <td class="cell-category ft-meta">{{ row[2] }}</td>
                         <td class="cell-item cell-wide">{{ row[3] if row[3] else '' }}</td>
                         <td class="cell-location ft-meta">{{ row[4] if row[4] else '' }}</td>
                         <td class="cell-amount cell-num">
                             {% if row[6] and row[6] != 'SGD' %}
-                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[5]|money }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
+                            <span class="cell-original cell-sub"><span class="cell-price" data-ft-num>{{ row[5]|money }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
                             {% endif %}
-                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ row[7]|money }}</span></span>
+                            <span class="cell-sgd">SGD <span class="cell-price_sgd" data-ft-num>{{ row[7]|money }}</span></span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit expense') }}

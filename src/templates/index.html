@@ -33,7 +33,7 @@
             over {{ budget_alert_threshold | round(0, 'floor') | int }}% of budget this month.
             <ul class="mb-0 mt-1">
                 {% for a in budget_alerts %}
-                <li>{{ a.category }}: {{ budget_figures(a.spent, a.budget, a.pct) }}</li>
+                <li>{{ a.category }}: <span data-ft-num>{{ budget_figures(a.spent, a.budget, a.pct) }}</span></li>
                 {% endfor %}
             </ul>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -51,12 +51,12 @@
                     {% for g in spending_breakdown %}
                     <div class="ft-breakdown-row">
                         <dt>{{ g.label }}</dt>
-                        <dd>SGD {{ g.sgd_total|money }}</dd>
+                        <dd data-ft-num>SGD {{ g.sgd_total|money }}</dd>
                     </div>
                     {% for c in g.foreign %}
                     <div class="ft-breakdown-row is-sub">
-                        <dt>{{ c.currency }} {{ c.original|money }}</dt>
-                        <dd>SGD {{ c.sgd|money }}</dd>
+                        <dt data-ft-num>{{ c.currency }} {{ c.original|money }}</dt>
+                        <dd data-ft-num>SGD {{ c.sgd|money }}</dd>
                     </div>
                     {% endfor %}
                     {% endfor %}
@@ -77,7 +77,7 @@
                     </div>
                     <div class="ft-meter-figures">
                         <span>{{ '%.0f'|format(used_pct) }}% of salary spent</span>
-                        <span>Salary SGD {{ monthly_income|money }}</span>
+                        <span data-ft-num>Salary SGD {{ monthly_income|money }}</span>
                     </div>
                 </div>
                 {% endif %}
@@ -130,7 +130,7 @@
                         <div class="ft-budget-row">
                             <div class="ft-budget-line">
                                 <span>{{ b.category }}</span>
-                                <span class="ft-figures">{{ budget_figures(b.spent, b.budget, b.pct) }}</span>
+                                <span class="ft-figures" data-ft-num>{{ budget_figures(b.spent, b.budget, b.pct) }}</span>
                             </div>
                             <div class="progress progress-thin">
                                 <div class="progress-bar {{ b.color }}" role="progressbar"
@@ -160,13 +160,13 @@
                         <ul class="list-unstyled ft-recent mb-0">
                             {% for row in recent_expenses %}
                             <li class="ft-recent-row">
-                                <time class="ft-recent-date" datetime="{{ row[1] }}">{{ row[1] | short_date }}</time>
+                                <time class="ft-recent-date" data-ft-date="short" datetime="{{ row[1] }}">{{ row[1] | short_date }}</time>
                                 <div class="ft-recent-main">
                                     <span class="ft-recent-item">{{ row[3] }}</span>
                                     <span class="ft-recent-meta">{{ row[2] }}{% if row[4] %} · {{ row[4] }}{% endif %}</span>
                                 </div>
-                                <span class="ft-recent-amount">
-                                    {%- if row[6] and row[6] != 'SGD' %}<span class="cell-sub">{{ row[5]|money }} {{ row[6] }}</span>{% endif -%}
+                                <span class="ft-recent-amount" data-ft-num>
+                                    {%- if row[6] and row[6] != 'SGD' %}<span class="cell-sub" data-ft-num>{{ row[5]|money }} {{ row[6] }}</span>{% endif -%}
                                     SGD {{ row[7]|money }}
                                 </span>
                             </li>

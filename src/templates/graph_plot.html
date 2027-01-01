@@ -13,7 +13,7 @@
                         <p class="text-muted small">Everyday expenses only. Recurring costs count per month, not per day.</p>
                         <div>
                             {{ month_plot_html|safe }}
-                            <p class="ft-caption">{{ month_summary }}</p>
+                            <p class="ft-caption" data-ft-num>{{ month_summary }}</p>
                             {{ chart_table('Day', month_rows) }}
                         </div>
                         <hr>
@@ -21,7 +21,7 @@
                         <p class="text-muted small">Everyday and recurring expenses, per month.</p>
                         <div>
                             {{ year_plot_html|safe }}
-                            <p class="ft-caption">{{ year_summary }}</p>
+                            <p class="ft-caption" data-ft-num>{{ year_summary }}</p>
                             {{ chart_table('Month', year_rows) }}
                         </div>
                         <div class="text-center mt-4">

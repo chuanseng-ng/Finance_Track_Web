@@ -147,3 +147,8 @@ SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct 
 </details>
 {% endif %}
 {%- endmacro %}
+
+{#- An ISO date, shown in the visitor's own format by static/locale.js. -#}
+{% macro date_text(value) -%}
+<time data-ft-date datetime="{{ value }}">{{ value }}</time>
+{%- endmacro %}
