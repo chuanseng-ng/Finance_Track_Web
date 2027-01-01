@@ -1,11 +1,12 @@
 """Recurring expenses. A row's year (for edit/delete URLs) is its start_date's.
 
-``ori_price`` is the raw total entered (original currency) and ``price_sgd``
-the monthly-amortized SGD amount; both are dollars at this module's boundary.
+Both amounts are per month: ``ori_price`` in the currency entered, ``price_sgd``
+in SGD. They are dollars at this module's boundary.
 """
 
 from __future__ import annotations
 
+import calendar
 from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any
@@ -45,23 +46,10 @@ class ActiveTotals:
 
     total_sgd: float = 0.0
     # (currency, original-currency amount per month, SGD per month), in
-    # first-seen order. ``ori_price`` is a whole-span total, so it is spread
-    # over the row's months the same way ``price_sgd`` was.
+    # first-seen order.
     by_currency: list[tuple[str, float, float]] = field(default_factory=list)
     # (category, SGD per month), largest first.
     by_category: list[tuple[str, float]] = field(default_factory=list)
-
-
-def span_months(start_date: str, end_date: str | None) -> int:
-    """Inclusive month count of a recurring row; 1 when open-ended.
-
-    The divisor ``price_sgd`` was amortized with (see ``recurring_routes``).
-    """
-    if not end_date:
-        return 1
-    start_year, start_month = int(start_date[:4]), int(start_date[5:7])
-    end_year, end_month = int(end_date[:4]), int(end_date[5:7])
-    return max(1, (end_year - start_year) * 12 + (end_month - start_month) + 1)
 
 
 def add_recurring(
@@ -211,15 +199,15 @@ def active_totals(range_start: str, range_end: str) -> ActiveTotals:
     """
     rows = active_rows(
         "recurring_expenses",
-        ("category", "currency", "ori_price", "price_sgd", "start_date", "end_date"),
+        ("category", "currency", "ori_price", "price_sgd"),
         range_start,
         range_end,
     )
     by_currency: dict[str, list[int]] = {}
     by_category: dict[str, int] = {}
-    for category, currency, ori, sgd, start, end in rows:
+    for category, currency, ori, sgd in rows:
         acc = by_currency.setdefault(currency, [0, 0])
-        acc[0] += round((ori or 0) / span_months(start, end))
+        acc[0] += ori or 0
         acc[1] += sgd or 0
         by_category[category] = by_category.get(category, 0) + (sgd or 0)
     return ActiveTotals(
@@ -233,3 +221,9 @@ def active_totals(range_start: str, range_end: str) -> ActiveTotals:
             for cat, sgd in sorted(by_category.items(), key=lambda kv: -kv[1])
         ],
     )
+
+
+def month_totals(year: int, month: int) -> ActiveTotals:
+    """:func:`active_totals` for one calendar month."""
+    last_day = calendar.monthrange(year, month)[1]
+    return active_totals(f"{year}-{month:02d}-01", f"{year}-{month:02d}-{last_day:02d}")

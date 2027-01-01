@@ -2,7 +2,6 @@
 
 import pytest
 
-from routes.recurring_routes import _compute_monthly_sgd
 from tests.routes.conftest import seed_budget, seed_expense, seed_recurring, seed_salary
 
 
@@ -69,13 +68,6 @@ def test_edit_recurring_end_before_start(logged_in_client):
     body["end_date"] = ""
     body["price"] = "-3"
     assert logged_in_client.post("/recurring/1/edit", json=body).status_code == 400
-
-
-def test_compute_monthly_sgd_rejects_reversed_range():
-    """The helper itself never divides by zero."""
-    with pytest.raises(ValueError):
-        _compute_monthly_sgd(120.0, "2025-03-01", "2025-02-01")
-    assert _compute_monthly_sgd(120.0, "2025-01-01", "2025-12-31") == 10.0
 
 
 @pytest.mark.parametrize("amount", ["abc", -100, 0])

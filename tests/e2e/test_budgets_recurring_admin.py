@@ -89,8 +89,8 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     expect(row.locator(".cell-end_date")).to_have_text("—")
     expect(row.locator(".cell-price_sgd")).to_have_text("12.00")
 
-    # Edit: new total over Jan this year - Mar next year (15 inclusive months)
-    # -> 45 / 15 = 3.00/mo. (A row that has already ended would be hidden.)
+    # Edit: the amount stays per month when an end date is added. (A row that
+    # has already ended would be hidden.)
     row.get_by_role("button", name="Edit").click()
     modal = page.locator("#editModal")
     expect(modal).to_be_visible()
@@ -101,9 +101,8 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
         modal.get_by_role("button", name="Save").click()
 
     row = _recurring_row(page, "Music")
-    expect(row.locator(".cell-price")).to_have_text("45.00")
     expect(row.locator(".cell-end_date")).to_have_text(f"{today().year + 1}-03-31")
-    expect(row.locator(".cell-price_sgd")).to_have_text("3.00")
+    expect(row.locator(".cell-price_sgd")).to_have_text("45.00")
 
     row.get_by_role("button", name="Delete").click()
     expect(row).to_have_count(0)

@@ -123,3 +123,21 @@ def test_admin_dashboard_survives_db_error(admin_client):
 )
 def test_human_size(n, text):
     assert human_size(n) == text
+
+
+def test_budgets_count_recurring_costs(logged_in_client):
+    """A monthly subscription uses up its category's budget, on both pages."""
+    seed_budget(logged_in_client, category="Fun", monthly_amount=100, year=THIS_YEAR)
+    seed_expense(
+        logged_in_client, category="Fun", price=10, date=date.today().isoformat()
+    )
+    seed_recurring(
+        logged_in_client,
+        category="Fun",
+        price=30,
+        start_date=f"{THIS_YEAR}-01-01",
+        end_date="",
+    )
+    for path in ("/", "/budgets"):
+        page = logged_in_client.get(path).get_data(as_text=True)
+        assert "SGD 40.00 of 100.00 (40.0%)" in page, path

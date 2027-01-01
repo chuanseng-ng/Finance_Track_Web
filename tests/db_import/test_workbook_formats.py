@@ -178,7 +178,7 @@ def test_2020_side_table_becomes_recurring_and_salary(tmp_db_dir):
         " FROM recurring_expenses ORDER BY item"
     ) == [
         ("Insurance", "2021-01-01", "2021-01-01", 5000, 5000),
-        ("Mobile plan", "2021-01-01", "2021-02-01", 4000, 2000),
+        ("Mobile plan", "2021-01-01", "2021-02-01", 2000, 2000),
     ]
     assert _rows("SELECT start_date, end_date, amount FROM salary") == [
         ("2021-01-01", "2021-02-28", 300000)
@@ -194,7 +194,7 @@ def test_side_runs_continue_across_workbooks(tmp_db_dir):
     update_database_from_excel(_book({"December": dec}))
     update_database_from_excel(_book({"January": jan}))
     assert _rows("SELECT start_date, end_date, ori_price FROM recurring_expenses") == [
-        ("2021-12-01", "2022-01-01", 4000)
+        ("2021-12-01", "2022-01-01", 2000)
     ]
 
 
@@ -238,7 +238,7 @@ def test_new_price_ends_the_old_open_row(tmp_db_dir):
     assert _rows(
         "SELECT start_date, end_date, ori_price, price_sgd FROM recurring_expenses"
         " ORDER BY id"
-    ) == [("2024-01-01", "2024-12-01", 12000, 1000), ("2025-01-01", "", 1200, 1200)]
+    ) == [("2024-01-01", "2024-12-01", 1000, 1000), ("2025-01-01", "", 1200, 1200)]
 
 
 def test_salary_periods_close_the_previous_one(tmp_db_dir):

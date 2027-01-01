@@ -603,11 +603,6 @@ def _import_expenses(cursor: Any, expenses: list[ExpenseRecord]) -> None:
             )
 
 
-def _months(start: str, end: str) -> int:
-    """Inclusive month count between two YYYY-MM-01 dates."""
-    return (int(end[:4]) - int(start[:4])) * 12 + int(end[5:7]) - int(start[5:7]) + 1
-
-
 def _previous_month(day: str) -> str:
     year, month = int(day[:4]), int(day[5:7])
     year, month = (year - 1, 12) if month == 1 else (year, month - 1)
@@ -653,48 +648,43 @@ def _import_recurring_expense(
 ) -> None:
     """Insert, extend or skip one recurring expense (see the dedupe rules).
 
-    ``price_sgd`` is the monthly SGD amount and ``ori_price`` the total over
-    the row's months (the monthly amount when open-ended), in its currency,
-    the same as rows added in the app. *touched* collects the ids this import
-    wrote, so a price change only ever ends a row an earlier import stored.
+    ``price_sgd`` is the monthly SGD amount and ``ori_price`` the monthly
+    amount in its own currency, the same as rows added in the app. *touched*
+    collects the ids this import wrote, so a price change only ever ends a row
+    an earlier import stored.
     """
     start, end = span
     monthly_sgd, monthly_ori, currency = amounts
     cursor.execute(
-        "SELECT id, start_date, end_date, price_sgd, currency, ori_price"
+        "SELECT id, start_date, end_date, price_sgd, currency"
         " FROM recurring_expenses WHERE"
         " category IS ? AND item IS ? AND location IS ?"
         f" AND {LIVE} ORDER BY start_date",
         (record.category, record.item, record.location),
     )
     rows = cursor.fetchall()
-    for row_id, old_start, old_end, old_sgd, old_currency, _ in rows:
+    for row_id, old_start, old_end, old_sgd, old_currency in rows:
         if (old_sgd, old_currency) != (monthly_sgd, currency) or old_start > start:
             continue
         if old_end == "" or (end and old_end >= end):
             return  # its months are already covered
         if old_end >= _previous_month(start):
-            total = monthly_ori * (_months(old_start, end) if end else 1)
             cursor.execute(
-                "UPDATE recurring_expenses SET end_date = ?, ori_price = ?"
-                " WHERE id = ?",
-                (end, total, row_id),
+                "UPDATE recurring_expenses SET end_date = ? WHERE id = ?",
+                (end, row_id),
             )
             touched.add(row_id)
             return
 
     # A new price for the same payment ends the old open-ended row the month
     # before (a later workbook lists the payment again at its new price).
-    for row_id, old_start, old_end, _, _, old_ori in rows:
+    for row_id, old_start, old_end, _, _ in rows:
         if old_end == "" and old_start < start and row_id not in touched:
-            close = _previous_month(start)
             cursor.execute(
-                "UPDATE recurring_expenses SET end_date = ?, ori_price = ?"
-                " WHERE id = ?",
-                (close, old_ori * _months(old_start, close), row_id),
+                "UPDATE recurring_expenses SET end_date = ? WHERE id = ?",
+                (_previous_month(start), row_id),
             )
 
-    total = monthly_ori * (_months(start, end) if end else 1)
     cursor.execute(
         "INSERT INTO recurring_expenses"
         " (start_date, end_date, category, item, location,"
@@ -706,7 +696,7 @@ def _import_recurring_expense(
             record.category,
             record.item,
             record.location,
-            total,
+            monthly_ori,
             currency,
             monthly_sgd,
         ),

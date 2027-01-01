@@ -121,7 +121,7 @@
             errEl.classList.remove('d-none');
             return;
         }
-        // Reload to reflect the recomputed monthly SGD amount.
+        // Reload to reflect the converted SGD amount.
         window.location.reload();
     }
 

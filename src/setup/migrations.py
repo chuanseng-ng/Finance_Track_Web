@@ -302,6 +302,43 @@ def seed_categories(cur: sqlite3.Cursor) -> None:
         )
 
 
+_RECURRING_UNIT_KEY = "recurring_ori_price_unit"
+
+
+def _migrate_recurring_to_monthly(cur: sqlite3.Cursor) -> None:
+    """v7: ``recurring_expenses.ori_price`` becomes the amount *per month*.
+
+    Rows with an end date used to hold the total over the row's (inclusive)
+    months; open-ended rows were monthly already. ``price_sgd`` has always been
+    monthly, so it is left alone. Dividing twice would corrupt the amounts, so
+    a ``schema_meta`` marker makes a re-run (reset user_version) a no-op.
+    """
+    if cur.execute(
+        f"SELECT 1 FROM {_META_TABLE} WHERE key = ?", (_RECURRING_UNIT_KEY,)
+    ).fetchone():
+        return
+    if cur.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+        "AND name = 'recurring_expenses'"
+    ).fetchone():
+        months = (
+            "MAX(1, (CAST(substr(end_date, 1, 4) AS INTEGER)"
+            " - CAST(substr(start_date, 1, 4) AS INTEGER)) * 12"
+            " + CAST(substr(end_date, 6, 2) AS INTEGER)"
+            " - CAST(substr(start_date, 6, 2) AS INTEGER) + 1)"
+        )
+        cur.execute(
+            "UPDATE recurring_expenses SET ori_price = "
+            f"CAST(ROUND(ori_price * 1.0 / {months}) AS INTEGER) "
+            "WHERE COALESCE(end_date, '') <> '' AND COALESCE(start_date, '') <> '' "
+            "AND ori_price IS NOT NULL"
+        )
+    cur.execute(
+        f"INSERT INTO {_META_TABLE} (key, value) VALUES (?, 'monthly')",
+        (_RECURRING_UNIT_KEY,),
+    )
+
+
 # Each entry: (target_version, step). target_version must be > all preceding
 # entries. A str step may contain multiple semicolon-separated statements.
 MIGRATIONS: list[tuple[int, MigrationStep]] = [
@@ -324,6 +361,8 @@ MIGRATIONS: list[tuple[int, MigrationStep]] = [
     (5, seed_categories),
     # Who pays a salary (Income page).
     (6, _migrate_salary_employer),
+    # Recurring costs are entered and stored per month (guarded).
+    (7, _migrate_recurring_to_monthly),
 ]
 
 

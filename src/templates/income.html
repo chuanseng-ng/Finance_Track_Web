@@ -27,7 +27,7 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <h4 class="card-title">Add a Salary</h4>
-                        <p class="text-muted small">A new salary starts on its date and ends the one before it the day before.</p>
+                        <p class="text-muted small">A new salary starts on its date and ends the one before it the day before. In a month where the salary changes, each one counts for the days it applies.</p>
                         <form id="salary-form">
                             {{ field('Employer', 'salary_employer', required=false, maxlength=max_text_length) }}
                             {{ field('Start Date', 'salary_start_date', type='date') }}

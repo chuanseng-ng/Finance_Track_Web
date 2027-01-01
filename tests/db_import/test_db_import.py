@@ -155,16 +155,15 @@ def test_import_from_file_object(tmp_db_dir, mock_excel_file):
         "SELECT category, item, location, ori_price, start_date, end_date"
         " FROM recurring_expenses ORDER BY id",
     )
-    # Imported in start-date order. ori_price is the total over the months
-    # (24 x 125 for the lessons), price_sgd the monthly amount, as for rows
-    # added in the app.
+    # Imported in start-date order. ori_price is the monthly amount, as for
+    # rows added in the app.
     assert recurring == [
-        ("Utilities", "Electricity", "Home", 150000, "2022-01-01", "2023-03-01"),
+        ("Utilities", "Electricity", "Home", 10000, "2022-01-01", "2023-03-01"),
         (
             "Personal",
             "Piano Lessons",
             "Music School",
-            300000,
+            12500,
             "2023-01-01",
             "2024-12-01",
         ),
@@ -258,7 +257,7 @@ def test_recurring_price_change_is_imported(tmp_db_dir, mock_excel_file):
     assert rows == [
         # Jan 2022 - Mar 2023, then from Apr 2023 at the same price: one row.
         (10000, 10000, "2022-01-01", ""),
-        (180000, 12000, "2022-01-01", "2023-03-01"),
+        (12000, 12000, "2022-01-01", "2023-03-01"),
     ]
 
 

@@ -226,8 +226,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   recurring row per run of months; `Recurring` sheets (2024+) take `Price` or
   `Price (Month)` and month names such as `Sept`. A **positive** recurring price is
   income and becomes a `salary` period (a new salary closes the previous one, as in
-  the app). Recurring rows store `price_sgd` = monthly SGD and `ori_price` = total
-  over the span, like rows added in the app. A remark such as `316.97 RMB` sets the
+  the app). Recurring rows store monthly amounts (`price_sgd` in SGD, `ori_price` in
+  the original currency), like rows added in the app. A remark such as `316.97 RMB` sets the
   original amount and currency (`RMB`->`CNY`, `NTD`->`TWD`). Dedupe looks at
   **live** rows only (a soft-deleted row does not block its re-import): expenses as a
   multiset on date/category/item/location/SGD price (identical same-day purchases are
@@ -549,8 +549,9 @@ the data dir and the process uid/gid if it cannot be written.
   "Everyday expenses" and "Recurring (this month)" separately, each with its
   foreign-currency amounts (`spending_breakdown`; SGD amounts get no
   `SGD x → SGD x` line; hidden when it would only repeat the total). Recurring
-  amounts are this month's share: `recurring.active_totals()` spreads
-  `ori_price` (a whole-span total) over `span_months()` like `price_sgd`. The
+  amounts are per month (`recurring.month_totals(year, month)`), and budgets
+  (dashboard, `/budgets`, alerts) and the year chart count them too; the daily and
+  custom-range charts are everyday expenses only, and say so. The
   expense list's `Amount` cell is `SGD <sgd>`, with `<price> <currency>` above
   it only for other currencies. Both category donuts (dashboard and
   `/plot_category_breakdown`) come from `setup/charts.py:category_pie()`:
@@ -575,6 +576,8 @@ the data dir and the process uid/gid if it cannot be written.
   (`repository.salary.list_salaries()`, `is_current` = active today).
   `POST /salary/<id>/edit` changes amount, currency and employer only (re-converting to
   SGD); dates are fixed because each salary ends the day before the next starts.
+  `salary.active_total()` prorates: each salary counts for the share of the month's days
+  it is in force, so a mid-month raise blends the two.
 - **Recurring expense management** (`src/routes/recurring_routes.py`): `GET /recurring`
   renders an "Active Recurring Expenses" panel (`templates/recurring_list.html`) listing
   rows across all years. Rows that ended before today (`end_date < today`;
@@ -583,10 +586,10 @@ the data dir and the process uid/gid if it cannot be written.
   `POST /recurring/<id>/edit` and `POST /recurring/<id>/delete`
   take `year` in the JSON body (the start date's year, as the list shows it). `start_date`
   is immutable; all other fields are editable. A recurring row stores
-  `ori_price` (raw total entered) and `price_sgd` (monthly-amortized SGD = total ÷ inclusive
-  month span, or the full total when open-ended), so editing the amount, currency, or
-  end_date re-runs conversion and re-amortizes via the shared `_compute_monthly_sgd()`
-  helper. A cleared end_date is stored as `''` (not `NULL`) so the dashboard filter
+  two **per-month** amounts, whether or not it has an end date: `ori_price` (as entered)
+  and `price_sgd` (converted). Until v7 a fixed-term row's `ori_price` was the total over
+  its months; `MIGRATIONS[6]` (target_version 7) divided those once, guarded by the
+  `schema_meta` `recurring_ori_price_unit` marker. A cleared end_date is stored as `''` (not `NULL`) so the dashboard filter
   (`end_date = '' OR end_date >= ?`) keeps counting it.
 - **Budget alerts** (`src/routes/index_routes.py`, `src/setup/notify.py`): on dashboard
   load (`GET /`), each category whose month-to-date spend reaches

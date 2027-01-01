@@ -124,7 +124,7 @@ erDiagram
         text category
         text item
         text location
-        int ori_price "cents, total entered"
+        int ori_price "cents per month, as entered"
         text currency
         int price_sgd "cents per month"
         text deleted_at
@@ -177,15 +177,15 @@ figures only ever see dollars.
 
 ```mermaid
 flowchart LR
-    S["Salary active<br/>this month"] --> BAL(("Balance"))
+    S["Salary this month<br/>(by days in force)"] --> BAL(("Balance"))
     E["Expenses dated<br/>this month"] --> SP["Month's spending"]
-    RC["Recurring costs active<br/>this month<br/>(total ÷ months)"] --> SP
+    RC["Recurring costs active<br/>this month<br/>(per month)"] --> SP
     SP -->|"subtract"| BAL
 ```
 
-A recurring cost stores the total you entered (`ori_price`) and its monthly SGD
-share (`price_sgd`): the total divided by the number of months from start to end
-date inclusive, or the full amount every month when it has no end date.
+A recurring cost is always an amount **per month**: as entered (`ori_price`) and in
+SGD (`price_sgd`), with or without an end date. When a salary starts, ends or
+changes mid-month, each salary counts for the days it applies.
 
 ## Schema migrations
 
@@ -200,6 +200,9 @@ flowchart LR
     v1 -->|"dollars → integer cents<br/>(guarded)"| v2((v2))
     v2 -->|"schema_meta money_unit = cents"| v3((v3))
     v3 -->|"deleted_at soft delete"| v4((v4))
+    v4 -->|"category list"| v5((v5))
+    v5 -->|"salary employer"| v6((v6))
+    v6 -->|"recurring cost per month<br/>(guarded)"| v7((v7))
 ```
 
 To change the schema, append a `(target_version, step)` tuple to `MIGRATIONS` in

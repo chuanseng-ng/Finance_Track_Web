@@ -21,6 +21,7 @@
         <div class="card">
             <div class="card-body">
                 <h5 class="mb-3">Expenditure from <strong>{{ start_date }}</strong> to <strong>{{ end_date }}</strong></h5>
+                <p class="text-muted small">Everyday expenses only. Recurring costs count per month, not per day.</p>
                 {{ plot_html|safe }}
             </div>
         </div>
