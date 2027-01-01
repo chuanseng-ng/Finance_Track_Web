@@ -47,6 +47,8 @@ def test_delete_expense_then_undo(logged_in_page: Page) -> None:
     restored = expense_row(page, "Kite")
     expect(restored).to_have_count(1)
     expect(restored.locator(".cell-price_sgd")).to_have_text("21.00")
+    # Keyboard focus follows the row back.
+    expect(page.locator("[data-ft-delete]:focus")).to_have_count(1)
     expect(page.locator(".toast", has_text="Restored.")).to_be_visible()
     expect(toast).to_have_count(0)
     assert page.evaluate("window.__ftNoReload") is True, "Undo reloaded the page"

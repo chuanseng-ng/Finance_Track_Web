@@ -5,7 +5,14 @@ import re
 
 import plotly.graph_objects as go
 
-from setup.charts import _tint, category_colours, category_pie, figure_html
+from setup.charts import (
+    _tint,
+    category_colours,
+    category_pie,
+    figure_html,
+    spending_bars,
+    spending_summary,
+)
 
 
 def _payload(html: str) -> dict:
@@ -157,3 +164,15 @@ def test_modebar_can_be_hidden():
     html = str(figure_html(go.Figure(), modebar=False))
     payload = _payload(html)["fig"]
     assert payload["config"]["displayModeBar"] is False
+
+
+def test_spending_bars_start_at_zero_and_keep_empty_days():
+    payload = _payload(str(spending_bars([(1, 5.0), (2, 0.0), (3, 7.5)])))["fig"]
+    assert payload["data"][0]["type"] == "bar"
+    assert payload["data"][0]["x"] == [1, 2, 3]
+    assert payload["layout"]["yaxis"]["rangemode"] == "tozero"
+    assert "title" not in payload["layout"]
+
+
+def test_spending_summary_without_spending():
+    assert spending_summary([(1, 0.0)]) == "No spending to show."

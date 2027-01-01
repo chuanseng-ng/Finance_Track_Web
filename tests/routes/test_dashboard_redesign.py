@@ -16,7 +16,7 @@ def _prev(year, month):
 
 def test_month_switcher_defaults_to_this_month(logged_in_client):
     html = logged_in_client.get("/").get_data(as_text=True)
-    assert f">{_TODAY.strftime('%B %Y')}</h2>" in html
+    assert f">{_TODAY.strftime('%B %Y')}</h1>" in html
     py, pm = _prev(_TODAY.year, _TODAY.month)
     assert f'href="/?month={py}-{pm:02d}"' in html
     assert 'id="ft-month-next"' not in html  # nothing after this month
@@ -27,7 +27,7 @@ def test_month_switcher_shows_an_older_month(logged_in_client):
     seed_expense(logged_in_client, date="2025-03-10", price=12.5, item="March tea")
     seed_expense(logged_in_client, date=f"{_THIS}-01", price=99, item="Now coffee")
     html = logged_in_client.get("/?month=2025-03").get_data(as_text=True)
-    assert ">March 2025</h2>" in html
+    assert ">March 2025</h1>" in html
     assert "March tea" in html and "Now coffee" not in html
     assert "SGD</span>12.50" in html
     assert 'href="/?month=2025-04"' in html and 'href="/?month=2025-02"' in html

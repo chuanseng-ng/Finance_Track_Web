@@ -122,4 +122,4 @@ def test_year_chart_includes_recurring_costs(logged_in_client):
         logged_in_client, start_date=f"{year}-01-01", end_date="", price=77.25
     )
     body = logged_in_client.get("/plot_expenditure").get_data(as_text=True)
-    assert body.count("77.25") == date.today().month
+    assert body.count('<td class="cell-num">77.25</td>') == date.today().month

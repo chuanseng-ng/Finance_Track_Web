@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% set needs_plotly = true %}
+{% from "_macros.html" import chart_table %}
 {% block title %}Category Breakdown{% endblock %}
 {% block content %}
-    <main class="container mt-4">
-        <h3>Category Breakdown</h3>
+    <main id="main" tabindex="-1" class="container mt-4">
+        <h1 class="h3">Category Breakdown</h1>
         <form method="GET" action="{{ url_for('plot.plot_category_breakdown') }}" class="row g-2 mb-3">
             <div class="col-auto">
-                <input type="number" name="year" class="form-control" value="{{ year }}" min="1000" max="9999">
+                <input type="number" name="year" aria-label="Year" class="form-control" value="{{ year }}" min="1000" max="9999">
             </div>
             <div class="col-auto">
-                <select name="month" class="form-select">
+                <select name="month" aria-label="Month" class="form-select">
                     {% for m, label in [('01','Jan'),('02','Feb'),('03','Mar'),('04','Apr'),('05','May'),('06','Jun'),('07','Jul'),('08','Aug'),('09','Sep'),('10','Oct'),('11','Nov'),('12','Dec')] %}
                     <option value="{{ m }}" {% if month|string == m %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
@@ -23,6 +24,7 @@
             <div class="card-body">
                 {{ plot_html | safe }}
                 {% if pie_caption %}<p class="ft-caption">{{ pie_caption }}</p>{% endif %}
+                {{ chart_table('Category', rows) }}
             </div>
         </div>
     </main>

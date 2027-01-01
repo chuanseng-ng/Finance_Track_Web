@@ -2,8 +2,8 @@
 {% from "_macros.html" import currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Income{% endblock %}
 {% block content %}
-    <main class="container mt-4">
-        <h3>Income</h3>
+    <main id="main" tabindex="-1" class="container mt-4">
+        <h1 class="h3">Income</h1>
         <div class="row g-4 mb-4">
             <div class="col-md-5">
                 <div class="card h-100">
@@ -26,7 +26,7 @@
             <div class="col-md-7">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h4 class="card-title">Add a Salary</h4>
+                        <h2 class="h4 card-title">Add a Salary</h2>
                         <p class="text-muted small">A new salary starts on its date and ends the one before it the day before. An earlier date is fine: it runs until the next salary starts. In a month where the salary changes, each one counts for the days it applies.</p>
                         <form id="salary-form">
                             {{ field('Employer', 'salary_employer', required=false, maxlength=max_text_length) }}
@@ -42,7 +42,7 @@
             </div>
         </div>
 
-        <h4>Salary history</h4>
+        <h2 class="h4">Salary history</h2>
         {% if salaries %}
         <div class="table-responsive">
             <table class="table table-striped table-hover table-sm align-middle ft-table" id="salary-table">
@@ -92,7 +92,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editModalLabel">Edit Salary</h5>
+                    <h2 class="h5 modal-title" id="editModalLabel">Edit Salary</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">

@@ -2,8 +2,8 @@
 {% from "_macros.html" import category_select, currency_select, delete_icon_button, edit_icon_button %}
 {% block title %}Expense List{% endblock %}
 {% block content %}
-    <main class="container mt-4">
-        <h3>Expense List</h3>
+    <main id="main" tabindex="-1" class="container mt-4">
+        <h1 class="h3">Expense List</h1>
 
         <!-- Filter form: drop-downs apply as soon as they change (expenses_list.js);
              the Apply button is for browsers without JavaScript. -->
@@ -122,14 +122,14 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editModalLabel">Edit Expense</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h2 class="h5 modal-title" id="editModalLabel">Edit Expense</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="edit-id">
                     <input type="hidden" id="edit-year">
                     <div class="mb-2">
-                        <label class="form-label">Date</label>
+                        <label class="form-label" for="edit-date">Date</label>
                         <input type="date" id="edit-date" class="form-control">
                     </div>
                     <div class="mb-2">
@@ -137,23 +137,23 @@
                         {{ category_select('edit-category') }}
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Item</label>
+                        <label class="form-label" for="edit-item">Item</label>
                         <input type="text" id="edit-item" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Location</label>
+                        <label class="form-label" for="edit-location">Location</label>
                         <input type="text" id="edit-location" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Price</label>
+                        <label class="form-label" for="edit-price">Price</label>
                         <input type="number" id="edit-price" class="form-control" step="0.01" min="0" inputmode="decimal">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Currency</label>
+                        <label class="form-label" for="edit-currency">Currency</label>
                         {{ currency_select('edit-currency', remember=false) }}
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Price SGD</label>
+                        <label class="form-label" for="edit-price_sgd">Price SGD</label>
                         <input type="number" id="edit-price_sgd" class="form-control" step="0.01" min="0" readonly disabled>
                         <div class="form-text">Recalculated from price and currency on save.</div>
                     </div>

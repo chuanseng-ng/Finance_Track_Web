@@ -88,8 +88,8 @@ def test_custom_plot_long_range_is_allowed(logged_in_client, tmp_db_dir):
         "/plot_custom_expenditure?start_date=2000-01-01&end_date=2026-01-01"
     )
     assert resp.status_code == 200
-    assert b"2001-06-15" in resp.data
-    assert b"2025-06-15" in resp.data
+    assert b"2001-06" in resp.data
+    assert b"2025-06" in resp.data
     assert _db_files(tmp_db_dir) == before
 
 
@@ -114,7 +114,7 @@ def test_custom_plot_spans_years_without_creating_files(logged_in_client, tmp_db
         "/plot_custom_expenditure?start_date=2020-01-01&end_date=2024-12-31"
     )
     assert resp.status_code == 200
-    assert b"2022-12-31" in resp.data and b"2024-01-01" in resp.data
+    assert b"2022-12" in resp.data and b"2024-01" in resp.data
     assert _db_files(tmp_db_dir) == before
 
 

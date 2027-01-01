@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Please try again — Expense Tracker{% endblock %}
 {% block content %}
-    <main class="container mt-5">
+    <main id="main" tabindex="-1" class="container mt-5">
         <div class="row justify-content-center">
             <div class="col-md-6">
                 <div class="card shadow p-3">
                     <div class="card-body">
-                        <h2 class="card-title mb-3">That didn't go through</h2>
+                        <h1 class="h2 card-title mb-3">That didn't go through</h1>
                         <p>{{ message }}</p>
                         <p class="text-body-secondary small mb-4">Nothing was saved.</p>
                         <a href="{{ url_for('auth.login') }}" class="btn btn-success">Go to the login page</a>

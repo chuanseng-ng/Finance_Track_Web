@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from calendar import month_abbr, monthrange
 from datetime import datetime
 
 import plotly.graph_objects as go
@@ -14,16 +15,20 @@ from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from routes.errors import error_page
 from setup import clock
-from setup.charts import PIE_CAPTION, PIE_LAYOUT, category_pie, figure_html
+from setup.charts import (
+    PIE_CAPTION,
+    PIE_LAYOUT,
+    RECURRING_SUFFIX,
+    category_pie,
+    figure_html,
+    spending_bars,
+    spending_summary,
+)
 from setup.setup_db import month_filter, validate_year
 
 plot_bp = Blueprint("plot", __name__)
 
 logger = logging.getLogger(__name__)
-
-
-# Design-system accent (--ft-accent in static/css/app.css, light theme).
-ACCENT_COLOR = "#0b5d73"
 
 
 @plot_bp.route("/plot_expenditure")
@@ -41,79 +46,32 @@ def plot_expenditure() -> ResponseReturnValue:
             recurring_total = recurring_repo.month_totals(current_year, month).total_sgd
             if recurring_total:
                 by_month[month] = by_month.get(month, 0) + recurring_total
-        year_data = sorted(by_month.items())
-
-        days = [day for day, _ in month_data]
-        month_expenses = [expense for _, expense in month_data]
-
-        month_fig = go.Figure()
-        month_fig.add_trace(
-            go.Scatter(
-                x=days,
-                y=month_expenses,
-                mode="lines+markers",
-                marker=dict(size=8),
-                line=dict(color=ACCENT_COLOR),
-                hovertemplate=(
-                    "<b>Day:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
-                ),
-            )
-        )
-        month_fig.update_layout(
-            title="Current Month's Expenditure",
-            xaxis_title="Day",
-            yaxis_title="Expenditure (SGD)",
-            xaxis=dict(tickmode="linear"),
-            template="plotly_white",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-        )
-        month_plot_html = figure_html(month_fig)
-
-        month_names = [
-            "Jan",
-            "Feb",
-            "Mar",
-            "Apr",
-            "May",
-            "Jun",
-            "Jul",
-            "Aug",
-            "Sep",
-            "Oct",
-            "Nov",
-            "Dec",
+        by_day = dict(month_data)
+        days_in_month = monthrange(today.year, today.month)[1]
+        # Every day and month so far gets its place, spent or not.
+        month_rows = [
+            (day, by_day.get(day, 0.0))
+            for day in range(1, max([today.day, *by_day]) + 1)
         ]
-        months = [month_names[month - 1] for month, _ in year_data]
-        year_expenses = [expense for _, expense in year_data]
-
-        year_fig = go.Figure()
-        year_fig.add_trace(
-            go.Scatter(
-                x=months,
-                y=year_expenses,
-                mode="lines+markers",
-                marker=dict(size=8),
-                line=dict(color=ACCENT_COLOR),
-                hovertemplate=(
-                    "<b>Month:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
-                ),
-            )
-        )
-        year_fig.update_layout(
-            title="Current Year's Expenditure",
-            xaxis_title="Month",
-            yaxis_title="Expenditure (SGD)",
-            template="plotly_white",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-        )
-        year_plot_html = figure_html(year_fig)
-
+        year_rows = [
+            (month_abbr[month], by_month.get(month, 0.0))
+            for month in range(1, max([today.month, *by_month]) + 1)
+        ]
         return render_template(
             "graph_plot.html",
-            month_plot_html=month_plot_html,
-            year_plot_html=year_plot_html,
+            month_plot_html=spending_bars(
+                # The axis runs to the month's end, so bars keep their size.
+                [(d, by_day.get(d, 0.0)) for d in range(1, days_in_month + 1)]
+            ),
+            month_summary=spending_summary(
+                [(today.replace(day=day).strftime("%d %b"), v) for day, v in month_rows]
+            ),
+            month_rows=month_rows,
+            year_plot_html=spending_bars(
+                [(month_abbr[m], by_month.get(m, 0.0)) for m in range(1, 13)]
+            ),
+            year_summary=spending_summary(year_rows),
+            year_rows=year_rows,
         )
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
@@ -166,37 +124,23 @@ def plot_custom_expenditure() -> ResponseReturnValue:
         # One indexed, read-only GROUP BY over finance.db (idx_expenses_date), so
         # the range needs no cap: the result has at most one point per day.
         rows = expense_repo.range_daily_totals(start_date, end_date)
-        dates = [r[0] for r in rows]
-        expenses = [r[1] for r in rows]
-
-        fig = go.Figure()
-        fig.add_trace(
-            go.Scatter(
-                x=dates,
-                y=expenses,
-                mode="lines+markers",
-                marker={"size": 8},
-                line={"color": ACCENT_COLOR},
-                hovertemplate=(
-                    "<b>Date:</b> %{x}<br><b>Expenditure:</b> SGD %{y}<extra></extra>"
-                ),
-            )
-        )
-        fig.update_layout(
-            title=f"Expenditure from {start_date} to {end_date}",
-            xaxis_title="Date",
-            yaxis_title="Expenditure (SGD)",
-            xaxis={"tickformat": "%d %b"},
-            template="plotly_white",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-        )
-
-        plot_html = figure_html(fig)
-
+        # Day-wide bars get too thin to see past a year: show months instead.
+        by_month = (end - start).days > 366
+        if by_month:
+            first = start.year * 12 + start.month - 1
+            last = end.year * 12 + end.month - 1
+            totals = {
+                f"{m // 12}-{m % 12 + 1:02d}": 0.0 for m in range(first, last + 1)
+            }
+            for day, amount in rows:
+                totals[day[:7]] += amount
+            rows = list(totals.items())
         return render_template(
             "custom_plot.html",
-            plot_html=plot_html,
+            plot_html=spending_bars(rows, daily_dates=not by_month),
+            summary=spending_summary(rows),
+            rows=rows,
+            by_month=by_month,
             start_date=start_date,
             end_date=end_date,
         )
@@ -223,7 +167,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
             fig = go.Figure(category_pie(rows, recurring))
             fig.update_layout(
                 PIE_LAYOUT,
-                title=f"Spending by Category — {year_int}/{str(month_str).zfill(2)}",
+                margin={"t": 16},
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
@@ -237,9 +181,11 @@ def plot_category_breakdown() -> ResponseReturnValue:
                 plot_bgcolor="rgba(0,0,0,0)",
             )
 
-        plot_html = figure_html(fig)
+        labelled = rows + [(f"{c}{RECURRING_SUFFIX}", v) for c, v in recurring]
+        plot_html = figure_html(fig, alt=f"Donut chart. {spending_summary(labelled)}")
         return render_template(
             "category_breakdown.html",
+            rows=labelled,
             plot_html=plot_html,
             pie_caption=PIE_CAPTION if recurring else None,
             year=year_int,
