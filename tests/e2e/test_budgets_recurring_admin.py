@@ -196,20 +196,20 @@ def test_dark_mode_persists_and_charts_render(logged_in_page: Page) -> None:
 
     page.reload()
     expect(html).to_have_attribute("data-bs-theme", "dark")
-    expect(page.locator("#theme-toggle-icon")).to_have_text("☀️")
+    expect(page.locator("#theme-toggle")).to_have_attribute("aria-pressed", "true")
 
     page.goto("/plot_expenditure")
     expect(html).to_have_attribute("data-bs-theme", "dark")
     expect(page.locator(".js-plotly-plot").first).to_be_visible()
     # theme.js (deferred after plotly.js and plots.js) recoloured the charts.
-    _wait_chart_font(page, "#dee2e6")
+    _wait_chart_font(page, "#c9d1d4")
 
     page.locator("#theme-toggle").click()
     expect(html).to_have_attribute("data-bs-theme", "light")
-    _wait_chart_font(page, "#212529")
+    _wait_chart_font(page, "#3d4853")
     page.reload()
     expect(html).to_have_attribute("data-bs-theme", "light")
-    _wait_chart_font(page, "#212529")
+    _wait_chart_font(page, "#3d4853")
 
 
 def _wait_chart_font(page: Page, color: str) -> None:

@@ -25,7 +25,11 @@ def test_renders_div_and_json_data_block_without_executable_script():
     )
     assert div and div.group(2) == data["id"] == f"{div.group(1)}-data"
     assert data["fig"]["data"][0]["x"] == [1, 2]
-    assert data["fig"]["config"] == {"responsive": True}
+    assert data["fig"]["config"] == {
+        "responsive": True,
+        "displaylogo": False,
+        "displayModeBar": "hover",
+    }
     assert "Plotly.newPlot" not in html
     # Only the JSON block: no script the CSP would have to allow.
     assert re.findall(r"<script\b[^>]*>", html) == [
@@ -146,3 +150,10 @@ def test_category_colours_up_to_ten_categories_all_differ():
     colours = category_colours(daily, [("Cat 7", 3.0), ("Rent", 900.0), ("Gym", 1)])
     assert len(colours) == 10
     assert len(set(colours.values())) == 10
+
+
+def test_modebar_can_be_hidden():
+    """modebar=False hides Plotly's toolbar (the dashboard's small donut)."""
+    html = str(figure_html(go.Figure(), modebar=False))
+    payload = _payload(html)["fig"]
+    assert payload["config"]["displayModeBar"] is False

@@ -4,7 +4,7 @@ fixed navbar and the Reports menu."""
 from datetime import date
 from unittest.mock import patch
 
-from tests.routes.conftest import seed_budget, seed_expense
+from tests.routes.conftest import seed_budget, seed_expense, seed_salary
 
 _TODAY = date.today()
 _THIS = f"{_TODAY.year}-{_TODAY.month:02d}"
@@ -110,3 +110,22 @@ def test_reports_menu_links(logged_in_client):
 def test_no_nav_links_when_logged_out(client):
     html = client.get("/login").get_data(as_text=True)
     assert 'id="nav-reports"' not in html
+
+
+def test_statement_shows_salary_used(logged_in_client):
+    """The dashboard's statement shows how much of the salary is spent."""
+    seed_salary(logged_in_client, start_date="2025-01-01", amount=2000)
+    seed_expense(logged_in_client, date=f"{_THIS}-01", price=1500)
+    html = logged_in_client.get("/").get_data(as_text=True)
+    assert "Left from salary" in html
+    assert "75% of salary spent" in html
+    assert "Salary SGD 2,000.00" in html
+    assert 'class="metric-value is-accent"' in html
+
+
+def test_statement_without_salary_has_no_meter(logged_in_client):
+    seed_expense(logged_in_client, date=f"{_THIS}-01", price=1500)
+    html = logged_in_client.get("/").get_data(as_text=True)
+    assert "of salary spent" not in html
+    assert 'class="metric-value is-negative"' in html
+    assert "SGD</span>1,500.00" in html

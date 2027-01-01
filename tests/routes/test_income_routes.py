@@ -49,7 +49,7 @@ def test_income_page_lists_current_and_previous(logged_in_client):
     assert html.count('badge text-bg-success">Current') == 1
     current_row = html[html.index('data-employer="NewCo"') :]
     assert "Current" in current_row[: current_row.index("</tr>")]
-    assert "5200.00 USD" in html and "SGD 4000.00" in html
+    assert "5,200.00 USD" in html and "SGD 4,000.00" in html
     # The old salary ended the day before the new one started.
     assert _ago(31) in html
     assert 'id="current-salary-details"' in html

@@ -15,17 +15,19 @@
         return root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
     }
 
+    // The button shows a moon or a sun by CSS (keyed on data-bs-theme);
+    // this keeps its pressed state in step for screen readers.
     function setIcon(theme) {
-        var icon = document.getElementById('theme-toggle-icon');
-        if (icon) {
-            icon.textContent = theme === 'dark' ? '☀️' : '🌙';
+        var button = document.getElementById('theme-toggle');
+        if (button) {
+            button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
         }
     }
 
     function plotlyColors(theme) {
         return theme === 'dark'
-            ? { font: '#dee2e6', grid: 'rgba(255, 255, 255, 0.15)' }
-            : { font: '#212529', grid: 'rgba(0, 0, 0, 0.1)' };
+            ? { font: '#c9d1d4', grid: 'rgba(255, 255, 255, 0.1)', surface: '#161c21' }
+            : { font: '#3d4853', grid: 'rgba(21, 32, 43, 0.08)', surface: '#ffffff' };
     }
 
     // Recolour every embedded Plotly chart for the given theme. plotly.js is
@@ -55,8 +57,17 @@
                 'xaxis.gridcolor': c.grid,
                 'yaxis.gridcolor': c.grid,
                 'xaxis.zerolinecolor': c.grid,
-                'yaxis.zerolinecolor': c.grid
+                'yaxis.zerolinecolor': c.grid,
+                'font.family': '"Hanken Grotesk", system-ui, sans-serif'
             });
+            // Donut slices are parted by a line in the panel's colour.
+            var pies = (div.data || []).reduce(function (acc, trace, i) {
+                if (trace.type === 'pie') acc.push(i);
+                return acc;
+            }, []);
+            if (pies.length) {
+                window.Plotly.restyle(div, {'marker.line.color': c.surface}, pies);
+            }
         });
     }
 

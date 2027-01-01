@@ -7,7 +7,7 @@
 [![CI](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/chuanseng-ng/Finance_Track_Web/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/chuanseng-ng/Finance_Track_Web/security/code-scanning)
 ![Python 3.11–3.15](https://img.shields.io/badge/python-3.11%E2%80%933.15-3776AB?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-SQLite-059669?logo=flask&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-SQLite-0b5d73?logo=flask&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A self-hosted personal finance tracker built with Flask and SQLite. Log daily
@@ -138,8 +138,7 @@ All settings (API key, credentials, alerts, env-var overrides):
 [Bootstrap 5](https://getbootstrap.com/) ·
 [pandas](https://pandas.pydata.org/) ·
 [exchangerate-api.com](https://www.exchangerate-api.com/) ·
-fonts [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) and
-[Inter](https://fonts.google.com/specimen/Inter)
+font [Hanken Grotesk](https://fonts.google.com/specimen/Hanken+Grotesk)
 
 ## License
 

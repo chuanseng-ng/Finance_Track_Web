@@ -107,7 +107,7 @@ def test_every_page_is_csp_clean_in_light_and_dark(logged_in_page: Page) -> None
     _visit_all_pages(page)
     expect(html).to_have_attribute("data-bs-theme", "dark")
     # The blocking (nonced) theme script applied dark before paint.
-    expect(page.locator("#theme-toggle-icon")).to_have_text("☀️")
+    expect(page.locator("#theme-toggle")).to_have_attribute("aria-pressed", "true")
 
 
 def test_login_pages_are_csp_clean(page: Page) -> None:
@@ -193,7 +193,9 @@ def test_progress_bars_and_charts_are_sized_without_style_attributes(
 
     page.goto("/")
     # The live server is shared across tests: pick this test's own budget.
-    bar = page.locator(".mb-2", has_text="CspSnacks").locator(".progress-bar[data-pct]")
+    bar = page.locator(".ft-budget-row", has_text="CspSnacks").locator(
+        ".progress-bar[data-pct]"
+    )
     expect(bar).to_have_attribute("data-pct", "25.0")
     ratio = bar.evaluate(
         "b => b.getBoundingClientRect().width"

@@ -48,7 +48,7 @@
 
         <p class="ft-list-summary" id="ft-list-summary">
             <strong>{{ total }} expense{{ 's' if total != 1 }}</strong>
-            · <strong>SGD {{ "%.2f"|format(total_sgd) }}</strong> total
+            · <strong>SGD {{ total_sgd|money }}</strong> total
             {%- if total_pages > 1 %} <span class="text-muted">· page {{ page }} of {{ total_pages }}</span>{% endif %}
         </p>
 
@@ -86,9 +86,9 @@
                         <td class="cell-location ft-meta">{{ row[4] if row[4] else '' }}</td>
                         <td class="cell-amount cell-num">
                             {% if row[6] and row[6] != 'SGD' %}
-                            <span class="cell-original cell-sub"><span class="cell-price">{{ "%.2f"|format(row[5]) }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
+                            <span class="cell-original cell-sub"><span class="cell-price">{{ row[5]|money }}</span> <span class="cell-currency">{{ row[6] }}</span></span>
                             {% endif %}
-                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ "%.2f"|format(row[7]) }}</span></span>
+                            <span class="cell-sgd">SGD <span class="cell-price_sgd">{{ row[7]|money }}</span></span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit expense') }}

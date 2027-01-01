@@ -26,6 +26,7 @@ from setup.auth import (
     warn_on_untrusted_proxy,
 )
 from setup.config import log_startup_warnings
+from setup.money import format_money
 from setup.security_headers import init_security_headers
 from setup.setup_db import ensure_database
 
@@ -98,6 +99,8 @@ def create_app() -> Flask:
     app.jinja_env.globals["common_currencies"] = setup_stg.COMMON_CURRENCIES
     app.jinja_env.globals["max_text_length"] = MAX_TEXT_LENGTH
     app.jinja_env.globals["timezone_info"] = clock.timezone_info
+    app.jinja_env.filters["money"] = format_money
+    app.jinja_env.filters["short_date"] = clock.short_date
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)
 

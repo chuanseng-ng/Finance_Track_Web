@@ -109,7 +109,7 @@ def test_category_totals_beside_the_donut(logged_in_client):
     transport = html.index('<span class="ft-legend-name">Transport</span>')
     assert food < transport  # biggest first
     assert "SGD 30.00" in html and "SGD 12.50" in html
-    assert 'data-ft-color="#636efa"' in html  # the donut's first colour
+    assert 'data-ft-color="#257de0"' in html  # the donut's first colour
 
 
 def test_logout_in_navbar_when_logged_in(logged_in_client, client):

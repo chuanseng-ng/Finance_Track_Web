@@ -8,18 +8,18 @@
         {#- Month switcher: ?month=YYYY-MM; no "next" past this month. -#}
         <div class="ft-month-nav" id="ft-month-nav">
             {% if prev_month %}
-            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" href="{{ url_for('index.index', month=prev_month) }}" aria-label="Previous month" title="Previous month" id="ft-month-prev">&lsaquo;</a>
+            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=prev_month) }}" aria-label="Previous month" title="Previous month" id="ft-month-prev">&lsaquo;</a>
             {% else %}
-            <span class="btn btn-sm btn-outline-secondary ft-icon-btn disabled" aria-hidden="true">&lsaquo;</span>
+            <span class="btn btn-sm ft-icon-btn disabled" aria-hidden="true">&lsaquo;</span>
             {% endif %}
             <h2 class="ft-month-title" id="ft-month-title">{{ month_label }}</h2>
             {% if next_month %}
-            <a class="btn btn-sm btn-outline-secondary ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="Next month" title="Next month" id="ft-month-next">&rsaquo;</a>
+            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="Next month" title="Next month" id="ft-month-next">&rsaquo;</a>
             {% else %}
-            <span class="btn btn-sm btn-outline-secondary ft-icon-btn disabled" aria-hidden="true">&rsaquo;</span>
+            <span class="btn btn-sm ft-icon-btn disabled" aria-hidden="true">&rsaquo;</span>
             {% endif %}
             {% if not is_this_month %}
-            <a class="small ms-2" href="{{ url_for('index.index') }}">Back to this month</a>
+            <a class="ft-back" href="{{ url_for('index.index') }}">Back to this month</a>
             {% endif %}
         </div>
         {#- Re-rendered in place after a quick add (dashboard.js fetches this
@@ -31,7 +31,7 @@
             <strong>Budget alert:</strong>
             {{ budget_alerts | length }} categor{{ 'y' if budget_alerts | length == 1 else 'ies' }}
             over {{ budget_alert_threshold | round(0, 'floor') | int }}% of budget this month.
-            <ul class="mb-0 mt-2">
+            <ul class="mb-0 mt-1">
                 {% for a in budget_alerts %}
                 <li>{{ a.category }}: {{ budget_figures(a.spent, a.budget, a.pct) }}</li>
                 {% endfor %}
@@ -40,69 +40,95 @@
         </div>
         {% endif %}
         <script type="application/json" id="budget-alerts-data">{{ budget_alerts | tojson }}</script>
-        <div class="row mb-4">
-            <div class="col-md-4">
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <p class="metric-label">Spending</p>
-                        <p class="metric-value"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_spending) }}</p>
-                        {% if spending_breakdown %}
-                        <dl class="ft-breakdown small mb-3">
-                            {% for g in spending_breakdown %}
-                            <div class="ft-breakdown-row">
-                                <dt>{{ g.label }}</dt>
-                                <dd>SGD {{ "%.2f"|format(g.sgd_total) }}</dd>
-                            </div>
-                            {% for c in g.foreign %}
-                            <div class="ft-breakdown-row is-sub">
-                                <dt>{{ c.currency }} {{ "%.2f"|format(c.original) }}</dt>
-                                <dd>SGD {{ "%.2f"|format(c.sgd) }}</dd>
-                            </div>
-                            {% endfor %}
-                            {% endfor %}
-                        </dl>
-                        {% endif %}
-                        <p class="metric-label">Balance after salary</p>
-                        <p class="metric-value is-accent mb-0"><span class="metric-unit">SGD</span>{{ "%.2f"|format(monthly_balance) }}</p>
-                        <p class="small mb-0 mt-2"><a href="{{ url_for('salary.income') }}">Salary and income</a></p>
+        {#- The statement: what went out this month, and what is left of the
+            salary. -#}
+        <section class="ft-statement" aria-label="{{ month_label }} summary">
+            <div class="ft-lead">
+                <p class="metric-label mb-0">Spent in {{ viewed_month.strftime('%B') }}</p>
+                <p class="metric-value"><span class="metric-unit">SGD</span>{{ monthly_spending|money }}</p>
+                {% if spending_breakdown %}
+                <dl class="ft-breakdown small mb-0">
+                    {% for g in spending_breakdown %}
+                    <div class="ft-breakdown-row">
+                        <dt>{{ g.label }}</dt>
+                        <dd>SGD {{ g.sgd_total|money }}</dd>
+                    </div>
+                    {% for c in g.foreign %}
+                    <div class="ft-breakdown-row is-sub">
+                        <dt>{{ c.currency }} {{ c.original|money }}</dt>
+                        <dd>SGD {{ c.sgd|money }}</dd>
+                    </div>
+                    {% endfor %}
+                    {% endfor %}
+                </dl>
+                {% endif %}
+            </div>
+            <div class="ft-side">
+                <p class="metric-label mb-1">Left from salary</p>
+                <p class="metric-value {{ 'is-accent' if monthly_balance >= 0 else 'is-negative' }}"><span class="metric-unit">SGD</span>{{ monthly_balance|money }}</p>
+                {% if monthly_income %}
+                {% set used_pct = (monthly_spending / monthly_income * 100) if monthly_income else 0 %}
+                <div class="ft-meter">
+                    <div class="progress">
+                        <div class="progress-bar {{ 'bg-danger' if used_pct >= 100 else 'bg-success' }}" role="progressbar"
+                             data-pct="{{ used_pct }}"
+                             aria-valuenow="{{ [used_pct, 100] | min }}" aria-valuemin="0" aria-valuemax="100"
+                             aria-label="{{ '%.0f'|format(used_pct) }}% of salary spent"></div>
+                    </div>
+                    <div class="ft-meter-figures">
+                        <span>{{ '%.0f'|format(used_pct) }}% of salary spent</span>
+                        <span>Salary SGD {{ monthly_income|money }}</span>
                     </div>
                 </div>
+                {% endif %}
+                <p class="small mb-0"><a href="{{ url_for('salary.income') }}">Salary and income</a></p>
             </div>
-            <div class="col-md-4">
-                <div class="card mb-3">
+        </section>
+        <div class="row g-4 mb-4">
+            <div class="{{ 'col-lg-7' if budget_progress else 'col-12' }}">
+                <div class="card h-100">
                     {% if category_chart_html %}
-                    <div class="card-body p-2">
-                        {{ category_chart_html | safe }}
-                        {% if category_totals %}
-                        <ul class="ft-legend list-unstyled small mb-2 px-2" aria-label="Spending by category">
-                            {% for c in category_totals %}
-                            <li class="ft-legend-row">
-                                <span class="ft-legend-swatch" data-ft-color="{{ c.colour }}" aria-hidden="true"></span>
-                                <span class="ft-legend-name">{{ c.category }}</span>
-                                <span class="cell-num">SGD {{ "%.2f"|format(c.total) }}</span>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                        {% endif %}
-                        {% if pie_caption %}<p class="small text-muted mb-0 px-2">{{ pie_caption }}</p>{% endif %}
+                    <div class="card-body">
+                        <div class="ft-panel-head">
+                            <h3 class="card-title">Where it went</h3>
+                            <a href="{{ url_for('plot.plot_category_breakdown', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">Category report</a>
+                        </div>
+                        <div class="ft-where">
+                            <div>{{ category_chart_html | safe }}</div>
+                            {% if category_totals %}
+                            <ul class="ft-legend list-unstyled small" aria-label="Spending by category">
+                                {% for c in category_totals %}
+                                <li class="ft-legend-row">
+                                    <span class="ft-legend-swatch" data-ft-color="{{ c.colour }}" aria-hidden="true"></span>
+                                    <span class="ft-legend-name">{{ c.category }}</span>
+                                    <span class="cell-num">SGD {{ c.total|money }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% endif %}
+                        </div>
+                        {% if pie_caption %}<p class="ft-caption">{{ pie_caption }}</p>{% endif %}
                     </div>
                     {% else %}
                     <div class="card-body ft-empty-state" id="ft-empty-state">
-                        <h5 class="card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h5>
-                        <p class="text-muted mb-0">Add your first expense below and this card shows where your money goes, by category.
+                        <h3 class="card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h3>
+                        <p class="text-muted mb-0">Add your first expense below and this panel shows where your money goes, by category.
                         {%- if not budget_progress %} Set a monthly limit per category under <a href="{{ url_for('budget.budgets_list') }}">Budgets</a> to track it here.{% endif %}</p>
                     </div>
                     {% endif %}
                 </div>
             </div>
             {% if budget_progress %}
-            <div class="col-md-4">
-                <div class="card mb-3">
+            <div class="col-lg-5">
+                <div class="card h-100">
                     <div class="card-body">
-                        <h5 class="card-title">Budget Progress</h5>
+                        <div class="ft-panel-head">
+                            <h3 class="card-title">Budgets</h3>
+                            <a href="{{ url_for('budget.budgets_list') }}">Manage budgets</a>
+                        </div>
                         {% for b in budget_progress %}
-                        <div class="mb-2">
-                            <div class="d-flex justify-content-between small gap-2">
+                        <div class="ft-budget-row">
+                            <div class="ft-budget-line">
                                 <span>{{ b.category }}</span>
                                 <span class="ft-figures">{{ budget_figures(b.spent, b.budget, b.pct) }}</span>
                             </div>
@@ -114,34 +140,34 @@
                             </div>
                         </div>
                         {% endfor %}
-                        <a href="{{ url_for('budget.budgets_list') }}" class="btn btn-outline-secondary btn-sm mt-2">Manage Budgets</a>
                     </div>
                 </div>
             </div>
             {% endif %}
         </div>
         </div>
-        <div class="row g-4 mb-5">
+        <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card h-100" id="ft-recent-live" data-ft-live>
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-baseline mb-2">
-                            <h4 class="card-title mb-0">Recent expenses</h4>
+                        <div class="ft-panel-head">
+                            <h3 class="card-title">Recent expenses</h3>
                             {% if recent_total %}
-                            <a class="small" href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">View all {{ recent_total }}</a>
+                            <a href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">View all {{ recent_total }}</a>
                             {% endif %}
                         </div>
                         {% if recent_expenses %}
                         <ul class="list-unstyled ft-recent mb-0">
                             {% for row in recent_expenses %}
                             <li class="ft-recent-row">
+                                <time class="ft-recent-date" datetime="{{ row[1] }}">{{ row[1] | short_date }}</time>
                                 <div class="ft-recent-main">
                                     <span class="ft-recent-item">{{ row[3] }}</span>
-                                    <span class="ft-recent-meta">{{ row[1] }} · {{ row[2] }}{% if row[4] %} · {{ row[4] }}{% endif %}</span>
+                                    <span class="ft-recent-meta">{{ row[2] }}{% if row[4] %} · {{ row[4] }}{% endif %}</span>
                                 </div>
                                 <span class="ft-recent-amount">
-                                    {%- if row[6] and row[6] != 'SGD' %}<span class="cell-sub">{{ "%.2f"|format(row[5]) }} {{ row[6] }}</span>{% endif -%}
-                                    SGD {{ "%.2f"|format(row[7]) }}
+                                    {%- if row[6] and row[6] != 'SGD' %}<span class="cell-sub">{{ row[5]|money }} {{ row[6] }}</span>{% endif -%}
+                                    SGD {{ row[7]|money }}
                                 </span>
                             </li>
                             {% endfor %}
@@ -155,7 +181,7 @@
             <div class="col-lg-5" id="add-expense">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h4 class="card-title">Add an Expense</h4>
+                        <h3 class="card-title">Add an expense</h3>
                         <form id="expense-form">
                             {{ field('Date', 'date', type='date') }}
                             {{ category_field('Category', 'category', remember=true) }}
@@ -165,8 +191,8 @@
                                 <div class="col-7">{{ money_field('Cost', 'price') }}</div>
                                 <div class="col-5">{{ currency_field('Currency', 'currency') }}</div>
                             </div>
-                            <div class="d-grid gap-2 mt-1">
-                                <button type="submit" class="btn btn-success">Add Expense</button>
+                            <div class="d-flex gap-2 mt-1">
+                                <button type="submit" class="btn btn-success flex-grow-1">Add Expense</button>
                                 <button type="reset" class="btn btn-outline-secondary">Clear</button>
                             </div>
                         </form>

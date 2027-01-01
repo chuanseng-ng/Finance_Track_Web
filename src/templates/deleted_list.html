@@ -31,7 +31,7 @@
                         <td class="cell-when cell-nowrap">{{ item.when }}</td>
                         <td class="cell-category">{{ item.category }}</td>
                         <td class="cell-description cell-wide">{{ item.description }}</td>
-                        <td class="cell-amount cell-num">{{ item.currency }} {{ "%.2f"|format(item.amount) }}</td>
+                        <td class="cell-amount cell-num">{{ item.currency }} {{ item.amount|money }}</td>
                         <td class="cell-deleted_at">
                             {#- UTC text is the no-JS fallback; static/localtime.js
                                 rewrites it in the viewer's local time. -#}

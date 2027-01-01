@@ -4,6 +4,7 @@ import pytest
 
 from setup.money import (
     MONEY_COLUMNS,
+    format_money,
     from_cents,
     rows_money_to_dollars,
     to_cents,
@@ -85,3 +86,11 @@ def test_to_positive_cents_ok():
     """Positive amounts convert like to_cents."""
     assert to_positive_cents("0.005") == 1
     assert to_positive_cents(10) == 1000
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [(4626.2, "4,626.20"), (0.5, "0.50"), (None, "0.00"), (-1234.5, "-1,234.50")],
+)
+def test_format_money_groups_thousands(value, shown):
+    assert format_money(value) == shown

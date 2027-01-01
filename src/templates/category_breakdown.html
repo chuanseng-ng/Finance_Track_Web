@@ -19,7 +19,11 @@
                 <button type="submit" class="btn btn-success">View</button>
             </div>
         </form>
-        {{ plot_html | safe }}
-        {% if pie_caption %}<p class="small text-muted">{{ pie_caption }}</p>{% endif %}
+        <div class="card">
+            <div class="card-body">
+                {{ plot_html | safe }}
+                {% if pie_caption %}<p class="ft-caption">{{ pie_caption }}</p>{% endif %}
+            </div>
+        </div>
     </main>
 {% endblock %}

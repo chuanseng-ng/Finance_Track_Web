@@ -136,7 +136,9 @@ ruff check && ruff format --check && mypy src && pytest tests
 - Format and lint with ruff (88-character lines, rules in `pyproject.toml`);
   type every public function (`mypy --strict`).
 - Use the `--ft-*` design tokens and existing components in `app.css` for UI
-  work; both light and dark themes must work.
+  work; both light and dark themes must work. Show money with the Jinja
+  `money` filter (`4,626.20`), but keep values that JS or forms read back
+  (`data-*`, input values) as plain `"%.2f"`.
 - Keep changes focused. Update `docs/` and `CLAUDE.md` when you change
   behaviour, configuration or commands, and add a line to
   `docs/changelog.md` for user-visible features.
