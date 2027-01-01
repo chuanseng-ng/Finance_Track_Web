@@ -26,8 +26,8 @@
 
     function plotlyColors(theme) {
         return theme === 'dark'
-            ? { font: '#c9d1d4', grid: 'rgba(255, 255, 255, 0.1)', surface: '#161c21' }
-            : { font: '#3d4853', grid: 'rgba(21, 32, 43, 0.08)', surface: '#ffffff' };
+            ? { font: '#c9d1d4', grid: 'rgba(255, 255, 255, 0.1)', surface: '#161c21', accent: '#6cc4d1' }
+            : { font: '#3d4853', grid: 'rgba(21, 32, 43, 0.08)', surface: '#ffffff', accent: '#0b5d73' };
     }
 
     // Recolour every embedded Plotly chart for the given theme. plotly.js is
@@ -60,11 +60,19 @@
                 'yaxis.zerolinecolor': c.grid,
                 'font.family': '"Hanken Grotesk", system-ui, sans-serif'
             });
+            function traces(type) {
+                return (div.data || []).reduce(function (acc, trace, i) {
+                    if (trace.type === type) acc.push(i);
+                    return acc;
+                }, []);
+            }
+            // Bars take the theme's accent (--ft-accent in app.css).
+            var bars = traces('bar');
+            if (bars.length) {
+                window.Plotly.restyle(div, {'marker.color': c.accent, 'marker.line.width': 0}, bars);
+            }
             // Donut slices are parted by a line in the panel's colour.
-            var pies = (div.data || []).reduce(function (acc, trace, i) {
-                if (trace.type === 'pie') acc.push(i);
-                return acc;
-            }, []);
+            var pies = traces('pie');
             if (pies.length) {
                 window.Plotly.restyle(div, {'marker.line.color': c.surface}, pies);
             }
