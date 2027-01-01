@@ -68,7 +68,9 @@ def active_total(range_start: str, range_end: str) -> float:
     ):
         begins = max(first, date.fromisoformat(start[:10]))
         ends = min(last, date.fromisoformat(end[:10])) if end else last
-        weighted += (amount or 0) * ((ends - begins).days + 1)
+        # A salary added with an earlier date could leave a row that ends before
+        # it starts: that row counts for no days, not for negative ones.
+        weighted += (amount or 0) * max(0, (ends - begins).days + 1)
     return from_cents(round(weighted / ((last - first).days + 1)))
 
 

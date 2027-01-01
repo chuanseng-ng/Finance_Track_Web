@@ -156,6 +156,12 @@ def test_salary_is_prorated_when_it_changes_mid_month(tmp_db_dir):
     assert salary_repo.active_total("2025-05-01", "2025-05-31") == 6000.0
 
 
+def test_salary_ending_before_it_starts_counts_nothing(tmp_db_dir):
+    salary_repo.add_salary("2025-04-20", "2025-04-19", 3000, 3000, "SGD")
+    salary_repo.add_salary("2025-04-01", "2025-04-10", 1500, 1500, "SGD")
+    assert salary_repo.active_total("2025-04-01", "2025-04-30") == 1500.0
+
+
 def test_first_salary_starting_mid_month_is_prorated(tmp_db_dir):
     salary_repo.add_salary("2025-04-21", "2025-04-20", 3000, 3000, "SGD")
     assert salary_repo.active_total("2025-04-01", "2025-04-30") == 1000.0
