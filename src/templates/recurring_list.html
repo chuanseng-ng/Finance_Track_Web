@@ -2,8 +2,8 @@
 {% from "_macros.html" import category_field, category_select, currency_field, currency_select, delete_icon_button, edit_icon_button, field, money_field %}
 {% block title %}Recurring Expenses{% endblock %}
 {% block content %}
-    <main class="container mt-4">
-        <h3>{{ 'All' if show_all else 'Active' }} Recurring Expenses</h3>
+    <main id="main" tabindex="-1" class="container mt-4">
+        <h1 class="h3">{{ 'All' if show_all else 'Active' }} Recurring Expenses</h1>
         <p class="text-muted small">
             Amounts are per month. The start date is fixed. {{ rows|length }} recurring expense{{ 's' if rows|length != 1 }} shown.
             {% if show_all %}
@@ -91,19 +91,19 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editModalLabel">Edit Recurring Expense</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <h2 class="h5 modal-title" id="editModalLabel">Edit Recurring Expense</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="edit-id">
                     <input type="hidden" id="edit-year">
                     <div class="mb-2">
-                        <label class="form-label">Start Date</label>
+                        <label class="form-label" for="edit-start_date">Start Date</label>
                         <input type="date" id="edit-start_date" class="form-control" disabled>
                         <div class="form-text">Start date cannot be changed.</div>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">End Date <span class="text-muted">(leave blank for open-ended)</span></label>
+                        <label class="form-label" for="edit-end_date">End Date <span class="text-muted">(leave blank for open-ended)</span></label>
                         <input type="date" id="edit-end_date" class="form-control">
                     </div>
                     <div class="mb-2">
@@ -111,11 +111,11 @@
                         {{ category_select('edit-category') }}
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Item</label>
+                        <label class="form-label" for="edit-item">Item</label>
                         <input type="text" id="edit-item" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Location</label>
+                        <label class="form-label" for="edit-location">Location</label>
                         <input type="text" id="edit-location" class="form-control" maxlength="{{ max_text_length }}">
                     </div>
                     <div class="mb-2">
@@ -123,7 +123,7 @@
                         <input type="number" id="edit-price" class="form-control" step="0.01" min="0" inputmode="decimal">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label">Currency</label>
+                        <label class="form-label" for="edit-currency">Currency</label>
                         {{ currency_select('edit-currency', remember=false) }}
                     </div>
                     <div id="edit-error" class="text-danger small mt-1 d-none" role="alert"></div>

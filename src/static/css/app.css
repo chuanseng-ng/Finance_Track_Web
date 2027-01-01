@@ -124,18 +124,31 @@ h1, h2, h3, h4, h5, h6,
 }
 
 /* Page titles ("Expense List", "Budgets", …): the first heading of a page. */
-main > h2:first-child,
-main > h3:first-child,
-main > .d-flex:first-child h3,
-main > .d-flex:first-child h2 {
+main > h1:first-child,
+main > .d-flex:first-child h1 {
     font-size: 1.625rem;
     font-weight: 600;
     letter-spacing: -0.02em;
     margin-bottom: 1.25rem;
 }
 
-h3 {
+.h3 {
     margin-bottom: 1rem;
+}
+
+/* The skip link moves focus here; the page itself needs no ring. */
+main:focus {
+    outline: none;
+}
+
+.ft-skip-link:focus {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1080;
+    padding: 0.5rem 1rem;
+    background: var(--ft-accent);
+    color: var(--ft-accent-contrast);
 }
 
 a {

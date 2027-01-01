@@ -97,6 +97,15 @@
 
     applyRemembered(document);
 
+    // Dialogs opened from script do not hand focus back: return it to the
+    // button that opened them.
+    var opener = null;
+    document.addEventListener('show.bs.modal', function () { opener = document.activeElement; });
+    document.addEventListener('hidden.bs.modal', function () {
+        if (opener && opener.isConnected) opener.focus({preventScroll: true});
+        opener = null;
+    });
+
     // Show `message` above the form's buttons, where it stays until the next
     // submit; an empty message clears it.
     function showFormError(form, message) {

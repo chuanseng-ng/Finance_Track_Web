@@ -3,14 +3,14 @@
 {% from "_macros.html" import category_select, flash_messages, budget_figures, edit_icon_button, delete_icon_button %}
 {% block title %}Budget Management{% endblock %}
 {% block content %}
-    <main class="container mt-4">
+    <main id="main" tabindex="-1" class="container mt-4">
         {{ flash_messages() }}
 
         <div class="ft-month-nav mb-3" id="ft-year-nav">
             {% if prev_year %}
             <a class="btn btn-sm btn-outline-secondary ft-icon-btn" id="ft-year-prev" href="{{ url_for('budget.budgets_list', year=prev_year) }}" aria-label="Previous year" title="{{ prev_year }}">&lsaquo;</a>
             {% endif %}
-            <h3 class="ft-month-title mb-0">Monthly Budgets, {{ year }}</h3>
+            <h1 class="h3 ft-month-title mb-0">Monthly Budgets, {{ year }}</h1>
             {% if next_year %}
             <a class="btn btn-sm btn-outline-secondary ft-icon-btn" id="ft-year-next" href="{{ url_for('budget.budgets_list', year=next_year) }}" aria-label="Next year" title="{{ next_year }}">&rsaquo;</a>
             {% endif %}
@@ -19,7 +19,7 @@
         <!-- Add / edit budget form -->
         <div class="card mb-4 card-narrow">
             <div class="card-body">
-                <h5 class="card-title">Add / Update Budget</h5>
+                <h2 class="h5 card-title">Add / Update Budget</h2>
                 <div class="mb-2">
                     <label class="form-label" for="b-category">Category</label>
                     {{ category_select('b-category') }}

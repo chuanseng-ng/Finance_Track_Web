@@ -1,5 +1,6 @@
 """Tests for the vendored plotly.js route and chart-page payload size."""
 
+import gzip
 from datetime import date
 
 import plotly
@@ -77,3 +78,14 @@ def test_chart_scripts_are_deferred_in_order(logged_in_client):
     positions = [body.find(tag) for tag in (plotly_tag, plots_tag, theme_tag)]
     assert -1 not in positions, positions
     assert positions == sorted(positions)
+
+
+def test_vendor_plotly_is_compressed_when_accepted(client):
+    """Browsers get a gzip copy, under its own ETag."""
+    plain = client.get("/vendor/plotly.min.js")
+    packed = client.get("/vendor/plotly.min.js", headers={"Accept-Encoding": "gzip"})
+    assert packed.headers["Content-Encoding"] == "gzip"
+    assert "Accept-Encoding" in packed.headers["Vary"]
+    assert packed.headers["ETag"] != plain.headers["ETag"]
+    assert gzip.decompress(packed.data) == plain.data
+    assert len(packed.data) < len(plain.data) / 2

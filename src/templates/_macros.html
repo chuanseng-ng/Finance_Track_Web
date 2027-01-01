@@ -59,7 +59,7 @@ SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct 
 <div class="{{ col }}">
     <div class="card h-100">
         <div class="card-body">
-            <h4 class="card-title">{{ title }}</h4>
+            <h2 class="h4 card-title">{{ title }}</h2>
             <form id="{{ form_id }}">
                 {{ caller() }}
                 <div class="d-grid gap-2 mt-3">
@@ -129,4 +129,21 @@ SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct 
         aria-label="Delete {{ label | lower }}" title="Delete">
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 1.5h4a.5.5 0 0 1 .5.5v1H14a.5.5 0 0 1 0 1h-.56l-.8 9.6A1.5 1.5 0 0 1 11.15 15h-6.3a1.5 1.5 0 0 1-1.49-1.4L2.56 4H2a.5.5 0 0 1 0-1h3.5V2a.5.5 0 0 1 .5-.5zm.5 1.5h3v-.5h-3V3zM3.56 4l.8 9.52a.5.5 0 0 0 .5.48h6.29a.5.5 0 0 0 .5-.48L12.44 4H3.56zM6.5 6a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5zm3 0a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5z"/></svg>
 </button>
+{%- endmacro %}
+
+{#- The numbers behind a chart, for reading instead of hovering. -#}
+{% macro chart_table(label, rows) -%}
+{% if rows %}
+<details class="mt-3">
+    <summary>Show as a table</summary>
+    <table class="table table-sm ft-table mt-2">
+        <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="text-end">SGD</th></tr></thead>
+        <tbody>
+            {% for name, amount in rows %}
+            <tr><td>{{ name }}</td><td class="cell-num">{{ amount|money }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</details>
+{% endif %}
 {%- endmacro %}

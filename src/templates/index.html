@@ -4,7 +4,7 @@
 {% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field %}
 {% block title %}Expense Tracker{% endblock %}
 {% block content %}
-    <main class="container mt-4">
+    <main id="main" tabindex="-1" class="container mt-4">
         {#- Month switcher: ?month=YYYY-MM; no "next" past this month. -#}
         <div class="ft-month-nav" id="ft-month-nav">
             {% if prev_month %}
@@ -12,7 +12,7 @@
             {% else %}
             <span class="btn btn-sm ft-icon-btn disabled" aria-hidden="true">&lsaquo;</span>
             {% endif %}
-            <h2 class="ft-month-title" id="ft-month-title">{{ month_label }}</h2>
+            <h1 class="h2 ft-month-title" id="ft-month-title">{{ month_label }}</h1>
             {% if next_month %}
             <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="Next month" title="Next month" id="ft-month-next">&rsaquo;</a>
             {% else %}
@@ -90,7 +90,7 @@
                     {% if category_chart_html %}
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h3 class="card-title">Where it went</h3>
+                            <h2 class="h3 card-title">Where it went</h2>
                             <a href="{{ url_for('plot.plot_category_breakdown', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">Category report</a>
                         </div>
                         <div class="ft-where">
@@ -111,7 +111,7 @@
                     </div>
                     {% else %}
                     <div class="card-body ft-empty-state" id="ft-empty-state">
-                        <h3 class="card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h3>
+                        <h2 class="h3 card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h2>
                         <p class="text-muted mb-0">Add your first expense below and this panel shows where your money goes, by category.
                         {%- if not budget_progress %} Set a monthly limit per category under <a href="{{ url_for('budget.budgets_list') }}">Budgets</a> to track it here.{% endif %}</p>
                     </div>
@@ -123,7 +123,7 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h3 class="card-title">Budgets</h3>
+                            <h2 class="h3 card-title">Budgets</h2>
                             <a href="{{ url_for('budget.budgets_list') }}">Manage budgets</a>
                         </div>
                         {% for b in budget_progress %}
@@ -151,7 +151,7 @@
                 <div class="card h-100" id="ft-recent-live" data-ft-live>
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h3 class="card-title">Recent expenses</h3>
+                            <h2 class="h3 card-title">Recent expenses</h2>
                             {% if recent_total %}
                             <a href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">View all {{ recent_total }}</a>
                             {% endif %}
@@ -181,7 +181,7 @@
             <div class="col-lg-5" id="add-expense">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h3 class="card-title">Add an expense</h3>
+                        <h2 class="h3 card-title">Add an expense</h2>
                         <form id="expense-form">
                             {{ field('Date', 'date', type='date') }}
                             {{ category_field('Category', 'category', remember=true) }}

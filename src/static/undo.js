@@ -95,6 +95,14 @@
         return showToast(message, null, null, true);
     }
 
+    // The focused button just left the page: move on to the same kind of
+    // button in `row`, or to the page content when the list is empty.
+    function focusRow(row) {
+        var target = (row && row.querySelector('[data-ft-delete], [data-ft-restore]')) ||
+            document.getElementById('main');
+        if (target) target.focus({preventScroll: true});
+    }
+
     async function onDelete(btn) {
         var question = btn.getAttribute('data-ft-confirm');
         if (question && !window.confirm(question)) return;
@@ -113,7 +121,9 @@
         var tr = btn.closest('tr');
         if (tr) {
             var placeholder = document.createComment('ft-deleted-row');
+            var next = tr.nextElementSibling || tr.previousElementSibling;
             tr.replaceWith(placeholder);
+            focusRow(next);
             removed = {row: tr, placeholder: placeholder};
         }
         var label = btn.getAttribute('data-ft-label') || 'Item';
@@ -146,6 +156,7 @@
         }
         removedRows.delete(btn);
         removed.placeholder.replaceWith(removed.row);
+        focusRow(removed.row);
         // Brief highlight so the reappearing row is easy to spot
         // (app.css; skipped under prefers-reduced-motion).
         removed.row.classList.remove('ft-row-restored');
@@ -171,7 +182,9 @@
         var tr = btn.closest('tr');
         if (tr) {
             var tbody = tr.parentElement;
+            var next = tr.nextElementSibling || tr.previousElementSibling;
             tr.remove();
+            focusRow(next);
             if (tbody && !tbody.querySelector('tr')) {
                 var empty = document.getElementById('ft-deleted-empty');
                 if (empty) empty.classList.remove('d-none');

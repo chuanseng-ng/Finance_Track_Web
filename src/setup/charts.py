@@ -13,11 +13,14 @@ JSON.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 import plotly.graph_objects as go
 from markupsafe import Markup
 from plotly.io.json import to_json_plotly
+
+from setup.money import format_money
 
 # Characters that could end the <script> data block or open an HTML comment
 # are written as JSON \u escapes (only ever found inside JSON strings, so the
@@ -40,13 +43,14 @@ def _css_size(value: Any) -> str:
     return "100%"
 
 
-def figure_html(fig: go.Figure, *, modebar: bool = True) -> Markup:
+def figure_html(fig: go.Figure, *, modebar: bool = True, alt: str = "") -> Markup:
     """Return markup that renders *fig* through ``static/plots.js``.
 
     The ``<div>`` sizing follows ``fig.to_html(full_html=False)``: the layout's
     (or template's) width/height in px, else ``100%``. The chart is responsive,
     as with ``to_html``. ``modebar=False`` hides Plotly's toolbar (zoom,
-    download), for small charts where it would only cover the figure.
+    download), for small charts where it would only cover the figure. ``alt``
+    describes the chart for screen readers, which cannot read the drawing.
     """
     fig_dict = fig.to_dict()
     layout: dict[str, Any] = fig_dict.get("layout", {})
@@ -70,9 +74,59 @@ def figure_html(fig: go.Figure, *, modebar: bool = True) -> Markup:
     ).translate(_SCRIPT_SAFE)
     return Markup(
         '<div id="{id}" class="plotly-graph-div" data-ft-plot="{id}-data"'
-        ' data-ft-height="{h}" data-ft-width="{w}"></div>'
+        ' data-ft-height="{h}" data-ft-width="{w}"{alt}></div>'
         '<script type="application/json" id="{id}-data">{payload}</script>'
-    ).format(id=div_id, h=height, w=width, payload=Markup(payload))
+    ).format(
+        id=div_id,
+        h=height,
+        w=width,
+        payload=Markup(payload),
+        alt=Markup(' role="img" aria-label="{}"').format(alt) if alt else "",
+    )
+
+
+# Design-system accent (--ft-accent in static/css/app.css, light theme).
+ACCENT_COLOR = "#0b5d73"
+
+_DAY_MS = 24 * 60 * 60 * 1000
+
+
+def spending_summary(rows: Sequence[tuple[Any, float]]) -> str:
+    """One sentence with a chart's total and highest bar."""
+    spent = [(name, amount) for name, amount in rows if amount]
+    if not spent:
+        return "No spending to show."
+    name, highest = max(spent, key=lambda row: row[1])
+    total = format_money(sum(amount for _, amount in spent))
+    return f"Total SGD {total}. Highest: {name}, SGD {format_money(highest)}."
+
+
+def spending_bars(
+    rows: Sequence[tuple[Any, float]], *, daily_dates: bool = False
+) -> Markup:
+    """Bar chart of ``(label, SGD)`` rows, from zero, in the order given.
+
+    *daily_dates*: the labels are ISO dates on a calendar axis, so days without
+    a row show as gaps; each bar is a day wide however far apart they are.
+    """
+    fig = go.Figure(
+        go.Bar(
+            x=[name for name, _ in rows],
+            y=[amount for _, amount in rows],
+            width=0.8 * _DAY_MS if daily_dates else None,
+            marker={"color": ACCENT_COLOR, "cornerradius": 4},
+            hovertemplate="<b>%{x}</b><br>SGD %{y:,.2f}<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        xaxis={"type": "date" if daily_dates else "category"},
+        yaxis={"title": "SGD", "rangemode": "tozero"},
+        margin={"t": 16, "r": 8},
+        template="plotly_white",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    return figure_html(fig, alt=f"Bar chart. {spending_summary(rows)}")
 
 
 # Category colours: a categorical palette checked for colour-blind and

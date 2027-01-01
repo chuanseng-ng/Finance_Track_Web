@@ -154,7 +154,9 @@ def index() -> ResponseReturnValue:
             # The list beside the donut names every slice, so the slices
             # carry only their share.
             fig.update_traces(textinfo="percent")
-            category_chart_html = figure_html(fig, modebar=False)
+            category_chart_html = figure_html(
+                fig, modebar=False, alt="Donut chart of spending by category."
+            )
         else:
             category_chart_html = None
 

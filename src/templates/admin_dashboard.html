@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-    <main class="container mt-4">
-        <h2 class="mb-4">Admin Dashboard</h2>
+    <main id="main" tabindex="-1" class="container mt-4">
+        <h1 class="h2 mb-4">Admin Dashboard</h1>
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h5 class="card-title">Your data</h5>
+                        <h2 class="h5 card-title">Your data</h2>
                         {% if stats %}
                         <dl class="row mb-0 ft-admin-stats" id="admin-stats">
                             <dt class="col-sm-5">Expenses</dt>
@@ -50,7 +50,7 @@
             <div class="col-lg-5">
                 <div class="card mb-4">
                     <div class="card-body">
-                        <h5 class="card-title">Tools</h5>
+                        <h2 class="h5 card-title">Tools</h2>
                         <div class="d-grid gap-2">
                             <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success">Edit Transactions Table</a>
                             <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success">Categories</a>
@@ -61,7 +61,7 @@
                 </div>
                 <div class="card" id="backup-hint">
                     <div class="card-body">
-                        <h5 class="card-title">Backups</h5>
+                        <h2 class="h5 card-title">Backups</h2>
                         <p class="small mb-2">Back up the running app with SQLite's backup command. A plain file copy can miss recent changes.</p>
                         <pre class="small mb-2 ft-wrap-code"><code>sqlite3 {{ stats.db_path if stats else 'data/finance.db' }} ".backup finance-backup.db"</code></pre>
                         <p class="small mb-2">In Docker, where there is no <code>sqlite3</code> tool, Python does the same:</p>

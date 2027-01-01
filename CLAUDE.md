@@ -76,7 +76,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (`GET /expenses`) and the admin-only `/upload_excel`.
 - **Plotly.js** (`routes/vendor_routes.py`): `GET /vendor/plotly.min.js` serves the
   bundle shipped inside the installed `plotly` package (works offline, always matches
-  the Python figure generator) with an ETag and a 1-year `immutable` cache; the URL
+  the Python figure generator) gzipped when accepted, with an ETag and a 1-year `immutable` cache; the URL
   carries `?v=<plotly version>` and is exposed to every template as `plotly_js_url`.
   All figures render with `include_plotlyjs=False`; chart templates (and the dashboard, always) set `needs_plotly`
   at top level (outside any block) so `base.html` emits the script tag (with `defer`,
@@ -472,6 +472,13 @@ the data dir and the process uid/gid if it cannot be written.
   script that must be inline gets `nonce="{{ csp_nonce() }}"` (only the theme bootstrap
   in `base.html` does). Server data for JS goes in `data-*` attributes or a
   `<script type="application/json">` block (not executed; CSP does not apply).
+- **Spending charts**: `charts.spending_bars(rows)` (zero-based bars, accent colour) with
+  `charts.spending_summary(rows)` as caption and `chart_table(label, rows)`
+  (`_macros.html`) below it. Pass every day or month, spent or not; give other figures
+  an `alt=` in `figure_html()`.
+- **Page structure**: one `<h1>` per page (looks come from `.h2`/`.h3` classes), content in
+  `<main id="main" tabindex="-1">` (skip-link target), a label or `aria-label` per field;
+  `tests/routes/test_accessibility.py` checks every page.
 - **Plotly**: never `fig.to_html()` (inline `Plotly.newPlot`). Use
   `setup/charts.py:figure_html(fig)`: a `<div data-ft-plot>` plus the figure as a
   `<script type="application/json">` block (`<`, `>`, `&` JSON-escaped);

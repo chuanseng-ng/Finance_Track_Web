@@ -3,13 +3,13 @@
 {% from "_macros.html" import flash_messages %}
 {% block title %}Login — Expense Tracker{% endblock %}
 {% block content %}
-    <main class="container mt-5">
+    <main id="main" tabindex="-1" class="container mt-5">
         <div class="row justify-content-center">
             <div class="col-sm-8 col-md-6 col-lg-4">
                 <div class="card">
                     <div class="card-body p-4">
                         <img class="brand-icon mb-3" src="{{ url_for('static', filename='icons/icon.svg') }}" width="40" height="40" alt="">
-                        <h2 class="card-title fs-4 mb-1">Sign in</h2>
+                        <h1 class="h2 card-title fs-4 mb-1">Sign in</h1>
                         <p class="text-muted small mb-4">Your expenses, budgets and income in one place.</p>
                         <form method="POST">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
