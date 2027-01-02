@@ -82,7 +82,7 @@
     {%- endfor %}
 </select>
 {%- if not names %}
-<div class="form-text">{% trans url=url_for('admin.categories') %}An admin can add categories under <a href="{{ url }}">Admin &rsaquo; Categories</a>.{% endtrans %}</div>
+<div class="form-text">{% if session.get('account_id') %}<a href="{{ url_for('admin.categories') }}">{{ _("Add categories") }}</a>{% else %}{% trans url=url_for('admin.categories') %}An admin can add categories under <a href="{{ url }}">Admin &rsaquo; Categories</a>.{% endtrans %}{% endif %}</div>
 {%- endif %}
 {%- endmacro %}
 

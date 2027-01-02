@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from flask import has_request_context, session
 
 from setup.config import config_file_key, load_yaml_config
 from setup.home_currency import home_currency
+from setup.setup_db import read_db
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,9 @@ _API_URL_CACHE: tuple[tuple[int, int] | None, str | None] | None = None
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "cfg" / "user_config.yaml"
 
 _DEFAULT_BUDGET_ALERT_THRESHOLD = 90.0
+
+# schema_meta key of an account's own alert address.
+ALERT_EMAIL_KEY = "alert_email"
 
 # Active ISO 4217 currency codes (includes territorial codes from exchangerate-api)
 ISO_4217_CODES = frozenset(
@@ -296,15 +301,33 @@ def get_budget_alert_threshold() -> float:
     return min(max(threshold, 1.0), 100.0)
 
 
+def email_available() -> bool:
+    """True when the server can send email at all."""
+    return bool(str(_load_config().get("smtp_host") or "").strip())
+
+
+def alert_email() -> str:
+    """The signed-in account's own alert address, or "" when it has set none."""
+    with read_db() as conn:
+        row = conn.execute(
+            "SELECT value FROM schema_meta WHERE key = ?", (ALERT_EMAIL_KEY,)
+        ).fetchone()
+    return str(row[0]) if row else ""
+
+
 def get_smtp_config() -> dict[str, Any] | None:
     """Return SMTP settings for email alerts, or None when email is not configured.
 
     Email is considered disabled unless both ``smtp_host`` and ``alert_email_to``
-    are set in user_config.yaml.
+    are set in user_config.yaml. That address belongs to the configured logins:
+    an account's alerts go to the address in its own settings, or nowhere.
     """
     config = _load_config()
     host = str(config.get("smtp_host") or "").strip()
-    to_addr = str(config.get("alert_email_to") or "").strip()
+    if has_request_context() and "account_id" in session:
+        to_addr = alert_email()
+    else:
+        to_addr = str(config.get("alert_email_to") or "").strip()
     if not host or not to_addr:
         return None
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from repository.common import LIVE, deleted_stamp
 from repository.errors import InvalidEdit
 from setup.home_currency import HOME_CURRENCY_KEY
 from setup.setup_db import db_path, get_db, read_db
+from setup.setup_stg import ALERT_EMAIL_KEY
 
 
 def ping() -> None:
@@ -27,6 +29,12 @@ def ping() -> None:
 
 
 LAST_IMPORT_KEY = "last_import"
+MAX_EMAIL_LENGTH = 254
+# One plain address: no spaces, commas or brackets, so it cannot become several
+# recipients or another mail header.
+_EMAIL_ADDRESS = re.compile(
+    r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
+)
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,20 @@ def set_home_currency(code: str) -> None:
             (HOME_CURRENCY_KEY, code),
         )
         conn.commit()
+
+
+def set_alert_email(address: str) -> None:
+    """Store where this data's budget alerts are emailed; empty means nowhere."""
+    address = address.strip()
+    if address and (
+        len(address) > MAX_EMAIL_LENGTH or not _EMAIL_ADDRESS.fullmatch(address)
+    ):
+        raise InvalidEdit(gettext("Enter one email address, such as name@example.com."))
+    with closing(get_db()) as conn, conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+            (ALERT_EMAIL_KEY, address),
+        )
 
 
 def _file_bytes(path: Path) -> int:

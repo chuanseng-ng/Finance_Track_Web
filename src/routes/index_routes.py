@@ -45,6 +45,7 @@ from routes.budget_routes import carry_over_budgets
 from routes.errors import error_page
 from routes.trash_routes import purge_expired_quietly
 from setup import clock
+from setup.auth import manages_data
 from setup.charts import (
     PIE_CAPTION,
     PIE_LAYOUT,
@@ -279,9 +280,7 @@ def _send_budget_alert_emails(
     dashboard still renders. No-op when email is unconfigured or there is nothing
     new to report.
     """
-    # The one configured address is the admin's: an account's spending must not
-    # be mailed there.
-    if not alerts or "account_id" in session or get_smtp_config() is None:
+    if not alerts or get_smtp_config() is None:
         return
 
     period = f"{year}-{month}"
@@ -407,8 +406,8 @@ def _import_summary(added: int) -> str:
 
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
 def upload_excel() -> ResponseReturnValue:
-    """Upload an .xlsx workbook (admin only) and import it into the DB."""
-    if not session.get("admin_logged_in"):
+    """Upload an .xlsx workbook (admin or account) and import it into the DB."""
+    if not manages_data():
         return admin_login_redirect(
             gettext("Please log in as admin to import Excel data."),
             url_for("index.upload_excel"),
@@ -467,7 +466,7 @@ def upload_excel() -> ResponseReturnValue:
 @index_bp.route("/upload_excel/fix", methods=["POST"])
 def upload_excel_fix() -> ResponseReturnValue:
     """Import a held upload with the prices the user typed for its blank rows."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         # POST-only: come back to the upload page (the held file is gone,
         # as logging in starts a fresh session).
         return admin_login_redirect(
@@ -523,7 +522,7 @@ def upload_excel_fix() -> ResponseReturnValue:
 @index_bp.route("/upload_excel/cancel", methods=["POST"])
 def upload_excel_cancel() -> ResponseReturnValue:
     """Drop a held upload without importing anything."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         # POST-only: come back to the upload page (the held file is gone,
         # as logging in starts a fresh session).
         return admin_login_redirect(

@@ -74,7 +74,11 @@
         <div class="alert alert-info">{{ _("No categories yet. Add one above.") }}</div>
         {% endif %}
 
+        {% if session.get('account_id') %}
+        <a href="{{ url_for('auth.settings') }}" class="btn btn-link px-0">{{ _("Back to Settings") }}</a>
+        {% else %}
         <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">{{ _("Back to Admin Dashboard") }}</a>
+        {% endif %}
     </main>
 {% endblock %}
 
