@@ -42,6 +42,7 @@ from setup.login_security import (
     get_login_limiter,
     safe_next_url,
 )
+from setup.setup_stg import ISO_4217_CODES, is_supported_currency
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -256,7 +257,27 @@ def dashboard() -> ResponseReturnValue:
         stats=stats,
         last_import_iso=deleted_at_iso(stats.last_import) if stats else None,
         db_size=human_size(stats.db_bytes) if stats else None,
+        home_currency_open=system_repo.home_currency_open() if stats else False,
+        all_currencies=sorted(ISO_4217_CODES),
     )
+
+
+@admin_bp.route("/home_currency", methods=["POST"])
+def set_home_currency() -> ResponseReturnValue:
+    """Choose the home currency, while no amounts are saved."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect("Please log in as admin to set the home currency.")
+    code = request.form.get("currency", "").strip().upper()
+    if not is_supported_currency(code):
+        flash("Choose a currency from the list.", "danger")
+        return redirect(url_for("admin.dashboard"))
+    try:
+        system_repo.set_home_currency(code)
+    except InvalidEdit as exc:
+        flash(str(exc), "danger")
+    else:
+        flash(f"The home currency is now {code}.", "success")
+    return redirect(url_for("admin.dashboard"))
 
 
 def human_size(n: int) -> str:

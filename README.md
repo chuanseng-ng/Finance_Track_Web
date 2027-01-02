@@ -38,7 +38,7 @@ month, set per-category budgets, and explore your spending in interactive charts
 
 | | Feature | What it does |
 | :-: | --- | --- |
-| 💸 | **Expenses** | Daily entries with automatic conversion to SGD ([exchangerate-api.com](https://www.exchangerate-api.com/)); searchable, filterable list with inline edit |
+| 💸 | **Expenses** | Daily entries with automatic conversion to your home currency ([exchangerate-api.com](https://www.exchangerate-api.com/)); searchable, filterable list with inline edit |
 | 🔁 | **Recurring costs** | Subscriptions and bills, entered per month and counted in each month's totals and budgets |
 | 💰 | **Spending power** | Salary minus this month's spending = what you have left |
 | 🎯 | **Budgets** | Monthly limit per category, progress bars, dashboard alert (plus optional browser notification and email) (default 90%) |

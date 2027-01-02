@@ -122,7 +122,7 @@
             errEl.classList.remove('d-none');
             return;
         }
-        // Reload to reflect the converted SGD amount.
+        // Reload to reflect the converted amount.
         window.location.reload();
     }
 

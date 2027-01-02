@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 
 from repository import common
 from repository.common import deleted_stamp
+from setup.home_currency import home_currency
 from setup.money import from_cents
 from setup.setup_db import database_exists, get_db, read_db
 
@@ -105,7 +106,7 @@ def list_deleted() -> list[DeletedItem]:
                     cat or "",
                     "Monthly budget",
                     from_cents(amount),
-                    "SGD",
+                    home_currency(),
                     deleted_at,
                 )
             )

@@ -88,7 +88,7 @@ def add_salary(
 
 
 def active_total(range_start: str, range_end: str) -> float:
-    """Return the SGD salary for the (one-month) date range, in dollars.
+    """Return the home-currency salary for the (one-month) date range, in dollars.
 
     Each salary counts for the share of the range's days it is in force, so a
     raise on the 15th blends both salaries instead of adding them up.

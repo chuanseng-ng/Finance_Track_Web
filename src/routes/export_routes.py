@@ -15,6 +15,7 @@ from flask.typing import ResponseReturnValue
 
 from repository import expenses as expense_repo
 from setup import clock
+from setup.home_currency import home_currency
 
 export_bp = Blueprint("export", __name__)
 
@@ -77,6 +78,11 @@ def export_expenses() -> ResponseReturnValue:
         month_tag = f"_{month_int:02d}" if month_int is not None else ""
         filename = f"expenses_{year_int}{month_tag}"
         safe_rows = _sanitize_rows(rows)
+        # The column is named after the default home currency; name the real one.
+        columns = [
+            f"price_{home_currency().lower()}" if c == "price_sgd" else c
+            for c in columns
+        ]
 
         if fmt == "csv":
             buf = io.StringIO()

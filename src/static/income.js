@@ -69,7 +69,7 @@
     // Select the row's currency, adding it as an option when it is not one
     // of the common ones.
     function selectCurrency(select, code) {
-        code = (code || 'SGD').trim().toUpperCase();
+        code = code.trim().toUpperCase();
         if (!Array.prototype.some.call(select.options, function (o) { return o.value === code; })) {
             select.add(new Option(code, code));
         }

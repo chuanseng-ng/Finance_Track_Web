@@ -38,6 +38,7 @@ from repository import budgets as budget_repo
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
 from repository import salary as salary_repo
+from repository import system as system_repo
 from routes.admin_routes import admin_login_redirect
 from routes.budget_routes import carry_over_budgets
 from routes.errors import error_page
@@ -50,6 +51,7 @@ from setup.charts import (
     category_pie,
     figure_html,
 )
+from setup.home_currency import home_currency
 from setup.money import to_cents
 from setup.notify import send_budget_alert_email
 from setup.setup_db import db_path, month_filter, validate_year
@@ -101,8 +103,9 @@ def index() -> ResponseReturnValue:
         total_month_balance = month_salary - total_month_spend
 
         # The spending total split into everyday and recurring, each with its
-        # foreign-currency amounts (an SGD amount needs no "SGD x -> SGD x").
+        # foreign-currency amounts (a home-currency amount needs no "SGD x -> SGD x").
         # Kept apart because a recurring row's amounts are this month's share.
+        home = home_currency()
         spending_breakdown = [
             {
                 "label": label,
@@ -110,7 +113,7 @@ def index() -> ResponseReturnValue:
                 "foreign": [
                     {"currency": cur, "original": ori or 0, "sgd": sgd or 0}
                     for cur, ori, sgd in sorted(cur_rows, key=lambda r: -(r[2] or 0))
-                    if cur and cur != "SGD"
+                    if cur and cur != home
                 ],
             }
             for label, total, cur_rows in (
@@ -132,9 +135,9 @@ def index() -> ResponseReturnValue:
             # Per-category foreign-currency contributions for the hover tooltip.
             per_cat: dict[str, list[str]] = {}
             for cat, cur_code, ori_sum, sgd_sum in cat_currency_rows:
-                if cur_code and cur_code != "SGD":
+                if cur_code and cur_code != home:
                     per_cat.setdefault(cat, []).append(
-                        f"{cur_code} {ori_sum or 0:.2f} → SGD {sgd_sum or 0:.2f}"
+                        f"{cur_code} {ori_sum or 0:.2f} → {home} {sgd_sum or 0:.2f}"
                     )
             fig = go.Figure(
                 category_pie(
@@ -212,6 +215,7 @@ def index() -> ResponseReturnValue:
             pie_caption=PIE_CAPTION if recurring.by_category else None,
             recent_expenses=recent_rows[:RECENT_COUNT],
             recent_total=len(recent_rows),
+            home_currency_open=system_repo.home_currency_open(),
             viewed_month=viewed,
             month_label=viewed.strftime("%B %Y"),
             is_this_month=is_this_month,

@@ -54,7 +54,7 @@ _SELECT = ", ".join(SELECT_COLUMNS)
 # Id lookups are scoped to the year the client listed the row under.
 _IN_YEAR = "strftime('%Y', date) = ?"
 
-# Converts (amount in dollars, currency) to SGD dollars, or None on failure.
+# Converts (amount in dollars, currency) to home-currency dollars, or None on failure.
 Converter = Callable[[float, str], float | None]
 
 
@@ -63,11 +63,11 @@ class MonthSummary:
     """One month's one-off expense aggregates (dollars)."""
 
     total_sgd: float = 0.0
-    # (currency, original-currency total, SGD total)
+    # (currency, original-currency total, home-currency total)
     by_currency: list[tuple[str, float, float]] = field(default_factory=list)
-    # (category, SGD total), largest first
+    # (category, home-currency total), largest first
     by_category: list[tuple[str, float]] = field(default_factory=list)
-    # (category, currency, original-currency total, SGD total)
+    # (category, currency, original-currency total, home-currency total)
     by_category_currency: list[tuple[str, str, float, float]] = field(
         default_factory=list
     )
@@ -184,7 +184,7 @@ def month_summary(year: int, month: int | str) -> MonthSummary:
 
 
 def category_totals(year: int, month: int | str) -> list[tuple[str, float]]:
-    """Return (category, SGD total) for one month, largest first."""
+    """Return (category, home-currency total) for one month, largest first."""
     cond, key = _live_month(year, month)
     with read_db() as conn:
         return _category_totals(conn, cond, key)
@@ -202,7 +202,7 @@ def _category_totals(
 
 
 def daily_totals(year: int, month: int | str) -> list[tuple[int, float]]:
-    """Return (day of month, SGD total) for each day with spending."""
+    """Return (day of month, home-currency total) for each day with spending."""
     cond, key = _live_month(year, month)
     with read_db() as conn:
         rows = conn.execute(
@@ -214,7 +214,7 @@ def daily_totals(year: int, month: int | str) -> list[tuple[int, float]]:
 
 
 def monthly_totals(year: int) -> list[tuple[int, float]]:
-    """Return (month number, SGD total) for each month of ``year`` with spending."""
+    """Return (month number, home-currency total) for each month with spending."""
     with read_db() as conn:
         rows = conn.execute(
             "SELECT strftime('%m', date) AS month, SUM(price_sgd) "
@@ -225,7 +225,7 @@ def monthly_totals(year: int) -> list[tuple[int, float]]:
 
 
 def range_daily_totals(start_date: str, end_date: str) -> list[tuple[str, float]]:
-    """Return (date, SGD total) per day in [start, end] (read-only, summed in cents)."""
+    """Return (date, home-currency total) per day in [start, end] (read-only)."""
     with read_db() as conn:
         rows = conn.execute(
             "SELECT date, SUM(price_sgd) FROM expenses "

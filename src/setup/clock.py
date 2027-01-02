@@ -11,7 +11,7 @@ The zone, an IANA name such as ``Asia/Singapore``, comes from the first of:
    an explicit setting always wins;
 2. the browser's own zone, which the inline script in ``base.html`` stores in
    the :data:`COOKIE_NAME` cookie on every page;
-3. :data:`DEFAULT_TIMEZONE` (the app's home currency is SGD).
+3. :data:`DEFAULT_TIMEZONE` (the default home currency is SGD).
 
 An unknown configured name is logged once and skipped; an unknown cookie
 value is ignored.

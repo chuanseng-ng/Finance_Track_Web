@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from repository.common import LIVE, deleted_stamp
+from repository.errors import InvalidEdit
+from setup.home_currency import HOME_CURRENCY_KEY
 from setup.setup_db import db_path, get_db, read_db
 
 
@@ -85,6 +87,38 @@ def record_import(cur: sqlite3.Cursor) -> None:
         "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
         (LAST_IMPORT_KEY, deleted_stamp()),
     )
+
+
+def _has_amounts(conn: sqlite3.Connection) -> bool:
+    """True once any amount is stored, soft-deleted rows included."""
+    return any(
+        conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+        for table in ("expenses", "recurring_expenses", "salary", "budgets")
+    )
+
+
+def home_currency_open() -> bool:
+    """True while the home currency can still be chosen (no amounts stored)."""
+    with read_db() as conn:
+        return not _has_amounts(conn)
+
+
+def set_home_currency(code: str) -> None:
+    """Store the home currency. Refused once any amount is stored: the amounts
+    would keep their numbers and silently change their value.
+    """
+    with closing(get_db()) as conn:
+        # Lock first, so no amount can be saved between the check and the write.
+        conn.execute("BEGIN IMMEDIATE")
+        if _has_amounts(conn):
+            raise InvalidEdit(
+                "The home currency is locked because amounts are already saved."
+            )
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+            (HOME_CURRENCY_KEY, code),
+        )
+        conn.commit()
 
 
 def _file_bytes(path: Path) -> int:

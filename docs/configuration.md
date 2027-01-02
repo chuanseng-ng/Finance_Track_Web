@@ -27,7 +27,7 @@ API key and admin credentials are re-read from the YAML without a restart
    # Personal API key from exchangerate-api.com (leave empty to skip conversion)
    api_key: ""
 
-   # If true and api_key is empty, prices are stored as-is (treated as SGD)
+   # If true and api_key is empty, prices are stored as-is (treated as the home currency)
    error_bypass: True
 
    # Admin panel credentials. Store a hash, not the password:
@@ -72,8 +72,8 @@ API key and admin credentials are re-read from the YAML without a restart
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `api_key` | empty | [exchangerate-api.com](https://www.exchangerate-api.com/) key for converting to SGD |
-| `error_bypass` | `true` | With no key, store amounts as entered (treated as SGD) instead of failing |
+| `api_key` | empty | [exchangerate-api.com](https://www.exchangerate-api.com/) key for converting to the [home currency](#home-currency) |
+| `error_bypass` | `true` | With no key, store amounts as entered (treated as the home currency) instead of failing |
 | `admin_username` / `admin_password_hash` | empty | The admin login: the admin panel (raw table edits, Excel import, purge), and the app too |
 | `app_username` / `app_password_hash` | empty | Optional everyday login for the app only; it cannot open the admin panel. Leave empty to use the admin login for everything |
 | `allow_remote` | `false` | Answer requests from other machines (required behind a published Docker port) |
@@ -106,6 +106,17 @@ is generated at each start, which logs everyone out and invalidates open forms
 At startup the app logs a warning when admin credentials are unset, when
 `allow_remote` is false inside a container, and an error when the data
 directory is not writable.
+
+## Home currency
+
+Totals, budgets, charts, alerts and exports are counted in one home currency: SGD
+unless you choose another. An admin chooses it under **Admin > Home currency**,
+before the first amount is saved. From the first expense, recurring cost, salary or
+budget on (recently deleted ones included) it is locked, because changing it would
+give every saved amount a different value. Databases from earlier versions stay in SGD.
+
+Amounts keep two decimals in every currency. The database columns keep their names
+(`price_sgd`), but exports name the column after the currency (`price_usd`).
 
 ## Time zone
 

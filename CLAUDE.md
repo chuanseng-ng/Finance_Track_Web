@@ -204,10 +204,17 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   Route tests: the seed helpers in `tests/routes/conftest.py` list their category
   first (`ensure_category`); e2e tests add theirs via Admin > Categories
   (`tests/e2e/ui.py:ensure_category`, also called by `add_expense_via_dashboard`).
+- **Home currency** (`setup/home_currency.py`): `home_currency()` (Jinja global, read
+  once per request) is the currency of every total, budget and chart; never write "SGD"
+  in a label or comparison. It is the `schema_meta` key `home_currency`, default SGD. An
+  admin sets it (`POST /admin/home_currency`, `system.set_home_currency()`) only while
+  no expense, recurring, salary or budget row exists, soft-deleted ones included; after
+  that it is locked. Names with `sgd` (`price_sgd`, `to_sgd()`) mean home currency;
+  exports and the admin grid show `price_<code>`.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
   every write route: with no API URL (no key and `error_bypass` true) the amount passes
-  through as SGD; otherwise `convert_to_sgd()` calls exchangerate-api.com with a
+  through as home currency; otherwise `convert_to_sgd()` calls exchangerate-api.com with a
   `(3, 7)` connect/read timeout and caches each currency's rate for 6h
   (`RATE_CACHE_TTL_SECONDS`; `clear_rate_cache()` empties it). A failed conversion
   returns `None`, which routes map to 502. YAML config is read through
@@ -298,7 +305,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   `templates/_macros.html` provides the shared `field` and `quick_add_card` form macros
   (`{% from "_macros.html" import field, quick_add_card %}`), plus the category
   drop-down macros `category_select` / `category_field`, `currency_select` /
-  `currency_field` (`setup_stg.COMMON_CURRENCIES`, Jinja global `common_currencies`),
+  `currency_field` (`setup_stg.currency_choices()`, home currency first; Jinja global),
   `money_field` (decimal keypad), `budget_figures` (`SGD 155.57 of 150.00 (103.7%)`:
   the real percentage; only the bar width is capped) and `flash_messages`. `base.html`
   shows flashed notices at the top of every page unless the page sets `own_flashes`

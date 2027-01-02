@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 from markupsafe import Markup
 from plotly.io.json import to_json_plotly
 
+from setup.home_currency import home_currency
 from setup.money import format_money
 
 # Characters that could end the <script> data block or open an HTML comment
@@ -98,29 +99,31 @@ def spending_summary(rows: Sequence[tuple[Any, float]]) -> str:
         return "No spending to show."
     name, highest = max(spent, key=lambda row: row[1])
     total = format_money(sum(amount for _, amount in spent))
-    return f"Total SGD {total}. Highest: {name}, SGD {format_money(highest)}."
+    home = home_currency()
+    return f"Total {home} {total}. Highest: {name}, {home} {format_money(highest)}."
 
 
 def spending_bars(
     rows: Sequence[tuple[Any, float]], *, daily_dates: bool = False
 ) -> Markup:
-    """Bar chart of ``(label, SGD)`` rows, from zero, in the order given.
+    """Bar chart of ``(label, home-currency amount)`` rows, from zero, in order.
 
     *daily_dates*: the labels are ISO dates on a calendar axis, so days without
     a row show as gaps; each bar is a day wide however far apart they are.
     """
+    home = home_currency()
     fig = go.Figure(
         go.Bar(
             x=[name for name, _ in rows],
             y=[amount for _, amount in rows],
             width=0.8 * _DAY_MS if daily_dates else None,
             marker={"color": ACCENT_COLOR, "cornerradius": 4},
-            hovertemplate="<b>%{x}</b><br>SGD %{y:,.2f}<extra></extra>",
+            hovertemplate=f"<b>%{{x}}</b><br>{home} %{{y:,.2f}}<extra></extra>",
         )
     )
     fig.update_layout(
         xaxis={"type": "date" if daily_dates else "category"},
-        yaxis={"title": "SGD", "rangemode": "tozero"},
+        yaxis={"title": home, "rangemode": "tozero"},
         margin={"t": 16, "r": 8},
         template="plotly_white",
         paper_bgcolor="rgba(0,0,0,0)",
@@ -291,7 +294,8 @@ def category_pie(
             },
         },
         hovertemplate=(
-            "<b>%{label}</b><br>SGD %{value:.2f}<br>%{customdata}<extra></extra>"
+            f"<b>%{{label}}</b><br>{home_currency()} %{{value:.2f}}"
+            "<br>%{customdata}<extra></extra>"
         ),
     )
 

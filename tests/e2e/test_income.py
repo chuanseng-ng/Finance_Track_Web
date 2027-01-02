@@ -31,6 +31,7 @@ def test_add_and_edit_salary(logged_in_page: Page) -> None:
     expect(row).to_contain_text("SGD 6,100.00")
     expect(page.locator("#current-salary-details")).to_contain_text("Globex E2E")
 
+    page.wait_for_load_state()  # the page reloaded: its scripts must be ready
     row.get_by_role("button", name="Edit").click()
     modal = page.locator("#editModal")
     expect(modal).to_be_visible()
@@ -61,5 +62,7 @@ def test_delete_salary(logged_in_page: Page) -> None:
     form.locator("#salary_amount").fill("1")
     form.get_by_role("button", name="Add Salary").click()
     row = page.locator("#salary-table tbody tr", has_text="Mistake E2E")
+    expect(row).to_be_visible()
+    page.wait_for_load_state()  # the page reloaded: its scripts must be ready
     row.get_by_role("button", name="Delete salary").click()
     expect(row).to_have_count(0)

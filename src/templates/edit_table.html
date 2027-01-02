@@ -24,7 +24,7 @@
                                 <thead class="table-primary">
                                     <tr>
                                         {% for column in columns %}
-                                        <th{% if column in num_cols %} class="text-end"{% endif %}>{{ column }}</th>
+                                        <th{% if column in num_cols %} class="text-end"{% endif %}>{{ 'price_' ~ home_currency()|lower if column == 'price_sgd' else column }}</th>
                                         {% endfor %}
                                         <th class="text-end">Actions</th>
                                     </tr>

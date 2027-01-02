@@ -83,7 +83,7 @@
             errEl.classList.remove('d-none');
             return;
         }
-        // Reload so derived values (SGD amount) and moved rows render correctly.
+        // Reload so derived values (home-currency amount) and moved rows render correctly.
         window.location.reload();
     }
 
