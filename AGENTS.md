@@ -13,7 +13,7 @@ separate accounts
 CSV/XLSX export). Data lives in one SQLite file, `data/finance.db`. It is
 usually self-hosted in Docker, often on a NAS.
 
-- Python **3.11+** (CI tests 3.11 to 3.15). Flask, raw `sqlite3` (no ORM),
+- Python **3.11+** (CI tests 3.11 to 3.15 on Linux, 3.13 on Windows). Flask, raw `sqlite3` (no ORM),
   Jinja2 + Bootstrap 5, Plotly, waitress in production.
 - `pyproject.toml` is the single dependency source, pinned by `uv.lock`.
 
