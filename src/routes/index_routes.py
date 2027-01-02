@@ -279,7 +279,9 @@ def _send_budget_alert_emails(
     dashboard still renders. No-op when email is unconfigured or there is nothing
     new to report.
     """
-    if not alerts or get_smtp_config() is None:
+    # The one configured address is the admin's: an account's spending must not
+    # be mailed there.
+    if not alerts or "account_id" in session or get_smtp_config() is None:
         return
 
     period = f"{year}-{month}"

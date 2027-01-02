@@ -7,7 +7,8 @@ when you change behaviour.
 
 ## Project
 
-Finance Track Web: a single-user Flask app for personal finance tracking
+Finance Track Web: a Flask app for personal finance tracking, for one person or a household with
+separate accounts
 (daily and recurring expenses, salary, budgets with alerts, Plotly charts,
 CSV/XLSX export). Data lives in one SQLite file, `data/finance.db`. It is
 usually self-hosted in Docker, often on a NAS.
@@ -90,6 +91,8 @@ ruff check && ruff format --check && mypy src && pytest tests
   plural forms, not joined-up pieces. Then run `make translations`, translate
   the empty entries in `src/translations/*/LC_MESSAGES/messages.po`, and run it
   again. `tests/setup/test_i18n.py` fails otherwise.
+- **One database file per person.** `setup_db.db_path()` picks it from the session;
+  never build a path to `finance.db` or cache a person's data outside the request.
 - **Money is integer cents** in the database. Convert with `setup/money.py`
   (`to_cents()` on write, `from_cents()` / `rows_money_to_dollars()` on read)
   at the repository boundary; templates and charts work in dollars. Never store

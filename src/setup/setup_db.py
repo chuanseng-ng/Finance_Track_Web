@@ -1,5 +1,9 @@
 """The app's SQLite database: one file, ``finance.db``, in the data directory.
 
+An account added by the admin (:mod:`repository.accounts`) has its own
+``finance.db`` in ``users/<id>/``; :func:`db_path` picks the file from the
+session, so no query can reach another person's rows.
+
 Every table lives in this one file. Rows are filed by the dates they carry
 (an expense's ``date``, a recurring row's ``start_date``), and budgets carry
 an explicit ``year`` column, so "a year" is a filter, not a file.
@@ -24,6 +28,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
+from flask import has_request_context, session
 from flask_babel import gettext
 
 from setup import clock
@@ -49,7 +54,7 @@ _MIGRATED: set[tuple[str, int, int]] = set()
 _MERGE_THREAD_LOCK = threading.Lock()
 
 
-def _db_dir() -> Path:
+def data_root() -> Path:
     """Return the data directory (FINANCE_DB_DIR or <repo>/data), creating it."""
     base = os.environ.get("FINANCE_DB_DIR")
     path = Path(base) if base else Path(__file__).resolve().parents[2] / "data"
@@ -58,8 +63,18 @@ def _db_dir() -> Path:
 
 
 def db_path() -> Path:
-    """Return the path of ``finance.db`` (it may not exist yet)."""
-    return _db_dir() / DB_FILENAME
+    """Return the path of the signed-in person's ``finance.db``.
+
+    That is the data directory's own file for the configured logins and
+    outside a request (startup), and ``users/<id>/finance.db`` for an account.
+    The file may not exist yet.
+    """
+    folder = data_root()
+    account_id = session.get("account_id") if has_request_context() else None
+    if account_id is not None:
+        folder = folder / "users" / account_id
+        folder.mkdir(parents=True, exist_ok=True)
+    return folder / DB_FILENAME
 
 
 def validate_year(value: Any) -> int:
@@ -196,7 +211,7 @@ def _ensure_merged() -> None:
     )
 
     with _MERGE_THREAD_LOCK:
-        merge_legacy_databases(_db_dir())
+        merge_legacy_databases(db_path().parent)
 
 
 def ensure_database() -> None:
@@ -211,7 +226,7 @@ def ensure_database() -> None:
             legacy_files,
         )
 
-        stray = legacy_files(_db_dir())
+        stray = legacy_files(db_path().parent)
         if stray:
             logger.warning(
                 "Ignoring %d legacy per-year DB file(s) (%s) because %s already "

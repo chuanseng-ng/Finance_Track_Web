@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set own_flashes = true %}
+{% from "_macros.html" import flash_messages %}
+{% block title %}{{ _("Accounts") }}{% endblock %}
+{% block content %}
+    <main id="main" tabindex="-1" class="container mt-4">
+        {{ flash_messages() }}
+
+        <h1 class="h3">{{ _("Accounts") }}</h1>
+        <p class="text-muted small">
+            {% trans trimmed %}
+            Each account keeps its own expenses, income and budgets, which you cannot see here.
+            Resetting a password or turning an account off signs that person out everywhere.
+            Turning it off keeps their data.
+            {% endtrans %}
+        </p>
+
+        <div class="card mb-4 card-narrow">
+            <div class="card-body">
+                <h2 class="h5 card-title">{{ _("Add an account") }}</h2>
+                <form method="post" action="{{ url_for('admin.accounts') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="new-username" class="form-label">{{ _("Username") }}</label>
+                    <input type="text" id="new-username" name="username" class="form-control mb-3" value="{{ username }}"
+                           maxlength="{{ max_username }}" required autocomplete="off" autocapitalize="none">
+                    <label for="new-password" class="form-label">{{ _("Password") }}</label>
+                    <input type="password" id="new-password" name="password" class="form-control" minlength="{{ min_password }}"
+                           required autocomplete="new-password" aria-describedby="new-password-help">
+                    <div class="form-text mb-3" id="new-password-help">{{ _("At least %(count)s characters. They can change it after signing in.", count=min_password) }}</div>
+                    <button type="submit" class="btn btn-success">{{ _("Add account") }}</button>
+                </form>
+            </div>
+        </div>
+
+        {% if accounts %}
+        <div class="table-responsive">
+            <table class="table table-striped table-sm align-middle ft-table">
+                <thead class="table-success">
+                    <tr>
+                        <th scope="col">{{ _("Username") }}</th>
+                        <th scope="col">{{ _("Status") }}</th>
+                        <th scope="col">{{ _("New password") }}</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">{{ _("Actions") }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in accounts %}
+                    <tr data-account="{{ a.username }}">
+                        <td>{{ a.username }}</td>
+                        <td class="cell-nowrap">{{ _("On") if a.active else _("Off") }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin.reset_account_password', account_id=a.id) }}" class="d-flex gap-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="password" name="password" class="form-control form-control-sm cell-input" minlength="{{ min_password }}"
+                                       required autocomplete="new-password" aria-label="{{ _('New password for %(name)s', name=a.username) }}">
+                                <button type="submit" class="btn btn-outline-success btn-sm text-nowrap">{{ _("Reset password") }}</button>
+                            </form>
+                        </td>
+                        <td class="cell-actions">
+                            <form method="post" action="{{ url_for('admin.set_account_active', account_id=a.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="active" value="{{ 0 if a.active else 1 }}">
+                                <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if a.active else 'btn-outline-success' }}">{{ _("Turn off") if a.active else _("Turn on") }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">{{ _("No accounts yet. Add one above.") }}</div>
+        {% endif %}
+
+        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">{{ _("Back to Admin Dashboard") }}</a>
+    </main>
+{% endblock %}

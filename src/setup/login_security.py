@@ -69,16 +69,16 @@ class LoginRateLimiter:
         self.max_failures = max_failures
         self.window_seconds = window_seconds
         self._clock = clock
-        self._failures: dict[str, deque[float]] = {}
+        self._failures: dict[str, deque[tuple[float, str]]] = {}
         self._lock = threading.Lock()
 
-    def _prune(self, key: str, now: float) -> deque[float] | None:
+    def _prune(self, key: str, now: float) -> deque[tuple[float, str]] | None:
         """Drop expired timestamps for *key*; caller must hold the lock."""
         stamps = self._failures.get(key)
         if stamps is None:
             return None
         cutoff = now - self.window_seconds
-        while stamps and stamps[0] <= cutoff:
+        while stamps and stamps[0][0] <= cutoff:
             stamps.popleft()
         if not stamps:
             del self._failures[key]
@@ -91,8 +91,8 @@ class LoginRateLimiter:
             stamps = self._prune(key, self._clock())
             return stamps is not None and len(stamps) >= self.max_failures
 
-    def record_failure(self, key: str) -> None:
-        """Record one failed attempt for *key* and log it.
+    def record_failure(self, key: str, username: str = "") -> None:
+        """Record one failed attempt by *key* to log in as *username*, and log it.
 
         The log line names the client address, so repeated guessing (and,
         behind a reverse proxy, whether the real client IP is seen) shows up
@@ -107,7 +107,7 @@ class LoginRateLimiter:
                     # Still full of live entries: evict the oldest-inserted key.
                     del self._failures[next(iter(self._failures))]
             stamps = self._prune(key, now) or deque()
-            stamps.append(now)
+            stamps.append((now, username.strip().casefold()))
             self._failures[key] = stamps
             count = len(stamps)
         if count >= self.max_failures:
@@ -127,10 +127,17 @@ class LoginRateLimiter:
                 round(self.window_seconds / 60),
             )
 
-    def reset(self, key: str) -> None:
-        """Forget all failures for *key* (called after a successful login)."""
+    def reset(self, key: str, username: str = "") -> None:
+        """Forget *key*'s failures for *username* (after a successful login).
+
+        Its failures for other names stay, so signing in to one's own account
+        does not buy more guesses at someone else's password.
+        """
+        name = username.strip().casefold()
         with self._lock:
-            self._failures.pop(key, None)
+            kept = deque(s for s in self._failures.pop(key, ()) if s[1] != name)
+            if kept:
+                self._failures[key] = kept
 
 
 def get_login_limiter() -> LoginRateLimiter:

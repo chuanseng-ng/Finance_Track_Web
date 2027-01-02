@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Finance Track Web 1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 08:42+0800\n"
+"POT-Creation-Date: 2027-01-02 09:23+0800\n"
 "PO-Revision-Date: 2027-01-02 08:39+0800\n"
 "Last-Translator: \n"
 "Language: zh_Hans\n"
@@ -14,6 +14,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#, python-format
+msgid "The password must have at least %(count)s characters."
+msgstr "密码至少需要 %(count)s 个字符。"
+
+msgid "Enter a username."
+msgstr "请输入用户名。"
+
+#, python-format
+msgid "%(field)s must be at most %(count)s characters."
+msgstr "%(field)s最多 %(count)s 个字符。"
+
+msgid "Username"
+msgstr "用户名"
+
+#, python-format
+msgid "The username '%(name)s' is taken."
+msgstr "用户名“%(name)s”已被使用。"
+
 msgid "Category must be text."
 msgstr "类别必须是文字。"
 
@@ -22,10 +40,6 @@ msgstr "类别不能包含控制字符。"
 
 msgid "Category cannot be empty."
 msgstr "类别不能为空。"
-
-#, python-format
-msgid "%(field)s must be at most %(count)s characters."
-msgstr "%(field)s最多 %(count)s 个字符。"
 
 msgid "Category"
 msgstr "类别"
@@ -132,6 +146,28 @@ msgstr "请从列表中选择货币。"
 msgid "The home currency is now %(code)s."
 msgstr "本位币现为 %(code)s。"
 
+msgid "Please log in as admin to manage accounts."
+msgstr "请以管理员身份登录，再管理账户。"
+
+#, python-format
+msgid "Added an account for %(name)s."
+msgstr "已为%(name)s添加账户。"
+
+msgid "That account no longer exists."
+msgstr "该账户已不存在。"
+
+#, python-format
+msgid "%(name)s has a new password."
+msgstr "已为%(name)s设置新密码。"
+
+#, python-format
+msgid "%(name)s can sign in."
+msgstr "%(name)s可以登录。"
+
+#, python-format
+msgid "%(name)s can no longer sign in."
+msgstr "%(name)s已无法登录。"
+
 msgid "Please log in as admin to manage categories."
 msgstr "请以管理员身份登录，再管理类别。"
 
@@ -180,6 +216,18 @@ msgid ""
 msgstr ""
 "会话已过期，或浏览器没有发送本应用的 Cookie。请重新加载页面后再试。如果问题持续出现，请允许此网站使用 Cookie，并设置固定的 "
 "FLASK_SECRET_KEY（随机密钥会在每次重启时改变）。"
+
+msgid "Too many failed attempts. Try again later."
+msgstr "失败次数过多，请稍后再试。"
+
+msgid "The current password is wrong."
+msgstr "当前密码错误。"
+
+msgid "The new passwords do not match."
+msgstr "两次输入的新密码不一致。"
+
+msgid "Password changed."
+msgstr "密码已修改。"
 
 #, python-format
 msgid ""
@@ -559,6 +607,78 @@ msgstr "删除"
 msgid "Show as a table"
 msgstr "以表格显示"
 
+msgid "Change password"
+msgstr "修改密码"
+
+msgid "This signs you out on your other devices."
+msgstr "修改后，您在其他设备上会退出登录。"
+
+msgid "Current password"
+msgstr "当前密码"
+
+msgid "New password"
+msgstr "新密码"
+
+#, python-format
+msgid "At least %(count)s characters."
+msgstr "至少 %(count)s 个字符。"
+
+msgid "New password again"
+msgstr "再次输入新密码"
+
+msgid "Accounts"
+msgstr "账户"
+
+msgid ""
+"Each account keeps its own expenses, income and budgets, which you cannot"
+" see here. Resetting a password or turning an account off signs that "
+"person out everywhere. Turning it off keeps their data."
+msgstr "每个账户都有各自的支出、收入和预算，您无法在此查看。重置密码或停用账户会使该用户在所有设备上退出登录。停用账户会保留其数据。"
+
+msgid "Add an account"
+msgstr "添加账户"
+
+msgid "Password"
+msgstr "密码"
+
+#, python-format
+msgid "At least %(count)s characters. They can change it after signing in."
+msgstr "至少 %(count)s 个字符。对方登录后可自行修改。"
+
+msgid "Add account"
+msgstr "添加账户"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "On"
+msgstr "启用"
+
+msgid "Off"
+msgstr "停用"
+
+#, python-format
+msgid "New password for %(name)s"
+msgstr "%(name)s的新密码"
+
+msgid "Reset password"
+msgstr "重置密码"
+
+msgid "Turn off"
+msgstr "停用"
+
+msgid "Turn on"
+msgstr "启用"
+
+msgid "No accounts yet. Add one above."
+msgstr "暂无账户，请在上方添加。"
+
+msgid "Back to Admin Dashboard"
+msgstr "返回管理后台"
+
 msgid "Categories"
 msgstr "类别"
 
@@ -592,9 +712,6 @@ msgstr "记录数"
 msgid "Rename"
 msgstr "重命名"
 
-msgid "Actions"
-msgstr "操作"
-
 #, python-format
 msgid "New name for %(name)s"
 msgstr "%(name)s的新名称"
@@ -607,9 +724,6 @@ msgstr "正在使用：请改为并入其他类别。"
 
 msgid "No categories yet. Add one above."
 msgstr "暂无类别，请在上方添加。"
-
-msgid "Back to Admin Dashboard"
-msgstr "返回管理后台"
 
 msgid "Admin Dashboard"
 msgstr "管理后台"
@@ -705,6 +819,11 @@ msgid ""
 "same:"
 msgstr "Docker 中没有 <code>sqlite3</code> 工具，可用 Python 完成同样的操作："
 
+msgid ""
+"This is your own data only. Each account has a file of its own, so back "
+"up the whole data folder to include everyone."
+msgstr "这里只包含您自己的数据。每个账户都有单独的文件，要包含所有人的数据，请备份整个数据文件夹。"
+
 msgid "More in <code>docs/data.md</code>, \"Data safety\"."
 msgstr "详见 <code>docs/data.md</code> 的“Data safety”一节。"
 
@@ -713,12 +832,6 @@ msgstr "管理员登录"
 
 msgid "Admin pages edit raw tables, import workbooks and purge deleted rows."
 msgstr "管理页面可直接编辑数据表、导入工作簿和清除已删除的记录。"
-
-msgid "Username"
-msgstr "用户名"
-
-msgid "Password"
-msgstr "密码"
 
 msgid "Login"
 msgstr "登录"
@@ -758,6 +871,10 @@ msgstr "自定义日期范围"
 
 msgid "More"
 msgstr "更多"
+
+#, python-format
+msgid "Signed in as %(name)s"
+msgstr "已登录：%(name)s"
 
 msgid "Admin"
 msgstr "管理"
@@ -1346,3 +1463,4 @@ msgstr "使用这些金额导入"
 
 msgid "Cancel and discard this upload"
 msgstr "取消并丢弃此上传"
+

@@ -112,7 +112,7 @@ def test_recurring_add_edit_delete(logged_in_page: Page) -> None:
     expect(_recurring_row(page, "Music")).to_have_count(0)
 
 
-def _admin_login(page: Page) -> None:
+def admin_login(page: Page) -> None:
     page.goto("/admin/login")
     page.fill("#username", USERNAME)
     page.fill("#password", PASSWORD)
@@ -143,7 +143,7 @@ def test_admin_grid_edit_and_move(logged_in_page: Page) -> None:
     page = logged_in_page
     add_expense_via_dashboard(page, item="Stapler", price="7.00", location="Office")
 
-    _admin_login(page)
+    admin_login(page)
     page.get_by_role("link", name="Edit Transactions Table").click()
     year = today().year
     start, end = f"{year}-01-01", f"{year}-12-31"

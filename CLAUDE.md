@@ -281,6 +281,19 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   last Excel import, which `update_database_from_excel()` stamps in `schema_meta`
   (`last_import`, UTC, via `system.record_import()` inside its transaction), plus a
   backup hint.
+- **Accounts** (`repository/accounts.py`, `data/accounts.db`): people the admin adds under
+  `/admin/accounts` (`admin_routes.accounts`, `reset_account_password`,
+  `set_account_active`). `/login` tries the configured logins, then
+  `accounts.verify()`, which puts `account_id` and `account_version` in the session.
+  `setup_db.db_path()` then returns `users/<id>/finance.db`; the configured logins, and
+  code outside a request, get the root `finance.db`. `require_login` ends the session
+  when the account is off or its `version` moved (password change, reset, on/off) and
+  sets `g.account`. Accounts never get `admin_logged_in`. Anything cached per person must
+  be keyed on the account (`forms.js` uses `data-ft-account`), and anything sent to the
+  one configured address must skip accounts (`_send_budget_alert_emails`). People change
+  their password at `/account/password`. Tests: `tests/routes/test_accounts.py`.
+  **Starting the app by hand** (`import main`) opens the real `data/` folder: set
+  `FINANCE_DB_DIR` to a temporary folder first.
 - **Error pages** (`routes/errors.py`): `register_error_pages()` answers every HTTP
   error with `error.html`, or JSON for the pages' own fetch calls (`auth.wants_json()`:
   a JSON body or an `X-CSRFToken` header). A page view that fails returns
@@ -459,7 +472,8 @@ the data dir and the process uid/gid if it cannot be written.
   `/admin/login` (kept in `app.extensions`, so per-process and fresh per `create_app()`).
   `record_failure()` logs a `Failed login from <ip> ...` warning for every failure
   (the remote-access guide uses it to check the real client IP behind a proxy).
-  5 failures within 300s → 429 until the window passes; a success resets the IP.
+  5 failures within 300s → 429 until the window passes; a success clears only
+  that IP's failures for the same username.
 - `setup/auth.py:verify_credentials()` always evaluates both the username check
   (`usernames_match`, constant-time `hmac.compare_digest`) and `check_password_hash`.
 - A successful login calls `session.clear()` (no session fixation) and makes the session

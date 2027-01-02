@@ -327,7 +327,7 @@ def is_containerised() -> bool:
 
 
 def data_dir() -> Path:
-    """Return the configured DB directory (same rule as setup_db._db_dir)."""
+    """Return the configured DB directory (same rule as setup_db.data_root)."""
     base = os.environ.get("FINANCE_DB_DIR")
     return Path(base) if base else Path(__file__).resolve().parents[2] / "data"
 

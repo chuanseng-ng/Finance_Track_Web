@@ -6,11 +6,12 @@ import hmac
 import os
 from collections.abc import Callable
 
-from flask import abort, jsonify, redirect, request, session, url_for
+from flask import abort, g, jsonify, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
 from flask_babel import lazy_gettext
 from werkzeug.security import check_password_hash
 
+from repository import accounts
 from setup.login_security import current_path
 
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "../cfg/user_config.yaml")
@@ -123,9 +124,19 @@ def wants_json() -> bool:
 
 def require_login() -> ResponseReturnValue | None:
     """before_request: redirect to /login unless authenticated
-    or on an exempt endpoint."""
+    or on an exempt endpoint. An account that was turned off, or whose
+    password changed since this login, is signed out here."""
     if request.endpoint in _EXEMPT_ENDPOINTS:
         return None
+    if "account_id" in session:
+        account = accounts.get(session["account_id"])
+        if (
+            account is None
+            or not account.active
+            or account.version != session.get("account_version")
+        ):
+            session.clear()
+        g.account = account
     if not session.get("logged_in"):
         if wants_json():
             return jsonify({"success": False, "error": str(SESSION_ENDED)}), 401

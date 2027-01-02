@@ -18,6 +18,16 @@ All data lives in one SQLite file, `finance.db`, in `data/` by default
   sqlite3 data/finance.db ".backup backups/finance.db"
   ```
 
+  If you have added accounts (**Admin > Accounts**), each person's data is a file of
+  its own, and `accounts.db` holds the usernames and hashed passwords. Back them all
+  up together:
+
+  ```sh
+  (cd data && for f in accounts.db finance.db users/*/finance.db; do
+    mkdir -p "../backups/$(dirname "$f")" && sqlite3 "$f" ".backup '../backups/$f'"
+  done)
+  ```
+
   A file copy is only safe while the app is stopped (copy the `-wal` and `-shm`
   files too, if present).
 - **Restore the whole file, and never hand-edit `user_version`.** The file records
