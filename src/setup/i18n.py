@@ -17,7 +17,7 @@ from flask import Flask, has_app_context, has_request_context, request
 from flask_babel import Babel, get_locale, gettext
 
 # Code (as in src/translations/) -> the language's own name, for the menu.
-LANGUAGES: dict[str, str] = {"en": "English"}
+LANGUAGES: dict[str, str] = {"en": "English", "zh_Hans": "简体中文"}
 COOKIE_NAME = "ft_lang"
 
 
@@ -60,10 +60,21 @@ JS_MESSAGES = (
     N_("No rows"),
     N_("(filtered from _MAX_)"),
     N_("No matching rows"),
+    N_(": sort ascending"),
+    N_(": sort descending"),
     N_("First"),
     N_("Last"),
     N_("Next"),
     N_("Previous"),
+    # Plotly's chart toolbar
+    N_("Download plot as a PNG"),
+    N_("Zoom"),
+    N_("Pan"),
+    N_("Zoom in"),
+    N_("Zoom out"),
+    N_("Autoscale"),
+    N_("Reset axes"),
+    N_("Double-click to zoom back out"),
 )
 
 

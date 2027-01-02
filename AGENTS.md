@@ -87,7 +87,9 @@ ruff check && ruff format --check && mypy src && pytest tests
 - **Text is translatable.** Mark everything a person reads: `_("...")` /
   `{% trans %}` in templates, `gettext` / `ngettext` in Python, `t('...')` in page
   scripts (also listed in `JS_MESSAGES`, `setup/i18n.py`). Use placeholders and
-  plural forms, not joined-up pieces. `tests/setup/test_i18n.py` fails otherwise.
+  plural forms, not joined-up pieces. Then run `make translations`, translate
+  the empty entries in `src/translations/*/LC_MESSAGES/messages.po`, and run it
+  again. `tests/setup/test_i18n.py` fails otherwise.
 - **Money is integer cents** in the database. Convert with `setup/money.py`
   (`to_cents()` on write, `from_cents()` / `rows_money_to_dollars()` on read)
   at the repository boundary; templates and charts work in dollars. Never store

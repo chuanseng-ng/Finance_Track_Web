@@ -64,6 +64,9 @@ def figure_html(fig: go.Figure, *, modebar: bool = True, alt: str = "") -> Marku
     config: dict[str, Any] = {
         "responsive": True,
         "displaylogo": False,
+        # "Share chart..." would upload the figures to Plotly's servers.
+        "showSendToCloud": False,
+        "modeBarButtonsToRemove": ["select2d", "lasso2d"],
         "displayModeBar": "hover" if modebar else False,
     }
     payload = (
@@ -135,7 +138,7 @@ def spending_bars(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
-    return figure_html(fig, alt=f"{gettext('Bar chart.')} {spending_summary(rows)}")
+    return figure_html(fig, alt=gettext("Bar chart.") + " " + spending_summary(rows))
 
 
 # Category colours: a categorical palette checked for colour-blind and

@@ -27,7 +27,7 @@ is the container entrypoint (outside `src/`). User-facing documentation lives in
 A root `Makefile` wraps the workflows below (run via Git Bash/WSL on Windows; native
 on Linux/CI). `make help` lists targets: `install`, `hooks`, `lint`, `format`,
 `typecheck`, `test`, `e2e`, `precommit`, `ci` (all checks), `run`, `docker-build`,
-`docker-run`, `clean`. `make ci` reproduces the CI `test` job locally. The raw
+`docker-run`, `translations`, `clean`. `make ci` reproduces the CI `test` job locally. The raw
 commands below remain canonical.
 
 Run the app (from `src/`):
@@ -216,10 +216,14 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (`lazy_gettext` for module constants; `str()` it before `jsonify`), and
   `t('... {name}')` (`FTLocale.t`) in `static/*.js`, listed word for word in
   `JS_MESSAGES`. Never build a sentence from pieces or add a plural `s`; use
-  placeholders and plural forms. A literal `%` is `%%` inside `_()`. Log messages,
+  placeholders and plural forms. Never call `gettext` inside an f-string
+  (Babel cannot see it on Python 3.11). A literal `%` is `%%` inside `_()`. Log messages,
   CLI output and API field names stay English. The language is the menu's choice
   (`ft_lang` cookie), else the browser's, among `LANGUAGES`; text without a
-  translation shows in English, and the menu appears once `LANGUAGES` has two entries.
+  translation shows in English. `LANGUAGES` is `en` and `zh_Hans`. After changing a
+  marked text run `make translations`, fill in the empty `msgstr` in
+  `src/translations/*/LC_MESSAGES/messages.po`, and run it again (the `.mo` is
+  committed; tests fail on a missing translation or a stale `.mo`).
   Month names come from `month_year()` / `month_name()` / `month_abbr()` /
   `day_month()`, never `strftime("%B")` (the Excel importer's English months excepted).
   An app built in a test without `create_app()` needs `init_i18n(app)`.

@@ -60,6 +60,7 @@ cover/
 
 # Translations
 *.mo
+!src/translations/**/*.mo
 *.pot
 
 # Django stuff:

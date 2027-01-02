@@ -190,7 +190,7 @@ def plot_category_breakdown() -> ResponseReturnValue:
 
         labelled = rows + [(recurring_label(c), v) for c, v in recurring]
         plot_html = figure_html(
-            fig, alt=f"{gettext('Donut chart.')} {spending_summary(labelled)}"
+            fig, alt=gettext("Donut chart.") + " " + spending_summary(labelled)
         )
         return render_template(
             "category_breakdown.html",

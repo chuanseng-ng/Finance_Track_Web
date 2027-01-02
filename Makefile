@@ -7,7 +7,7 @@
 # Git Bash (or WSL); they work natively on macOS, Linux, and in CI.
 
 .DEFAULT_GOAL := help
-.PHONY: help install hooks lint format typecheck test e2e precommit ci run docker-build docker-run clean
+.PHONY: help install hooks lint format typecheck test e2e precommit ci translations run docker-build docker-run clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -44,6 +44,11 @@ precommit: ## Run all pre-commit hooks against every file
 	pre-commit run --all-files
 
 ci: lint typecheck precommit test ## Run the full CI pipeline locally
+
+translations: ## Refresh and compile the catalogs in src/translations
+	pybabel -q extract -F babel.cfg -k lazy_gettext --no-location -o messages.pot .
+	pybabel -q update -i messages.pot -d src/translations --no-fuzzy-matching --ignore-obsolete
+	pybabel compile -d src/translations
 
 run: ## Run the Flask dev server (from src/)
 	cd src && flask run

@@ -1,0 +1,1348 @@
+# Simplified Chinese. Update with `make translations` (docs/development.md).
+msgid ""
+msgstr ""
+"Project-Id-Version: Finance Track Web 1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-02 08:42+0800\n"
+"PO-Revision-Date: 2027-01-02 08:39+0800\n"
+"Last-Translator: \n"
+"Language: zh_Hans\n"
+"Language-Team: \n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "Category must be text."
+msgstr "类别必须是文字。"
+
+msgid "Category cannot contain control characters."
+msgstr "类别不能包含控制字符。"
+
+msgid "Category cannot be empty."
+msgstr "类别不能为空。"
+
+#, python-format
+msgid "%(field)s must be at most %(count)s characters."
+msgstr "%(field)s最多 %(count)s 个字符。"
+
+msgid "Category"
+msgstr "类别"
+
+#, python-format
+msgid ""
+"Unknown category '%(name)s'. Pick one from the list; an admin can add "
+"categories under Admin > Categories."
+msgstr "未知类别“%(name)s”。请从列表中选择；管理员可在“管理 > 类别”中添加类别。"
+
+#, python-format
+msgid "Category '%(name)s' already exists."
+msgstr "类别“%(name)s”已存在。"
+
+#, python-format
+msgid ""
+"'%(name)s' is used by %(num)s row (including Recently deleted), so it "
+"cannot be removed. To fold it into another category, rename it to that "
+"category's name."
+msgid_plural ""
+"'%(name)s' is used by %(num)s rows (including Recently deleted), so it "
+"cannot be removed. To fold it into another category, rename it to that "
+"category's name."
+msgstr[0] "“%(name)s”正被 %(num)s 条记录使用（包括“最近删除”），因此无法移除。如需并入其他类别，请将其重命名为该类别的名称。"
+
+msgid "Item"
+msgstr "项目"
+
+msgid "Location"
+msgstr "地点"
+
+msgid "Employer"
+msgstr "雇主"
+
+#, python-format
+msgid ""
+"Currency conversion failed for '%(code)s'. Check the currency code or try"
+" again later."
+msgstr "“%(code)s”的货币换算失败。请检查货币代码，或稍后再试。"
+
+msgid "Nothing to edit."
+msgstr "没有可修改的内容。"
+
+msgid "price_sgd is derived from price and currency and cannot be edited."
+msgstr "price_sgd 由金额和货币计算得出，无法修改。"
+
+msgid "Invalid column name."
+msgstr "列名无效。"
+
+#, python-format
+msgid "Unsupported currency code: %(code)s"
+msgstr "不支持的货币代码：%(code)s"
+
+msgid "Invalid date; expected YYYY-MM-DD."
+msgstr "日期无效，格式应为 YYYY-MM-DD。"
+
+msgid "Price must be a number greater than zero."
+msgstr "金额必须是大于零的数字。"
+
+msgid "A salary already starts on that date. Edit it instead."
+msgstr "已有从该日期开始的工资，请直接修改那一条。"
+
+msgid "The home currency is locked because amounts are already saved."
+msgstr "已有保存的金额，本位币已锁定。"
+
+msgid "Too many failed login attempts. Try again later."
+msgstr "登录失败次数过多，请稍后再试。"
+
+msgid "Admin credentials are not configured in user_config.yaml."
+msgstr "user_config.yaml 中未配置管理员账号。"
+
+msgid "Invalid username or password."
+msgstr "用户名或密码错误。"
+
+msgid "Please log in to access the admin dashboard."
+msgstr "请先登录，再访问管理后台。"
+
+msgid "Invalid year parameter."
+msgstr "年份参数无效。"
+
+#, python-format
+msgid "Error connecting to the database for year %(year)s: %(error)s"
+msgstr "连接 %(year)s 年的数据库时出错：%(error)s"
+
+msgid "Invalid record id."
+msgstr "记录编号无效。"
+
+msgid "Record not found."
+msgstr "找不到该记录。"
+
+msgid "An internal error occurred."
+msgstr "发生内部错误。"
+
+msgid "Logged out successfully."
+msgstr "已退出登录。"
+
+msgid "Please log in as admin to set the home currency."
+msgstr "请以管理员身份登录，再设置本位币。"
+
+msgid "Choose a currency from the list."
+msgstr "请从列表中选择货币。"
+
+#, python-format
+msgid "The home currency is now %(code)s."
+msgstr "本位币现为 %(code)s。"
+
+msgid "Please log in as admin to manage categories."
+msgstr "请以管理员身份登录，再管理类别。"
+
+#, python-format
+msgid "Added category '%(name)s'."
+msgstr "已添加类别“%(name)s”。"
+
+msgid "That category no longer exists."
+msgstr "该类别已不存在。"
+
+#, python-format
+msgid "Renamed to '%(name)s' (%(num)s row updated)."
+msgid_plural "Renamed to '%(name)s' (%(num)s rows updated)."
+msgstr[0] "已重命名为“%(name)s”（更新了 %(num)s 条记录）。"
+
+#, python-format
+msgid "Merged into '%(name)s' (%(num)s row moved)."
+msgid_plural "Merged into '%(name)s' (%(num)s rows moved)."
+msgstr[0] "已并入“%(name)s”（移动了 %(num)s 条记录）。"
+
+#, python-format
+msgid ""
+"Both categories had a budget for %(years)s; '%(name)s' kept one and the "
+"other was removed."
+msgstr "两个类别在 %(years)s 年都有预算；“%(name)s”保留了一个，另一个已移除。"
+
+#, python-format
+msgid "Removed category '%(name)s'."
+msgstr "已移除类别“%(name)s”。"
+
+msgid ""
+"This app sends its login cookie only over HTTPS (FINANCE_SECURE_COOKIES "
+"is on), but this page was opened over plain http, so the browser never "
+"sent the cookie back. Open the app at its https:// address, or turn "
+"FINANCE_SECURE_COOKIES off if you use plain http."
+msgstr ""
+"本应用仅通过 HTTPS 发送登录 Cookie（已启用 FINANCE_SECURE_COOKIES），但此页面是通过普通 http "
+"打开的，因此浏览器没有送回 Cookie。请使用 https:// 地址打开应用；如果您使用普通 http，请关闭 "
+"FINANCE_SECURE_COOKIES。"
+
+msgid ""
+"Your session expired or your browser did not send the app's cookie. "
+"Reload the page and try again. If it keeps happening, allow cookies for "
+"this site and set a fixed FLASK_SECRET_KEY (a random one changes on every"
+" restart)."
+msgstr ""
+"会话已过期，或浏览器没有发送本应用的 Cookie。请重新加载页面后再试。如果问题持续出现，请允许此网站使用 Cookie，并设置固定的 "
+"FLASK_SECRET_KEY（随机密钥会在每次重启时改变）。"
+
+#, python-format
+msgid ""
+"Carried %(num)s budget over from %(year)s. You can change them on the "
+"Budgets page."
+msgid_plural ""
+"Carried %(num)s budgets over from %(year)s. You can change them on the "
+"Budgets page."
+msgstr[0] "已从 %(year)s 年沿用 %(num)s 项预算，可在“预算”页面修改。"
+
+msgid "Invalid year."
+msgstr "年份无效。"
+
+msgid "Request body must be JSON"
+msgstr "请求内容必须是 JSON"
+
+msgid "Missing required fields: category, monthly_amount, year"
+msgstr "缺少必填字段：category、monthly_amount、year"
+
+msgid "The monthly amount must be a number greater than zero."
+msgstr "每月金额必须是大于零的数字。"
+
+msgid "An internal error has occurred!"
+msgstr "发生内部错误！"
+
+msgid "Missing year."
+msgstr "缺少年份。"
+
+msgid "Budget not found."
+msgstr "找不到该预算。"
+
+msgid "That request didn't work"
+msgstr "请求未成功"
+
+msgid "Check what you entered and try again."
+msgstr "请检查输入内容后重试。"
+
+msgid "You can't open this page"
+msgstr "您无法打开此页面"
+
+msgid "This page isn't available to you."
+msgstr "您没有访问此页面的权限。"
+
+msgid "Page not found"
+msgstr "找不到页面"
+
+msgid "The address may be wrong, or the page has moved."
+msgstr "地址可能有误，或页面已移动。"
+
+msgid "That page can't be opened directly"
+msgstr "无法直接打开该页面"
+
+msgid "Use the menu to get there instead."
+msgstr "请通过菜单前往。"
+
+msgid "Something went wrong"
+msgstr "出错了"
+
+msgid ""
+"The page could not be shown. Try again in a moment; the server log has "
+"the details."
+msgstr "无法显示页面，请稍后再试。详情请查看服务器日志。"
+
+#, python-format
+msgid "Missing fields: %(fields)s"
+msgstr "缺少字段：%(fields)s"
+
+msgid "Expense added successfully"
+msgstr "支出已添加"
+
+msgid "Invalid month; showing this month."
+msgstr "月份无效，现显示本月。"
+
+msgid "Everyday expenses"
+msgstr "日常支出"
+
+msgid "Recurring (this month)"
+msgstr "定期支出（本月）"
+
+msgid "Donut chart of spending by category."
+msgstr "各类别支出环形图。"
+
+#, python-format
+msgid "Request too large (limit %(size)s MB)."
+msgstr "请求过大（上限 %(size)s MB）。"
+
+msgid "Enter the amount as a positive number."
+msgstr "请输入正数金额。"
+
+msgid "Enter a price, e.g. 12.50."
+msgstr "请输入金额，例如 12.50。"
+
+msgid "Workbook read: every row was already here, so nothing was added."
+msgstr "工作簿已读取：所有行均已存在，未添加任何内容。"
+
+#, python-format
+msgid "Workbook imported: %(num)s new entry."
+msgid_plural "Workbook imported: %(num)s new entries."
+msgstr[0] "工作簿已导入：新增 %(num)s 条记录。"
+
+msgid "Please log in as admin to import Excel data."
+msgstr "请以管理员身份登录，再导入 Excel 数据。"
+
+msgid "Please choose an .xlsx file."
+msgstr "请选择 .xlsx 文件。"
+
+msgid "Only .xlsx files are supported."
+msgstr "仅支持 .xlsx 文件。"
+
+msgid "The uploaded file is not a valid .xlsx workbook."
+msgstr "上传的文件不是有效的 .xlsx 工作簿。"
+
+msgid "Import failed: the workbook could not be read. No rows were imported."
+msgstr "导入失败：无法读取工作簿，未导入任何行。"
+
+msgid "That upload has expired. Please upload the workbook again."
+msgstr "该上传已过期，请重新上传工作簿。"
+
+#, python-format
+msgid "Used the %(num)s price you entered."
+msgid_plural "Used the %(num)s prices you entered."
+msgstr[0] "已使用您填写的 %(num)s 个金额。"
+
+msgid "Import cancelled. Nothing was imported."
+msgstr "已取消导入，未导入任何内容。"
+
+msgid "Invalid year or month."
+msgstr "年份或月份无效。"
+
+msgid "Choose both a From and a To date."
+msgstr "请选择开始日期和结束日期。"
+
+msgid "Enter both dates as YYYY-MM-DD."
+msgstr "请按 YYYY-MM-DD 格式输入两个日期。"
+
+msgid "The To date must not be before the From date."
+msgstr "结束日期不能早于开始日期。"
+
+#, python-format
+msgid "No data for %(month)s"
+msgstr "%(month)s没有数据"
+
+msgid "Donut chart."
+msgstr "环形图。"
+
+msgid "The end date must not be before the start date."
+msgstr "结束日期不能早于开始日期。"
+
+msgid "Recurring expense added successfully"
+msgstr "定期支出已添加"
+
+msgid "Amount must be a number greater than zero."
+msgstr "金额必须是大于零的数字。"
+
+msgid "Salary added successfully"
+msgstr "工资已添加"
+
+msgid "Expense"
+msgstr "支出"
+
+msgid "Recurring"
+msgstr "定期支出"
+
+msgid "Budget"
+msgstr "预算"
+
+msgid "Unknown item type."
+msgstr "未知的项目类型。"
+
+msgid "Your session ended, so nothing was saved. Reload the page to log in again."
+msgstr "会话已结束，未保存任何内容。请重新加载页面并登录。"
+
+msgid "No spending to show."
+msgstr "没有可显示的支出。"
+
+#, python-format
+msgid "Total %(currency)s %(total)s. Highest: %(name)s, %(currency)s %(highest)s."
+msgstr "合计 %(currency)s %(total)s。最高：%(name)s，%(currency)s %(highest)s。"
+
+msgid "Bar chart."
+msgstr "柱状图。"
+
+#, python-format
+msgid "%(category)s (recurring)"
+msgstr "%(category)s（定期）"
+
+msgid "Recurring: this month's share"
+msgstr "定期支出：本月分摊"
+
+msgid ""
+"Hatched slices are recurring payments (this month's share). Hover over a "
+"slice for its amount."
+msgstr "带斜纹的部分是定期支出（本月分摊）。将鼠标悬停在某一部分可查看金额。"
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Close"
+msgstr "关闭"
+
+#, python-brace-format
+msgid "{item} deleted."
+msgstr "已删除：{item}。"
+
+msgid "Restored."
+msgstr "已恢复。"
+
+msgid "Permanently deleted."
+msgstr "已永久删除。"
+
+msgid "Delete failed."
+msgstr "删除失败。"
+
+msgid "Undo failed."
+msgstr "撤销失败。"
+
+msgid "Request failed."
+msgstr "请求失败。"
+
+#, python-brace-format
+msgid "Request failed (HTTP {status})."
+msgstr "请求失败（HTTP {status}）。"
+
+msgid "Network error: could not reach the server."
+msgstr "网络错误：无法连接服务器。"
+
+msgid "Saved."
+msgstr "已保存。"
+
+msgid "Saved, but the totals could not refresh. Reload the page to see them."
+msgstr "已保存，但合计未能刷新。请重新加载页面查看。"
+
+msgid "Save failed."
+msgstr "保存失败。"
+
+msgid "Update failed."
+msgstr "更新失败。"
+
+#, python-brace-format
+msgid "Error: {message}"
+msgstr "错误：{message}"
+
+#, python-brace-format
+msgid "Saved. The expense moved to {year}."
+msgstr "已保存。该支出已移至 {year} 年。"
+
+msgid "Category and amount are required."
+msgstr "类别和金额为必填项。"
+
+msgid "Enter an amount greater than zero."
+msgstr "请输入大于零的金额。"
+
+msgid "Budget alert"
+msgstr "预算提醒"
+
+#, python-brace-format
+msgid "Over budget this month: {categories}"
+msgstr "本月超出预算：{categories}"
+
+#, python-brace-format
+msgid ""
+"Merge \"{current}\" into \"{target}\"?\n"
+"\n"
+"Its {uses} row(s) will move to \"{target}\" and \"{current}\" will leave "
+"the list. This cannot be undone."
+msgstr ""
+"将“{current}”并入“{target}”？\n"
+"\n"
+"其 {uses} 条记录将移至“{target}”，“{current}”将从列表中移除。此操作无法撤销。"
+
+msgid "Search:"
+msgstr "搜索："
+
+msgid "Show _MENU_ rows"
+msgstr "每页显示 _MENU_ 行"
+
+msgid "Rows _START_ to _END_ of _TOTAL_"
+msgstr "第 _START_ 至 _END_ 行，共 _TOTAL_ 行"
+
+msgid "No rows"
+msgstr "没有记录"
+
+msgid "(filtered from _MAX_)"
+msgstr "（从 _MAX_ 行中筛选）"
+
+msgid "No matching rows"
+msgstr "没有符合条件的记录"
+
+msgid ": sort ascending"
+msgstr "：升序排列"
+
+msgid ": sort descending"
+msgstr "：降序排列"
+
+msgid "First"
+msgstr "首页"
+
+msgid "Last"
+msgstr "末页"
+
+msgid "Next"
+msgstr "下一页"
+
+msgid "Previous"
+msgstr "上一页"
+
+msgid "Download plot as a PNG"
+msgstr "下载为 PNG 图片"
+
+msgid "Zoom"
+msgstr "缩放"
+
+msgid "Pan"
+msgstr "平移"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Zoom out"
+msgstr "缩小"
+
+msgid "Autoscale"
+msgstr "自动缩放"
+
+msgid "Reset axes"
+msgstr "重置坐标轴"
+
+msgid "Double-click to zoom back out"
+msgstr "双击还原缩放"
+
+msgid ""
+"The following budget categories have crossed their alert threshold this "
+"month:"
+msgstr "以下预算类别本月已超过提醒阈值："
+
+#, python-format
+msgid "Budget alert: %(num)s category over threshold"
+msgid_plural "Budget alert: %(num)s categories over threshold"
+msgstr[0] "预算提醒：%(num)s 个类别超过阈值"
+
+msgid "Invalid year"
+msgstr "年份无效"
+
+#, python-format
+msgid "Year must be between %(first)s and %(last)s"
+msgstr "年份必须在 %(first)s 至 %(last)s 之间"
+
+msgid "Month must be between 1 and 12"
+msgstr "月份必须在 1 至 12 之间"
+
+#, python-format
+msgid "%(currency)s %(spent)s of %(budget)s (%(percent)s%%)"
+msgstr "%(currency)s %(spent)s / %(budget)s（%(percent)s%%）"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Choose a category"
+msgstr "选择类别"
+
+msgid "No categories yet"
+msgstr "暂无类别"
+
+#, python-format
+msgid ""
+"An admin can add categories under <a href=\"%(url)s\">Admin &rsaquo; "
+"Categories</a>."
+msgstr "管理员可在<a href=\"%(url)s\">管理 &rsaquo; 类别</a>中添加类别。"
+
+#, python-format
+msgid "Delete %(item)s"
+msgstr "删除%(item)s"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Show as a table"
+msgstr "以表格显示"
+
+msgid "Categories"
+msgstr "类别"
+
+msgid ""
+"Every category drop-down (new and edited expenses, recurring expenses and"
+" budgets) offers only these. Renaming one renames it on every row that "
+"uses it. Renaming it to another category's name <strong>merges</strong> "
+"the two: its rows move to that category and it leaves the list. A "
+"category can be removed only when no row uses it, including rows in "
+"Recently deleted; to get rid of one in use, merge it into another. "
+"Importing an Excel workbook adds the categories it uses."
+msgstr ""
+"所有类别下拉菜单（新增和编辑支出、定期支出及预算）只提供这些类别。重命名某个类别，会同时更新使用它的所有记录。将其重命名为另一类别的名称会把两者<strong>合并</strong>：记录移至该类别，原类别从列表中移除。只有在没有任何记录（包括“最近删除”中的记录）使用时，类别才能移除；要去掉正在使用的类别，请将其并入其他类别。导入"
+" Excel 工作簿时，会添加其中使用的类别。"
+
+msgid "Add a category"
+msgstr "添加类别"
+
+msgid "New category"
+msgstr "新类别"
+
+msgid "e.g. Groceries"
+msgstr "例如：日用杂货"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Rows"
+msgstr "记录数"
+
+msgid "Rename"
+msgstr "重命名"
+
+msgid "Actions"
+msgstr "操作"
+
+#, python-format
+msgid "New name for %(name)s"
+msgstr "%(name)s的新名称"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "In use: merge it into another category instead."
+msgstr "正在使用：请改为并入其他类别。"
+
+msgid "No categories yet. Add one above."
+msgstr "暂无类别，请在上方添加。"
+
+msgid "Back to Admin Dashboard"
+msgstr "返回管理后台"
+
+msgid "Admin Dashboard"
+msgstr "管理后台"
+
+msgid "Your data"
+msgstr "您的数据"
+
+msgid "Expenses"
+msgstr "支出"
+
+#, python-format
+msgid "%(first)s to %(last)s"
+msgstr "%(first)s 至 %(last)s"
+
+msgid "Recurring expenses"
+msgstr "定期支出"
+
+msgid "Salaries"
+msgstr "工资"
+
+msgid "Budgets (all years)"
+msgstr "预算（所有年份）"
+
+msgid "Recently deleted"
+msgstr "最近删除"
+
+msgid "View"
+msgstr "查看"
+
+msgid "Last Excel import"
+msgstr "上次 Excel 导入"
+
+msgid "None recorded"
+msgstr "无记录"
+
+msgid "Time zone"
+msgstr "时区"
+
+msgid "set by FINANCE_TIMEZONE / timezone"
+msgstr "由 FINANCE_TIMEZONE / timezone 设置"
+
+msgid "from your browser"
+msgstr "来自您的浏览器"
+
+msgid "default"
+msgstr "默认"
+
+msgid "Database size"
+msgstr "数据库大小"
+
+msgid "Database file"
+msgstr "数据库文件"
+
+msgid "The database could not be read. The server log has the details."
+msgstr "无法读取数据库，详情请查看服务器日志。"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Edit Transactions Table"
+msgstr "编辑交易表"
+
+msgid "Import Excel"
+msgstr "导入 Excel"
+
+msgid "Admin logout"
+msgstr "退出管理"
+
+msgid "Home currency"
+msgstr "本位币"
+
+msgid ""
+"Totals, budgets and charts are counted in this currency. Choose it before"
+" adding any amounts: it is locked from the first one."
+msgstr "合计、预算和图表均以此货币计算。请在添加金额之前选择：保存第一笔金额后即锁定。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "(locked, because amounts are already saved)"
+msgstr "（已锁定，因为已有保存的金额）"
+
+msgid "Backups"
+msgstr "备份"
+
+msgid ""
+"Back up the running app with SQLite's backup command. A plain file copy "
+"can miss recent changes."
+msgstr "请使用 SQLite 的备份命令备份运行中的应用。直接复制文件可能会遗漏最近的更改。"
+
+msgid ""
+"In Docker, where there is no <code>sqlite3</code> tool, Python does the "
+"same:"
+msgstr "Docker 中没有 <code>sqlite3</code> 工具，可用 Python 完成同样的操作："
+
+msgid "More in <code>docs/data.md</code>, \"Data safety\"."
+msgstr "详见 <code>docs/data.md</code> 的“Data safety”一节。"
+
+msgid "Admin Login"
+msgstr "管理员登录"
+
+msgid "Admin pages edit raw tables, import workbooks and purge deleted rows."
+msgstr "管理页面可直接编辑数据表、导入工作簿和清除已删除的记录。"
+
+msgid "Username"
+msgstr "用户名"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Login"
+msgstr "登录"
+
+msgid "Back to the dashboard"
+msgstr "返回总览"
+
+msgid "Expense Tracker"
+msgstr "支出记账"
+
+msgid "Skip to content"
+msgstr "跳到正文"
+
+msgid "Toggle navigation"
+msgstr "切换导航菜单"
+
+msgid "Dashboard"
+msgstr "总览"
+
+msgid "Income"
+msgstr "收入"
+
+msgid "Budgets"
+msgstr "预算"
+
+msgid "Reports"
+msgstr "报表"
+
+msgid "Month and year charts"
+msgstr "月度与年度图表"
+
+msgid "Spending by category"
+msgstr "按类别统计支出"
+
+msgid "Custom date range"
+msgstr "自定义日期范围"
+
+msgid "More"
+msgstr "更多"
+
+msgid "Admin"
+msgstr "管理"
+
+msgid "Logout"
+msgstr "退出登录"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Dark mode"
+msgstr "深色模式"
+
+msgid "Budget Management"
+msgstr "预算管理"
+
+msgid "Previous year"
+msgstr "上一年"
+
+#, python-format
+msgid "Monthly Budgets, %(year)s"
+msgstr "%(year)s 年每月预算"
+
+msgid "Next year"
+msgstr "下一年"
+
+msgid "Add / Update Budget"
+msgstr "添加或更新预算"
+
+#, python-format
+msgid "Monthly Amount (%(currency)s)"
+msgstr "每月金额（%(currency)s）"
+
+msgid "Save Budget"
+msgstr "保存预算"
+
+#, python-format
+msgid "Spending shown for %(month)s."
+msgstr "显示的是%(month)s的支出。"
+
+#, python-format
+msgid "Monthly Budget (%(currency)s)"
+msgstr "每月预算（%(currency)s）"
+
+#, python-format
+msgid "Spent in %(month)s"
+msgstr "%(month)s支出"
+
+#, python-format
+msgid "New monthly budget for %(category)s"
+msgstr "%(category)s的新每月预算"
+
+msgid "Cancel"
+msgstr "取消"
+
+#, python-format
+msgid "%(category)s: %(percent)s%% of budget"
+msgstr "%(category)s：已用预算的 %(percent)s%%"
+
+msgid "Edit amount"
+msgstr "修改金额"
+
+msgid "Delete this budget?"
+msgstr "删除此预算？"
+
+#, python-format
+msgid "No budgets set for %(year)s yet. Add one above."
+msgstr "%(year)s 年尚未设置预算，请在上方添加。"
+
+msgid "Category Breakdown"
+msgstr "类别明细"
+
+msgid "Year"
+msgstr "年份"
+
+msgid "Month"
+msgstr "月份"
+
+msgid "Please try again — Expense Tracker"
+msgstr "请重试 — 支出记账"
+
+msgid "That didn't go through"
+msgstr "操作未完成"
+
+msgid "Nothing was saved."
+msgstr "未保存任何内容。"
+
+msgid "Go to the login page"
+msgstr "前往登录页面"
+
+msgid "Custom Date Range"
+msgstr "自定义日期范围"
+
+msgid "Spending over a date range"
+msgstr "日期范围内的支出"
+
+msgid "From"
+msgstr "开始日期"
+
+msgid "To"
+msgstr "结束日期"
+
+msgid "Show"
+msgstr "显示"
+
+#, python-format
+msgid "Expenditure from <strong>%(start)s</strong> to <strong>%(end)s</strong>"
+msgstr "<strong>%(start)s</strong> 至 <strong>%(end)s</strong> 的支出"
+
+msgid "Everyday expenses only. Recurring costs count per month, not per day."
+msgstr "仅含日常支出。定期支出按月计算，不按日计算。"
+
+msgid "Date"
+msgstr "日期"
+
+msgid "Recently Deleted"
+msgstr "最近删除"
+
+#, python-format
+msgid ""
+"Deleted expenses, recurring expenses and budgets stay here for %(days)s "
+"days, then are removed permanently."
+msgstr "已删除的支出、定期支出和预算会在此保留 %(days)s 天，之后永久移除。"
+
+msgid "Nothing has been deleted recently."
+msgstr "最近没有删除任何内容。"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Description"
+msgstr "说明"
+
+msgid "Amount"
+msgstr "金额"
+
+msgid "Deleted"
+msgstr "删除时间"
+
+msgid "Restore"
+msgstr "恢复"
+
+msgid "Delete this permanently? This cannot be undone."
+msgstr "永久删除？此操作无法撤销。"
+
+msgid "Delete permanently"
+msgstr "永久删除"
+
+msgid "Edit Table"
+msgstr "编辑表格"
+
+#, python-format
+msgid "Edit Table for Year %(year)s"
+msgstr "编辑 %(year)s 年的表格"
+
+#, python-format
+msgid ""
+"Showing records from <strong>%(start)s</strong> to "
+"<strong>%(end)s</strong>"
+msgstr "显示 <strong>%(start)s</strong> 至 <strong>%(end)s</strong> 的记录"
+
+msgid "Back to Date Range"
+msgstr "返回日期范围"
+
+msgid "Back to Dashboard"
+msgstr "返回管理后台"
+
+msgid "Go to the dashboard"
+msgstr "前往总览"
+
+msgid "Expense List"
+msgstr "支出列表"
+
+msgid "All months"
+msgstr "全部月份"
+
+msgid "All categories"
+msgstr "全部类别"
+
+msgid "Search item or location"
+msgstr "搜索项目或地点"
+
+msgid "Search item / location"
+msgstr "搜索项目 / 地点"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Clear filters"
+msgstr "清除筛选"
+
+msgid "Export CSV"
+msgstr "导出 CSV"
+
+msgid "Export XLSX"
+msgstr "导出 XLSX"
+
+#, python-format
+msgid "%(count)s expense"
+msgid_plural "%(count)s expenses"
+msgstr[0] "%(count)s 笔支出"
+
+#, python-format
+msgid "<strong data-ft-num>%(currency)s %(amount)s</strong> total"
+msgstr "合计 <strong data-ft-num>%(currency)s %(amount)s</strong>"
+
+#, python-format
+msgid "page %(page)s of %(pages)s"
+msgstr "第 %(page)s 页，共 %(pages)s 页"
+
+msgid "Edit expense"
+msgstr "编辑支出"
+
+msgid "Delete this expense?"
+msgstr "删除此支出？"
+
+msgid "No expenses match the current filters."
+msgstr "没有符合当前筛选条件的支出。"
+
+msgid "Expense pagination"
+msgstr "支出分页"
+
+msgid "Prev"
+msgstr "上一页"
+
+msgid "Edit Expense"
+msgstr "编辑支出"
+
+msgid "Price"
+msgstr "金额"
+
+msgid "Currency"
+msgstr "货币"
+
+#, python-format
+msgid "Price %(currency)s"
+msgstr "%(currency)s 金额"
+
+msgid "Recalculated from price and currency on save."
+msgstr "保存时按金额和货币重新计算。"
+
+msgid "Expenditure Plots"
+msgstr "支出图表"
+
+msgid "Current Month's Expenditure"
+msgstr "本月支出"
+
+msgid "Day"
+msgstr "日期"
+
+msgid "Current Year's Expenditure"
+msgstr "本年支出"
+
+msgid "Everyday and recurring expenses, per month."
+msgstr "每月的日常支出和定期支出。"
+
+msgid "Back to Main Page"
+msgstr "返回总览"
+
+msgid "Current salary"
+msgstr "当前工资"
+
+#, python-format
+msgid "since %(date)s"
+msgstr "自 %(date)s 起"
+
+#, python-format
+msgid ", until %(date)s"
+msgstr "，至 %(date)s"
+
+msgid ""
+"No salary is active today. Add one to see this month's balance on the "
+"dashboard."
+msgstr "目前没有生效的工资。添加后即可在总览中查看本月结余。"
+
+msgid "Add a Salary"
+msgstr "添加工资"
+
+msgid ""
+"A new salary starts on its date and ends the one before it the day "
+"before. An earlier date is fine: it runs until the next salary starts. In"
+" a month where the salary changes, each one counts for the days it "
+"applies."
+msgstr "新工资从所选日期开始生效，前一份工资在前一天结束。也可以选择更早的日期：它会持续到下一份工资开始。若某月工资有变动，各份工资按生效天数计算。"
+
+msgid "Start Date"
+msgstr "开始日期"
+
+msgid "Monthly Amount"
+msgstr "每月金额"
+
+msgid "Add Salary"
+msgstr "添加工资"
+
+msgid "Salary history"
+msgstr "工资记录"
+
+msgid "Monthly amount"
+msgstr "每月金额"
+
+msgid "Not set"
+msgstr "未设置"
+
+msgid "Current"
+msgstr "当前"
+
+msgid "Edit salary"
+msgstr "编辑工资"
+
+#, python-format
+msgid ""
+"Delete the salary from %(date)s? This can't be undone. The salary before "
+"it, if there is one, covers its dates."
+msgstr "删除从 %(date)s 开始的工资？此操作无法撤销。如有前一份工资，将由它覆盖这段日期。"
+
+msgid "Salary"
+msgstr "工资"
+
+msgid "No salaries yet. Add your first one above."
+msgstr "暂无工资，请在上方添加第一份。"
+
+msgid "Edit Salary"
+msgstr "编辑工资"
+
+msgid "Dates can't change: each salary ends the day before the next one starts."
+msgstr "日期无法修改：每份工资都在下一份开始的前一天结束。"
+
+msgid "Previous month"
+msgstr "上个月"
+
+msgid "Next month"
+msgstr "下个月"
+
+msgid "Back to this month"
+msgstr "返回本月"
+
+#, python-format
+msgid ""
+"Totals are counted in <strong>%(currency)s</strong>. To use another "
+"currency, <a href=\"%(url)s#home-currency\" class=\"alert-link\">choose "
+"it in Admin</a> before you add your first amount. It cannot be changed "
+"afterwards."
+msgstr ""
+"合计以 <strong>%(currency)s</strong> 计算。如需使用其他货币，请在添加第一笔金额之前<a "
+"href=\"%(url)s#home-currency\" class=\"alert-link\">到“管理”中选择</a>，之后无法更改。"
+
+msgid "Budget alert:"
+msgstr "预算提醒："
+
+#, python-format
+msgid "%(count)s category over %(percent)s%% of budget this month."
+msgid_plural "%(count)s categories over %(percent)s%% of budget this month."
+msgstr[0] "本月有 %(count)s 个类别超过预算的 %(percent)s%%。"
+
+#, python-format
+msgid "%(month)s summary"
+msgstr "%(month)s概览"
+
+msgid "Left from salary"
+msgstr "工资结余"
+
+#, python-format
+msgid "%(percent)s%% of salary spent"
+msgstr "已花费工资的 %(percent)s%%"
+
+#, python-format
+msgid "Salary %(currency)s %(amount)s"
+msgstr "工资 %(currency)s %(amount)s"
+
+msgid "Salary and income"
+msgstr "工资与收入"
+
+msgid "Where it went"
+msgstr "支出去向"
+
+msgid "Category report"
+msgstr "类别报表"
+
+msgid "Nothing spent this month yet"
+msgstr "本月暂无支出"
+
+#, python-format
+msgid "Nothing spent in %(month)s"
+msgstr "%(month)s没有支出"
+
+msgid ""
+"Add your first expense below and this panel shows where your money goes, "
+"by category."
+msgstr "在下方添加第一笔支出后，这里会按类别显示钱花在了哪里。"
+
+#, python-format
+msgid ""
+"Set a monthly limit per category under <a href=\"%(url)s\">Budgets</a> to"
+" track it here."
+msgstr "在<a href=\"%(url)s\">预算</a>中为各类别设置每月上限，即可在此跟踪。"
+
+msgid "Manage budgets"
+msgstr "管理预算"
+
+msgid "Recent expenses"
+msgstr "最近支出"
+
+#, python-format
+msgid "View all %(count)s"
+msgstr "查看全部 %(count)s 笔"
+
+msgid "No expenses yet this month."
+msgstr "本月暂无支出。"
+
+#, python-format
+msgid "No expenses in %(month)s."
+msgstr "%(month)s没有支出。"
+
+msgid "Add an expense"
+msgstr "添加支出"
+
+msgid "Cost"
+msgstr "金额"
+
+msgid "Add Expense"
+msgstr "添加支出"
+
+msgid "Login — Expense Tracker"
+msgstr "登录 — 支出记账"
+
+msgid "Sign in"
+msgstr "登录"
+
+msgid "Your expenses, budgets and income in one place."
+msgstr "支出、预算和收入，一处掌握。"
+
+msgid "Recurring Expenses"
+msgstr "定期支出"
+
+msgid "All Recurring Expenses"
+msgstr "全部定期支出"
+
+msgid "Active Recurring Expenses"
+msgstr "生效中的定期支出"
+
+msgid "Amounts are per month. The start date is fixed."
+msgstr "金额按月计算，开始日期不可更改。"
+
+#, python-format
+msgid "%(count)s recurring expense shown."
+msgid_plural "%(count)s recurring expenses shown."
+msgstr[0] "显示 %(count)s 项定期支出。"
+
+msgid "Hide ended ones"
+msgstr "隐藏已结束的"
+
+#, python-format
+msgid "%(count)s that ended before today is hidden:"
+msgid_plural "%(count)s that ended before today are hidden:"
+msgstr[0] "已隐藏 %(count)s 项已结束的："
+
+msgid "show all"
+msgstr "显示全部"
+
+msgid "Add a recurring expense"
+msgstr "添加定期支出"
+
+msgid "End Date (optional)"
+msgstr "结束日期（可选）"
+
+msgid "Cost per month"
+msgstr "每月金额"
+
+msgid "Add Recurring Expense"
+msgstr "添加定期支出"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "End"
+msgstr "结束"
+
+msgid "/mo"
+msgstr "/月"
+
+msgid "Edit recurring expense"
+msgstr "编辑定期支出"
+
+msgid "Delete this recurring expense?"
+msgstr "删除此定期支出？"
+
+msgid "Recurring expense"
+msgstr "定期支出"
+
+msgid "No recurring expenses yet. Add one above."
+msgstr "暂无定期支出，请在上方添加。"
+
+msgid "Edit Recurring Expense"
+msgstr "编辑定期支出"
+
+msgid "Start date cannot be changed."
+msgstr "开始日期无法更改。"
+
+msgid "End Date <span class=\"text-muted\">(leave blank for open-ended)</span>"
+msgstr "结束日期<span class=\"text-muted\">（留空表示长期有效）</span>"
+
+msgid "Amount per month"
+msgstr "每月金额"
+
+msgid "Select Date Range"
+msgstr "选择日期范围"
+
+msgid "Enter Year:"
+msgstr "输入年份："
+
+msgid "Start Date:"
+msgstr "开始日期："
+
+msgid "End Date:"
+msgstr "结束日期："
+
+msgid "Submit"
+msgstr "提交"
+
+msgid "Select Year"
+msgstr "选择年份"
+
+msgid "Upload Excel"
+msgstr "上传 Excel"
+
+msgid "Upload Excel File"
+msgstr "上传 Excel 文件"
+
+#, python-format
+msgid "The file is too large. The maximum upload size is %(size)s MB."
+msgstr "文件过大，上传上限为 %(size)s MB。"
+
+msgid "Excel workbook (.xlsx):"
+msgstr "Excel 工作簿（.xlsx）："
+
+#, python-format
+msgid ""
+"Maximum size: %(size)s MB. Prices are read as %(currency)s, the home "
+"currency."
+msgstr "大小上限：%(size)s MB。金额按本位币 %(currency)s 读取。"
+
+msgid "Back to Home"
+msgstr "返回总览"
+
+msgid "Fill in missing prices"
+msgstr "补填缺少的金额"
+
+#, python-format
+msgid ""
+"%(count)s row in this workbook has no price, so nothing has been imported"
+" yet."
+msgid_plural ""
+"%(count)s rows in this workbook have no price, so nothing has been "
+"imported yet."
+msgstr[0] "此工作簿有 %(count)s 行缺少金额，因此尚未导入任何内容。"
+
+#, python-format
+msgid ""
+"Enter the %(currency)s price for each row below and import, or fix the "
+"workbook and upload it again."
+msgstr "请在下方为每行填写 %(currency)s 金额后导入，或修正工作簿后重新上传。"
+
+msgid "Sheet"
+msgstr "工作表"
+
+msgid "Row"
+msgstr "行"
+
+#, python-format
+msgid "Price (%(currency)s)"
+msgstr "金额（%(currency)s）"
+
+msgid "recurring"
+msgstr "定期"
+
+#, python-format
+msgid "Price for %(sheet)s row %(row)s"
+msgstr "%(sheet)s 第 %(row)s 行的金额"
+
+#, python-format
+msgid "The sheet has “%(value)s”."
+msgstr "工作表中的内容为“%(value)s”。"
+
+msgid "Import with these prices"
+msgstr "使用这些金额导入"
+
+msgid "Cancel and discard this upload"
+msgstr "取消并丢弃此上传"
