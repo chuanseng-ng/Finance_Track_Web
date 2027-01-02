@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import plotly.graph_objects as go
+from flask_babel import gettext, lazy_gettext
 from markupsafe import Markup
 from plotly.io.json import to_json_plotly
 
@@ -96,11 +97,16 @@ def spending_summary(rows: Sequence[tuple[Any, float]]) -> str:
     """One sentence with a chart's total and highest bar."""
     spent = [(name, amount) for name, amount in rows if amount]
     if not spent:
-        return "No spending to show."
+        return gettext("No spending to show.")
     name, highest = max(spent, key=lambda row: row[1])
     total = format_money(sum(amount for _, amount in spent))
-    home = home_currency()
-    return f"Total {home} {total}. Highest: {name}, {home} {format_money(highest)}."
+    return gettext(
+        "Total %(currency)s %(total)s. Highest: %(name)s, %(currency)s %(highest)s.",
+        currency=home_currency(),
+        total=total,
+        name=name,
+        highest=format_money(highest),
+    )
 
 
 def spending_bars(
@@ -129,7 +135,7 @@ def spending_bars(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
-    return figure_html(fig, alt=f"Bar chart. {spending_summary(rows)}")
+    return figure_html(fig, alt=f"{gettext('Bar chart.')} {spending_summary(rows)}")
 
 
 # Category colours: a categorical palette checked for colour-blind and
@@ -151,7 +157,11 @@ _CATEGORY_COLOURS = (
     "#a8651e",
 )
 
-RECURRING_SUFFIX = " (recurring)"
+
+def recurring_label(category: str) -> str:
+    """Name of a category's recurring slice."""
+    return gettext("%(category)s (recurring)", category=category)
+
 
 # How far a recurring slice is lightened towards white when it cannot avoid
 # touching its own category's everyday slice (e.g. a donut of only three
@@ -253,9 +263,11 @@ def category_pie(
             labels.append(category)
             colours.append(colour[category])
             patterns.append("")
-            hover.append((daily_hover or {}).get(category) or "Everyday expenses")
+            hover.append(
+                (daily_hover or {}).get(category) or gettext("Everyday expenses")
+            )
             continue
-        labels.append(category + RECURRING_SUFFIX)
+        labels.append(recurring_label(category))
         touches_own = len(order) > 1 and category in (
             order[i - 1][0],
             order[(i + 1) % len(order)][0],
@@ -266,7 +278,7 @@ def category_pie(
             else colour[category]
         )
         patterns.append("/")
-        hover.append("Recurring: this month's share")
+        hover.append(gettext("Recurring: this month's share"))
     return go.Pie(
         labels=labels,
         values=values,
@@ -309,7 +321,7 @@ PIE_LAYOUT: dict[str, Any] = {
     "showlegend": False,
 }
 
-PIE_CAPTION = (
+PIE_CAPTION = lazy_gettext(
     "Hatched slices are recurring payments (this month's share). "
     "Hover over a slice for its amount."
 )

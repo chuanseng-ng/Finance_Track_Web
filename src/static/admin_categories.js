@@ -6,6 +6,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     function key(name) {
         return name.trim().replace(/\s+/g, ' ').toLowerCase();
     }
@@ -24,9 +26,8 @@
             var target = listed[key(typed)];
             if (!target || key(target) === key(current)) return;
             var uses = form.getAttribute('data-ft-uses');
-            var question = 'Merge "' + current + '" into "' + target + '"?\n\n' +
-                'Its ' + uses + ' row(s) will move to "' + target + '" and "' +
-                current + '" will leave the list. This cannot be undone.';
+            var question = t('Merge "{current}" into "{target}"?\n\nIts {uses} row(s) will move to "{target}" and "{current}" will leave the list. This cannot be undone.',
+                {current: current, target: target, uses: uses});
             if (!window.confirm(question)) event.preventDefault();
         });
     });

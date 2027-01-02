@@ -16,6 +16,8 @@ import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
 
+from flask_babel import gettext, ngettext
+
 from repository.errors import InvalidEdit, RecordNotFound
 from setup.migrations import CATEGORY_TABLE, CATEGORY_TABLES
 from setup.setup_db import get_db, read_db
@@ -43,14 +45,20 @@ def clean_name(value: object) -> str:
     name.
     """
     if not isinstance(value, str):
-        raise InvalidEdit("Category must be text.")
+        raise InvalidEdit(gettext("Category must be text."))
     if _INVALID_CHARS.search(value.replace(" ", "")):
-        raise InvalidEdit("Category cannot contain control characters.")
+        raise InvalidEdit(gettext("Category cannot contain control characters."))
     name = " ".join(value.split())
     if not name:
-        raise InvalidEdit("Category cannot be empty.")
+        raise InvalidEdit(gettext("Category cannot be empty."))
     if len(name) > MAX_NAME_LENGTH:
-        raise InvalidEdit(f"Category must be at most {MAX_NAME_LENGTH} characters.")
+        raise InvalidEdit(
+            gettext(
+                "%(field)s must be at most %(count)s characters.",
+                field=gettext("Category"),
+                count=MAX_NAME_LENGTH,
+            )
+        )
     return name
 
 
@@ -93,8 +101,11 @@ def canonical(value: object) -> str:
         ).fetchone()
     if row is None:
         raise InvalidEdit(
-            f"Unknown category '{name}'. Pick one from the list; an admin can "
-            "add categories under Admin > Categories."
+            gettext(
+                "Unknown category '%(name)s'. Pick one from the list; an admin can "
+                "add categories under Admin > Categories.",
+                name=name,
+            )
         )
     return str(row[0])
 
@@ -106,7 +117,9 @@ def add(value: object) -> str:
         try:
             conn.execute(f"INSERT INTO {CATEGORY_TABLE} (name) VALUES (?)", (name,))
         except sqlite3.IntegrityError:
-            raise InvalidEdit(f"Category '{name}' already exists.") from None
+            raise InvalidEdit(
+                gettext("Category '%(name)s' already exists.", name=name)
+            ) from None
         conn.commit()
     return name
 
@@ -219,9 +232,16 @@ def remove(category_id: int) -> str:
         )
         if uses:
             raise InvalidEdit(
-                f"'{name}' is used by {uses} row{'s' if uses != 1 else ''} "
-                "(including Recently deleted), so it cannot be removed. To fold "
-                "it into another category, rename it to that category's name."
+                ngettext(
+                    "'%(name)s' is used by %(num)s row (including Recently deleted), "
+                    "so it cannot be removed. To fold it into another category, "
+                    "rename it to that category's name.",
+                    "'%(name)s' is used by %(num)s rows (including Recently deleted), "
+                    "so it cannot be removed. To fold it into another category, "
+                    "rename it to that category's name.",
+                    uses,
+                    name=name,
+                )
             )
         conn.execute(f"DELETE FROM {CATEGORY_TABLE} WHERE id = ?", (category_id,))
         conn.commit()

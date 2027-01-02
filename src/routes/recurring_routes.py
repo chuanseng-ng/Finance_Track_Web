@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request, url_for
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, lazy_gettext
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import recurring as recurring_repo
@@ -28,7 +29,7 @@ _REQUIRED_FIELDS = ["start_date", "category", "item", "location", "price", "curr
 # year is the row's year in edit/delete requests.
 _EDIT_FIELDS = ["category", "item", "location", "price", "currency"]
 
-_PRICE_ERROR = "Price must be a number greater than zero."
+_PRICE_ERROR = lazy_gettext("Price must be a number greater than zero.")
 
 
 def _normalize_date(value: str) -> str:
@@ -44,9 +45,9 @@ def _validate_dates(start_date: str, end_date: str) -> str | None:
         start = datetime.strptime(start_date, "%Y-%m-%d")
         end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else None
     except (TypeError, ValueError):
-        return "Invalid date; expected YYYY-MM-DD."
+        return gettext("Invalid date; expected YYYY-MM-DD.")
     if end is not None and end < start:
-        return "end_date must not be before start_date."
+        return gettext("The end date must not be before the start date.")
     return None
 
 
@@ -55,13 +56,21 @@ def add_recurring() -> ResponseReturnValue:
     """Function to add a recurring expense to the database"""
     data: Any = request.get_json(silent=True)
     if not data:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]
     if missing:
-        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+        return jsonify(
+            {"error": gettext("Missing fields: %(fields)s", fields=", ".join(missing))}
+        ), 400
 
     if not setup_stg.is_supported_currency(data["currency"]):
-        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+        return jsonify(
+            {
+                "error": gettext(
+                    "Unsupported currency code: %(code)s", code=data["currency"]
+                )
+            }
+        ), 400
 
     # Open-ended is stored as '' (not NULL) so the dashboard filter
     # (end_date = '' OR end_date >= ?) counts it.
@@ -78,7 +87,7 @@ def add_recurring() -> ResponseReturnValue:
     try:
         to_positive_cents(data["price"])
     except ValueError:
-        return jsonify({"error": _PRICE_ERROR}), 400
+        return jsonify({"error": str(_PRICE_ERROR)}), 400
     try:
         check_text_length(item=data["item"], location=data["location"])
         category = categories.canonical(data["category"])
@@ -99,10 +108,10 @@ def add_recurring() -> ResponseReturnValue:
             currency=data["currency"],
             monthly_sgd=price_sgd,
         )
-        return jsonify({"message": "Recurring expense added successfully"})
+        return jsonify({"message": gettext("Recurring expense added successfully")})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @recurring_bp.route("/recurring", methods=["GET"])
@@ -127,15 +136,23 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
     """Edit a recurring expense, re-running the home-currency conversion."""
     data: Any = request.get_json(silent=True)
     if not data:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     missing = [f for f in _EDIT_FIELDS if f not in data]
     if missing:
-        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+        return jsonify(
+            {"error": gettext("Missing fields: %(fields)s", fields=", ".join(missing))}
+        ), 400
     year = data.get("year")
     if not year:
-        return jsonify({"error": "Missing year."}), 400
+        return jsonify({"error": gettext("Missing year.")}), 400
     if not setup_stg.is_supported_currency(data["currency"]):
-        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+        return jsonify(
+            {
+                "error": gettext(
+                    "Unsupported currency code: %(code)s", code=data["currency"]
+                )
+            }
+        ), 400
 
     # Open-ended is stored as '' (not NULL) so the dashboard filter counts it.
     end_date = data.get("end_date") or ""
@@ -146,7 +163,7 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
     try:
         to_positive_cents(data["price"])
     except ValueError:
-        return jsonify({"error": _PRICE_ERROR}), 400
+        return jsonify({"error": str(_PRICE_ERROR)}), 400
 
     try:
         # start_date is immutable (see _EDIT_FIELDS).
@@ -171,15 +188,15 @@ def edit_recurring(rec_id: int) -> ResponseReturnValue:
             monthly_sgd=price_sgd,
         )
         if not updated:
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True})
     except RecordNotFound:
-        return jsonify({"error": "Record not found."}), 404
+        return jsonify({"error": gettext("Record not found.")}), 404
     except InvalidEdit as exc:  # unknown category
         return jsonify({"error": str(exc)}), 400
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @recurring_bp.route("/recurring/<int:rec_id>/delete", methods=["POST"])
@@ -187,17 +204,17 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
     """Soft-delete a recurring expense (undo with ``/recurring/<id>/restore``)."""
     data: Any = request.get_json(silent=True)
     if data is None:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     year = data.get("year")
     if not year:
-        return jsonify({"error": "Missing year."}), 400
+        return jsonify({"error": gettext("Missing year.")}), 400
     try:
         year_int = validate_year(year)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     try:
         if not recurring_repo.delete_recurring(year_int, rec_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify(
             {
                 "success": True,
@@ -208,7 +225,7 @@ def delete_recurring(rec_id: int) -> ResponseReturnValue:
         )
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @recurring_bp.route("/recurring/<int:rec_id>/restore", methods=["POST"])
@@ -216,8 +233,8 @@ def restore_recurring(rec_id: int) -> ResponseReturnValue:
     """Undo a delete: make a soft-deleted recurring expense live again."""
     try:
         if not trash_repo.restore("recurring", rec_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True, "id": rec_id, "type": "recurring"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500

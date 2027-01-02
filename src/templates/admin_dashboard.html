@@ -1,48 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Admin Dashboard{% endblock %}
+{% block title %}{{ _("Admin Dashboard") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
-        <h1 class="h2 mb-4">Admin Dashboard</h1>
+        <h1 class="h2 mb-4">{{ _("Admin Dashboard") }}</h1>
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h2 class="h5 card-title">Your data</h2>
+                        <h2 class="h5 card-title">{{ _("Your data") }}</h2>
                         {% if stats %}
                         <dl class="row mb-0 ft-admin-stats" id="admin-stats">
-                            <dt class="col-sm-5">Expenses</dt>
+                            <dt class="col-sm-5">{{ _("Expenses") }}</dt>
                             <dd class="col-sm-7" id="stat-expenses">{{ stats.expenses }}
-                                {%- if stats.first_expense %} <span class="text-muted small">({{ stats.first_expense }} to {{ stats.last_expense }})</span>{% endif %}</dd>
-                            <dt class="col-sm-5">Recurring expenses</dt>
+                                {%- if stats.first_expense %} <span class="text-muted small">({{ _('%(first)s to %(last)s', first=stats.first_expense, last=stats.last_expense) }})</span>{% endif %}</dd>
+                            <dt class="col-sm-5">{{ _("Recurring expenses") }}</dt>
                             <dd class="col-sm-7" id="stat-recurring">{{ stats.recurring }}</dd>
-                            <dt class="col-sm-5">Salaries</dt>
+                            <dt class="col-sm-5">{{ _("Salaries") }}</dt>
                             <dd class="col-sm-7" id="stat-salaries">{{ stats.salaries }}</dd>
-                            <dt class="col-sm-5">Budgets (all years)</dt>
+                            <dt class="col-sm-5">{{ _("Budgets (all years)") }}</dt>
                             <dd class="col-sm-7" id="stat-budgets">{{ stats.budgets }}</dd>
-                            <dt class="col-sm-5">Categories</dt>
+                            <dt class="col-sm-5">{{ _("Categories") }}</dt>
                             <dd class="col-sm-7" id="stat-categories">{{ stats.categories }}</dd>
-                            <dt class="col-sm-5">Recently deleted</dt>
+                            <dt class="col-sm-5">{{ _("Recently deleted") }}</dt>
                             <dd class="col-sm-7" id="stat-deleted">{{ stats.deleted }}
-                                {%- if stats.deleted %} <a class="small" href="{{ url_for('trash.deleted_list') }}">View</a>{% endif %}</dd>
-                            <dt class="col-sm-5">Last Excel import</dt>
+                                {%- if stats.deleted %} <a class="small" href="{{ url_for('trash.deleted_list') }}">{{ _("View") }}</a>{% endif %}</dd>
+                            <dt class="col-sm-5">{{ _("Last Excel import") }}</dt>
                             <dd class="col-sm-7" id="stat-last-import">
                                 {%- if last_import_iso -%}
                                 <time datetime="{{ last_import_iso }}" data-ft-localtime title="{{ stats.last_import }} UTC">{{ stats.last_import }} UTC</time>
                                 {%- else -%}
-                                <span class="text-muted">None recorded</span>
+                                <span class="text-muted">{{ _("None recorded") }}</span>
                                 {%- endif -%}
                             </dd>
                             {%- set tz = timezone_info() %}
-                            <dt class="col-sm-5">Time zone</dt>
+                            <dt class="col-sm-5">{{ _("Time zone") }}</dt>
                             <dd class="col-sm-7" id="stat-timezone">{{ tz.name }}
-                                <span class="text-muted">({{ {"setting": "set by FINANCE_TIMEZONE / timezone", "browser": "from your browser", "default": "default"}[tz.source] }})</span></dd>
-                            <dt class="col-sm-5">Database size</dt>
+                                <span class="text-muted">({{ {"setting": _("set by FINANCE_TIMEZONE / timezone"), "browser": _("from your browser"), "default": _("default")}[tz.source] }})</span></dd>
+                            <dt class="col-sm-5">{{ _("Database size") }}</dt>
                             <dd class="col-sm-7" id="stat-db-size">{{ db_size }}</dd>
-                            <dt class="col-sm-5">Database file</dt>
+                            <dt class="col-sm-5">{{ _("Database file") }}</dt>
                             <dd class="col-sm-7"><code class="text-break">{{ stats.db_path }}</code></dd>
                         </dl>
                         {% else %}
-                        <p class="text-danger mb-0">The database could not be read. The server log has the details.</p>
+                        <p class="text-danger mb-0">{{ _("The database could not be read. The server log has the details.") }}</p>
                         {% endif %}
                     </div>
                 </div>
@@ -50,42 +50,42 @@
             <div class="col-lg-5">
                 <div class="card mb-4">
                     <div class="card-body">
-                        <h2 class="h5 card-title">Tools</h2>
+                        <h2 class="h5 card-title">{{ _("Tools") }}</h2>
                         <div class="d-grid gap-2">
-                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success">Edit Transactions Table</a>
-                            <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success">Categories</a>
-                            <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success">Import Excel</a>
-                            <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-danger">Admin logout</a>
+                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success">{{ _("Edit Transactions Table") }}</a>
+                            <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success">{{ _("Categories") }}</a>
+                            <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success">{{ _("Import Excel") }}</a>
+                            <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-danger">{{ _("Admin logout") }}</a>
                         </div>
                     </div>
                 </div>
                 <div class="card mb-4" id="home-currency">
                     <div class="card-body">
-                        <h2 class="h5 card-title">Home currency</h2>
+                        <h2 class="h5 card-title">{{ _("Home currency") }}</h2>
                         {% if home_currency_open %}
-                        <p class="small mb-2">Totals, budgets and charts are counted in this currency. Choose it before adding any amounts: it is locked from the first one.</p>
+                        <p class="small mb-2">{{ _("Totals, budgets and charts are counted in this currency. Choose it before adding any amounts: it is locked from the first one.") }}</p>
                         <form method="POST" action="{{ url_for('admin.set_home_currency') }}" class="d-flex gap-2">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <select name="currency" class="form-select" aria-label="Home currency" required>
+                            <select name="currency" class="form-select" aria-label="{{ _('Home currency') }}" required>
                                 {%- for code in all_currencies %}
                                 <option value="{{ code }}"{% if code == home_currency() %} selected{% endif %}>{{ code }}</option>
                                 {%- endfor %}
                             </select>
-                            <button type="submit" class="btn btn-success">Save</button>
+                            <button type="submit" class="btn btn-success">{{ _("Save") }}</button>
                         </form>
                         {% elif stats %}
-                        <p class="mb-0"><strong>{{ home_currency() }}</strong> <span class="text-muted small">(locked, because amounts are already saved)</span></p>
+                        <p class="mb-0"><strong>{{ home_currency() }}</strong> <span class="text-muted small">{{ _("(locked, because amounts are already saved)") }}</span></p>
                         {% endif %}
                     </div>
                 </div>
                 <div class="card" id="backup-hint">
                     <div class="card-body">
-                        <h2 class="h5 card-title">Backups</h2>
-                        <p class="small mb-2">Back up the running app with SQLite's backup command. A plain file copy can miss recent changes.</p>
+                        <h2 class="h5 card-title">{{ _("Backups") }}</h2>
+                        <p class="small mb-2">{{ _("Back up the running app with SQLite's backup command. A plain file copy can miss recent changes.") }}</p>
                         <pre class="small mb-2 ft-wrap-code"><code>sqlite3 {{ stats.db_path if stats else 'data/finance.db' }} ".backup finance-backup.db"</code></pre>
-                        <p class="small mb-2">In Docker, where there is no <code>sqlite3</code> tool, Python does the same:</p>
+                        <p class="small mb-2">{% trans trimmed %}In Docker, where there is no <code>sqlite3</code> tool, Python does the same:{% endtrans %}</p>
                         <pre class="small mb-2 ft-wrap-code"><code>docker exec &lt;container&gt; python -c "import sqlite3; sqlite3.connect('/app/data/finance.db').backup(sqlite3.connect('/app/data/finance-backup.db'))"</code></pre>
-                        <p class="small text-muted mb-0">More in <code>docs/data.md</code>, "Data safety".</p>
+                        <p class="small text-muted mb-0">{% trans trimmed %}More in <code>docs/data.md</code>, "Data safety".{% endtrans %}</p>
                     </div>
                 </div>
             </div>

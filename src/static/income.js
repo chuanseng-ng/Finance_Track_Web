@@ -4,6 +4,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     function csrfToken() {
         var meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? meta.content : '';
@@ -20,14 +22,14 @@
                 body: JSON.stringify(body)
             });
         } catch (e) {
-            return {error: 'Network error: could not reach the server.'};
+            return {error: t('Network error: could not reach the server.')};
         }
         try {
             var data = (await resp.json()) || {};
-            if (!resp.ok && !data.error) data.error = 'Request failed (HTTP ' + resp.status + ').';
+            if (!resp.ok && !data.error) data.error = t('Request failed (HTTP {status}).', {status: resp.status});
             return data;
         } catch (e) {
-            return {error: 'Request failed (HTTP ' + resp.status + ').'};
+            return {error: t('Request failed (HTTP {status}).', {status: resp.status})};
         }
     }
 
@@ -96,7 +98,7 @@
             currency: value('edit-currency')
         });
         if (!data.success) {
-            errEl.textContent = data.error || 'Save failed.';
+            errEl.textContent = data.error || t('Save failed.');
             errEl.classList.remove('d-none');
             return;
         }

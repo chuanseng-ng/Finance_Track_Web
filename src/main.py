@@ -28,6 +28,7 @@ from setup.auth import (
 )
 from setup.config import log_startup_warnings
 from setup.home_currency import home_currency
+from setup.i18n import init_i18n
 from setup.money import format_money
 from setup.security_headers import init_security_headers
 from setup.setup_db import ensure_database
@@ -92,6 +93,7 @@ def create_app() -> Flask:
     )
 
     CSRFProtect(app)
+    init_i18n(app)
     init_security_headers(app)
 
     register_blueprints(app)

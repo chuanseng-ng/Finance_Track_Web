@@ -4,6 +4,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     // POST helper: returns the parsed JSON reply. A network failure or a
     // non-JSON body (e.g. a proxy error page) becomes an {error} object so the
     // caller always has a message to show instead of an unhandled rejection.
@@ -12,12 +14,12 @@
         try {
             resp = await fetch(url, init);
         } catch (e) {
-            return {error: 'Network error: could not reach the server.'};
+            return {error: t('Network error: could not reach the server.')};
         }
         try {
             return (await resp.json()) || {};
         } catch (e) {
-            return {error: 'Request failed (HTTP ' + resp.status + ').'};
+            return {error: t('Request failed (HTTP {status}).', {status: resp.status})};
         }
     }
 
@@ -53,7 +55,7 @@
         var errEl = document.getElementById('b-error');
         errEl.classList.add('d-none');
         if (!category || !monthlyAmount) {
-            errEl.textContent = 'Category and amount are required.';
+            errEl.textContent = t('Category and amount are required.');
             errEl.classList.remove('d-none');
             return;
         }
@@ -61,7 +63,7 @@
         if (data.success) {
             location.reload();
         } else {
-            errEl.textContent = data.error || 'Save failed.';
+            errEl.textContent = data.error || t('Save failed.');
             errEl.classList.remove('d-none');
         }
     }
@@ -96,14 +98,14 @@
             var row = e.target.closest('tr');
             var amount = row.querySelector('.ft-budget-input').value;
             if (!amount || parseFloat(amount) <= 0) {
-                window.FTUndo.showError('Enter an amount greater than zero.');
+                window.FTUndo.showError(t('Enter an amount greater than zero.'));
                 return;
             }
             var data = await postBudget(row.dataset.category, amount);
             if (data.success) {
                 location.reload();
             } else {
-                window.FTUndo.showError(data.error || 'Save failed.');
+                window.FTUndo.showError(data.error || t('Save failed.'));
             }
         });
     }

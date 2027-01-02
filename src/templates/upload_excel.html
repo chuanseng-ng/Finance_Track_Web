@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% set own_flashes = true %}
 {% from "_macros.html" import flash_messages %}
-{% block title %}Upload Excel{% endblock %}
+{% block title %}{{ _("Upload Excel") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-5">
         <div class="row justify-content-center">
             <div class="col-md-6">
                 <div class="card shadow">
                     <div class="card-body">
-                        <h1 class="h2 card-title text-center mb-4">Upload Excel File</h1>
+                        <h1 class="h2 card-title text-center mb-4">{{ _("Upload Excel File") }}</h1>
                         {% if too_large %}
                             <div class="alert alert-danger" role="alert">
-                                The file is too large. The maximum upload size is {{ max_mb|default(10) }} MB.
+                                {{ _('The file is too large. The maximum upload size is %(size)s MB.', size=max_mb|default(10)) }}
                             </div>
                         {% endif %}
                         {{ flash_messages() }}
                         <form method="POST" action="{{ url_for('index.upload_excel') }}" enctype="multipart/form-data">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3">
-                                <label for="excel_file" class="form-label">Excel workbook (.xlsx):</label>
+                                <label for="excel_file" class="form-label">{{ _("Excel workbook (.xlsx):") }}</label>
                                 <input type="file" id="excel_file" name="excel_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-                                <div class="form-text">Maximum size: {{ max_mb|default(10) }} MB. Prices are read as {{ home_currency() }}, the home currency.</div>
+                                <div class="form-text">{{ _('Maximum size: %(size)s MB. Prices are read as %(currency)s, the home currency.', size=max_mb|default(10), currency=home_currency()) }}</div>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Submit</button>
+                            <button type="submit" class="btn btn-primary w-100">{{ _("Submit") }}</button>
                         </form>
                         <div class="text-center mt-3">
-                            <a href="{{ url_for('index.index') }}" class="btn btn-link">Back to Home</a>
+                            <a href="{{ url_for('index.index') }}" class="btn btn-link">{{ _("Back to Home") }}</a>
                         </div>
                     </div>
                 </div>

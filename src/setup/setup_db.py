@@ -24,6 +24,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
+from flask_babel import gettext
+
 from setup import clock
 from setup.migrations import MIGRATIONS, apply_migrations
 
@@ -67,14 +69,20 @@ def validate_year(value: Any) -> int:
     a year (query string, JSON body, or derived from a date) goes through this.
     """
     if isinstance(value, bool):
-        raise ValueError("Invalid year")
+        raise ValueError(gettext("Invalid year"))
     try:
         year = int(str(value).strip())
     except (TypeError, ValueError):
-        raise ValueError("Invalid year") from None
+        raise ValueError(gettext("Invalid year")) from None
     max_year = clock.now().year + 1
     if not MIN_YEAR <= year <= max_year:
-        raise ValueError(f"Year must be between {MIN_YEAR} and {max_year}")
+        raise ValueError(
+            gettext(
+                "Year must be between %(first)s and %(last)s",
+                first=MIN_YEAR,
+                last=max_year,
+            )
+        )
     return year
 
 
@@ -89,7 +97,7 @@ def month_filter(year: int, month: int | str, column: str = "date") -> tuple[str
     except (TypeError, ValueError):
         month_int = 0
     if not 1 <= month_int <= 12:
-        raise ValueError("Month must be between 1 and 12")
+        raise ValueError(gettext("Month must be between 1 and 12"))
     return f"strftime('%Y-%m', {column}) = ?", f"{int(year):04d}-{month_int:02d}"
 
 

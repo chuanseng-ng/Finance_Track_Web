@@ -11,6 +11,7 @@ from routes import register_blueprints
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
 from setup.auth import make_localhost_guard, require_login
+from setup.i18n import init_i18n
 
 _TEST_USER = "testuser"
 _TEST_PASS = "testpass"
@@ -355,6 +356,7 @@ def _make_csrf_app():
     app.secret_key = "test_csrf_secret"
     app.config["TESTING"] = True
     CSRFProtect(app)
+    init_i18n(app)
     register_blueprints(app)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(auth_bp)

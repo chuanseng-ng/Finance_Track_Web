@@ -1,30 +1,32 @@
 {% extends "base.html" %}
 {% set own_flashes = true %}
 {% from "_macros.html" import flash_messages %}
-{% block title %}Categories{% endblock %}
+{% block title %}{{ _("Categories") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
         {{ flash_messages() }}
 
-        <h1 class="h3">Categories</h1>
+        <h1 class="h3">{{ _("Categories") }}</h1>
         <p class="text-muted small">
+            {% trans trimmed %}
             Every category drop-down (new and edited expenses, recurring expenses and budgets)
             offers only these. Renaming one renames it on every row that uses it.
             Renaming it to another category's name <strong>merges</strong> the two: its rows
             move to that category and it leaves the list. A category can be removed only when
             no row uses it, including rows in Recently deleted; to get rid of one in use,
             merge it into another. Importing an Excel workbook adds the categories it uses.
+            {% endtrans %}
         </p>
 
         <div class="card mb-4 card-narrow">
             <div class="card-body">
-                <h2 class="h5 card-title">Add a category</h2>
+                <h2 class="h5 card-title">{{ _("Add a category") }}</h2>
                 <form method="post" action="{{ url_for('admin.categories') }}" class="d-flex gap-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <label for="new-category" class="visually-hidden">New category</label>
+                    <label for="new-category" class="visually-hidden">{{ _("New category") }}</label>
                     <input type="text" id="new-category" name="name" class="form-control"
-                           maxlength="{{ max_length }}" required placeholder="e.g. Groceries">
-                    <button type="submit" class="btn btn-success">Add</button>
+                           maxlength="{{ max_length }}" required placeholder="{{ _('e.g. Groceries') }}">
+                    <button type="submit" class="btn btn-success">{{ _("Add") }}</button>
                 </form>
             </div>
         </div>
@@ -34,10 +36,10 @@
             <table class="table table-striped table-sm align-middle ft-table">
                 <thead class="table-success">
                     <tr>
-                        <th scope="col">Category</th>
-                        <th scope="col" class="text-end">Rows</th>
-                        <th scope="col">Rename</th>
-                        <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+                        <th scope="col">{{ _("Category") }}</th>
+                        <th scope="col" class="text-end">{{ _("Rows") }}</th>
+                        <th scope="col">{{ _("Rename") }}</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">{{ _("Actions") }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,18 +51,18 @@
                             <form method="post" action="{{ url_for('admin.rename_category', category_id=c.id) }}" class="d-flex gap-2"
                                   data-ft-rename="{{ c.name }}" data-ft-uses="{{ c.uses }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <label for="rename-{{ c.id }}" class="visually-hidden">New name for {{ c.name }}</label>
+                                <label for="rename-{{ c.id }}" class="visually-hidden">{{ _('New name for %(name)s', name=c.name) }}</label>
                                 <input type="text" id="rename-{{ c.id }}" name="name" value="{{ c.name }}"
                                        class="form-control form-control-sm cell-input" maxlength="{{ max_length }}" required>
-                                <button type="submit" class="btn btn-outline-success btn-sm">Rename</button>
+                                <button type="submit" class="btn btn-outline-success btn-sm">{{ _("Rename") }}</button>
                             </form>
                         </td>
                         <td class="cell-actions">
                             <form method="post" action="{{ url_for('admin.remove_category', category_id=c.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-danger btn-sm"
-                                        {% if c.uses %}aria-describedby="in-use-{{ c.id }}"{% endif %}>Remove</button>
-                                {% if c.uses %}<span id="in-use-{{ c.id }}" class="visually-hidden">In use: merge it into another category instead.</span>{% endif %}
+                                        {% if c.uses %}aria-describedby="in-use-{{ c.id }}"{% endif %}>{{ _("Remove") }}</button>
+                                {% if c.uses %}<span id="in-use-{{ c.id }}" class="visually-hidden">{{ _("In use: merge it into another category instead.") }}</span>{% endif %}
                             </form>
                         </td>
                     </tr>
@@ -69,10 +71,10 @@
             </table>
         </div>
         {% else %}
-        <div class="alert alert-info">No categories yet. Add one above.</div>
+        <div class="alert alert-info">{{ _("No categories yet. Add one above.") }}</div>
         {% endif %}
 
-        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">Back to Admin Dashboard</a>
+        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link px-0">{{ _("Back to Admin Dashboard") }}</a>
     </main>
 {% endblock %}
 

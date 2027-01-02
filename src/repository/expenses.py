@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from flask_babel import gettext
+
 from repository import categories as category_repo
 from repository.common import (
     LIVE,
@@ -295,14 +297,16 @@ def parse_edit_fields(data: Mapping[str, Any]) -> dict[str, Any]:
     if fields is None:
         fields = {data.get("column"): data.get("value")}
     if not isinstance(fields, dict) or not fields:
-        raise InvalidEdit("Nothing to edit.")
+        raise InvalidEdit(gettext("Nothing to edit."))
     for column in fields:
         if column in _DERIVED_COLUMNS:
             raise InvalidEdit(
-                "price_sgd is derived from price and currency and cannot be edited."
+                gettext(
+                    "price_sgd is derived from price and currency and cannot be edited."
+                )
             )
         if column not in EDITABLE_COLUMNS:
-            raise InvalidEdit("Invalid column name.")
+            raise InvalidEdit(gettext("Invalid column name."))
     return dict(fields)
 
 
@@ -361,7 +365,9 @@ def edit_expense(
     if "currency" in fields:
         currency = str(fields["currency"] or "").strip()
         if not setup_stg.is_supported_currency(currency):
-            raise InvalidEdit(f"Unsupported currency code: {currency}")
+            raise InvalidEdit(
+                gettext("Unsupported currency code: %(code)s", code=currency)
+            )
         new["currency"] = currency
     if "price" in fields:
         new["price"] = _parse_price(fields["price"])
@@ -406,7 +412,7 @@ def _parse_date(value: Any) -> datetime:
     try:
         return datetime.strptime(str(value), "%Y-%m-%d")
     except (TypeError, ValueError):
-        raise InvalidEdit("Invalid date; expected YYYY-MM-DD.") from None
+        raise InvalidEdit(gettext("Invalid date; expected YYYY-MM-DD.")) from None
 
 
 def _parse_year(value: Any) -> int:
@@ -420,4 +426,6 @@ def _parse_price(value: Any) -> int:
     try:
         return to_positive_cents(value)
     except ValueError:
-        raise InvalidEdit("Price must be a number greater than zero.") from None
+        raise InvalidEdit(
+            gettext("Price must be a number greater than zero.")
+        ) from None

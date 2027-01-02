@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, request, url_for
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound, categories
 from repository import expenses as expense_repo
@@ -34,7 +35,7 @@ def _parse_date(value: Any) -> datetime:
     try:
         return datetime.strptime(str(value), "%Y-%m-%d")
     except (TypeError, ValueError):
-        raise _BadRequest("Invalid date; expected YYYY-MM-DD.") from None
+        raise _BadRequest(gettext("Invalid date; expected YYYY-MM-DD.")) from None
 
 
 def _parse_year(value: Any) -> int:
@@ -50,7 +51,9 @@ def _check_price(value: Any) -> None:
     try:
         to_positive_cents(value)
     except ValueError:
-        raise _BadRequest("Price must be a number greater than zero.") from None
+        raise _BadRequest(
+            gettext("Price must be a number greater than zero.")
+        ) from None
 
 
 @expense_bp.route("/add_expense", methods=["POST"])
@@ -58,13 +61,21 @@ def add_expense() -> ResponseReturnValue:
     """Function to add an expense to the database"""
     data: Any = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]
     if missing:
-        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+        return jsonify(
+            {"error": gettext("Missing fields: %(fields)s", fields=", ".join(missing))}
+        ), 400
 
     if not setup_stg.is_supported_currency(data["currency"]):
-        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+        return jsonify(
+            {
+                "error": gettext(
+                    "Unsupported currency code: %(code)s", code=data["currency"]
+                )
+            }
+        ), 400
 
     try:
         expense_date = _parse_date(data["date"])
@@ -88,10 +99,10 @@ def add_expense() -> ResponseReturnValue:
             currency=data["currency"],
             price_sgd=price_sgd,
         )
-        return jsonify({"message": "Expense added successfully"})
+        return jsonify({"message": gettext("Expense added successfully")})
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @expense_bp.route("/expense/<int:expense_id>/edit", methods=["POST"])
@@ -107,9 +118,9 @@ def edit_expense(expense_id: int) -> ResponseReturnValue:
     """
     data: Any = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     if not data.get("year"):
-        return jsonify({"error": "Missing year."}), 400
+        return jsonify({"error": gettext("Missing year.")}), 400
     try:
         fields = expense_repo.parse_edit_fields(data)
         year = _parse_year(data["year"])
@@ -119,14 +130,14 @@ def edit_expense(expense_id: int) -> ResponseReturnValue:
     try:
         result = expense_repo.edit_expense(year, expense_id, fields)
     except RecordNotFound:
-        return jsonify({"error": "Record not found."}), 404
+        return jsonify({"error": gettext("Record not found.")}), 404
     except InvalidEdit as exc:
         return jsonify({"error": str(exc)}), 400
     except ConversionFailed as exc:
         return jsonify({"error": str(exc)}), 502
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
     return jsonify(
         {
             "success": True,
@@ -146,17 +157,17 @@ def delete_expense(expense_id: int) -> ResponseReturnValue:
     """
     data: Any = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     year = data.get("year")
     if not year:
-        return jsonify({"error": "Missing year."}), 400
+        return jsonify({"error": gettext("Missing year.")}), 400
     try:
         year_int = _parse_year(year)
     except _BadRequest as exc:
         return jsonify({"error": str(exc)}), 400
     try:
         if not expense_repo.delete_expense(year_int, expense_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify(
             {
                 "success": True,
@@ -169,7 +180,7 @@ def delete_expense(expense_id: int) -> ResponseReturnValue:
         )
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @expense_bp.route("/expense/<int:expense_id>/restore", methods=["POST"])
@@ -177,8 +188,8 @@ def restore_expense(expense_id: int) -> ResponseReturnValue:
     """Undo a delete: make a soft-deleted expense live again."""
     try:
         if not trash_repo.restore("expense", expense_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True, "id": expense_id, "type": "expense"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500

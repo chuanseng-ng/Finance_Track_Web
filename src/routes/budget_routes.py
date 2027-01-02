@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, ngettext
 
 from repository import budgets as budget_repo
 from repository import categories
@@ -17,6 +18,7 @@ from repository import recurring as recurring_repo
 from repository import trash as trash_repo
 from routes.errors import error_page
 from setup import clock
+from setup.i18n import month_year
 from setup.money import to_positive_cents
 from setup.setup_db import MIN_YEAR, validate_year
 
@@ -29,8 +31,14 @@ def carry_over_budgets(year: int) -> None:
     """Start a new year with last year's budgets, and say so (once)."""
     if copied := budget_repo.carry_over(year):
         flash(
-            f"Carried {copied} budget{'' if copied == 1 else 's'} over from "
-            f"{year - 1}. You can change them on the Budgets page.",
+            ngettext(
+                "Carried %(num)s budget over from %(year)s. "
+                "You can change them on the Budgets page.",
+                "Carried %(num)s budgets over from %(year)s. "
+                "You can change them on the Budgets page.",
+                copied,
+                year=year - 1,
+            ),
             "info",
         )
 
@@ -47,7 +55,7 @@ def budgets_list() -> ResponseReturnValue:
     try:
         year_int = validate_year(year)
     except ValueError:
-        flash("Invalid year.", "danger")
+        flash(gettext("Invalid year."), "danger")
         return redirect(url_for("budget.budgets_list"))
     if year_int == today.year:
         month = today.month
@@ -64,7 +72,7 @@ def budgets_list() -> ResponseReturnValue:
             "budgets.html",
             budgets=budget_repo.progress(budgets, spent),
             year=year_int,
-            month_label=date(year_int, month, 1).strftime("%B %Y"),
+            month_label=month_year(date(year_int, month, 1)),
             prev_year=year_int - 1 if year_int > MIN_YEAR else None,
             next_year=year_int + 1 if year_int <= today.year else None,
         )
@@ -78,19 +86,23 @@ def upsert_budget() -> ResponseReturnValue:
     """Create or update a category budget (upsert by category)."""
     data: Any = request.get_json(silent=True)
     if data is None:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     category = str(data.get("category") or "").strip()
     monthly_amount = data.get("monthly_amount")
     year = data.get("year")
     if not category or monthly_amount is None or not year:
         return jsonify(
-            {"error": "Missing required fields: category, monthly_amount, year"}
+            {
+                "error": gettext(
+                    "Missing required fields: category, monthly_amount, year"
+                )
+            }
         ), 400
     try:
         to_positive_cents(monthly_amount)
     except ValueError:
         return jsonify(
-            {"error": "monthly_amount must be a number greater than zero."}
+            {"error": gettext("The monthly amount must be a number greater than zero.")}
         ), 400
     try:
         year_int = validate_year(year)
@@ -102,7 +114,7 @@ def upsert_budget() -> ResponseReturnValue:
         return jsonify({"success": True})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @budget_bp.route("/budgets/<int:budget_id>/delete", methods=["POST"])
@@ -110,17 +122,17 @@ def delete_budget(budget_id: int) -> ResponseReturnValue:
     """Soft-delete a budget (undo with ``/budgets/<id>/restore``)."""
     data: Any = request.get_json(silent=True)
     if data is None:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     year = data.get("year")
     if not year:
-        return jsonify({"error": "Missing year."}), 400
+        return jsonify({"error": gettext("Missing year.")}), 400
     try:
         year_int = validate_year(year)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     try:
         if not budget_repo.delete_budget(year_int, budget_id):
-            return jsonify({"error": "Budget not found."}), 404
+            return jsonify({"error": gettext("Budget not found.")}), 404
         return jsonify(
             {
                 "success": True,
@@ -131,7 +143,7 @@ def delete_budget(budget_id: int) -> ResponseReturnValue:
         )
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @budget_bp.route("/budgets/<int:budget_id>/restore", methods=["POST"])
@@ -139,8 +151,8 @@ def restore_budget(budget_id: int) -> ResponseReturnValue:
     """Undo a delete: make a soft-deleted budget live again."""
     try:
         if not trash_repo.restore("budget", budget_id):
-            return jsonify({"error": "Budget not found."}), 404
+            return jsonify({"error": gettext("Budget not found.")}), 404
         return jsonify({"success": True, "id": budget_id, "type": "budget"})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500

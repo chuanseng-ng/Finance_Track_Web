@@ -27,6 +27,7 @@ from flask import (
     url_for,
 )
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, ngettext
 
 from db_import.db_import import (
     BlankPrice,
@@ -52,6 +53,7 @@ from setup.charts import (
     figure_html,
 )
 from setup.home_currency import home_currency
+from setup.i18n import month_year
 from setup.money import to_cents
 from setup.notify import send_budget_alert_email
 from setup.setup_db import db_path, month_filter, validate_year
@@ -71,7 +73,7 @@ def index() -> ResponseReturnValue:
     today = clock.now()
     viewed = _parse_month(request.args.get("month"), today)
     if viewed is None:
-        flash("Invalid month; showing this month.", "warning")
+        flash(gettext("Invalid month; showing this month."), "warning")
         return redirect(url_for("index.index"))
     try:
         current_year = viewed.year
@@ -117,8 +119,12 @@ def index() -> ResponseReturnValue:
                 ],
             }
             for label, total, cur_rows in (
-                ("Everyday expenses", month_spend, expense_currency_rows),
-                ("Recurring (this month)", month_recur_spend, recur_currency_rows),
+                (gettext("Everyday expenses"), month_spend, expense_currency_rows),
+                (
+                    gettext("Recurring (this month)"),
+                    month_recur_spend,
+                    recur_currency_rows,
+                ),
             )
             if total or cur_rows
         ]
@@ -158,7 +164,7 @@ def index() -> ResponseReturnValue:
             # carry only their share.
             fig.update_traces(textinfo="percent")
             category_chart_html = figure_html(
-                fig, modebar=False, alt="Donut chart of spending by category."
+                fig, modebar=False, alt=gettext("Donut chart of spending by category.")
             )
         else:
             category_chart_html = None
@@ -217,7 +223,7 @@ def index() -> ResponseReturnValue:
             recent_total=len(recent_rows),
             home_currency_open=system_repo.home_currency_open(),
             viewed_month=viewed,
-            month_label=viewed.strftime("%B %Y"),
+            month_label=month_year(viewed),
             is_this_month=is_this_month,
             prev_month=_month_key(prev_month) if _month_ok(prev_month) else None,
             next_month=None if is_this_month else _month_key(next_month),
@@ -306,7 +312,9 @@ def request_too_large(_err: Exception) -> ResponseReturnValue:
     """Friendly response when an upload exceeds MAX_CONTENT_LENGTH."""
     limit = current_app.config.get("MAX_CONTENT_LENGTH") or MAX_UPLOAD_BYTES
     if request.endpoint != "index.upload_excel":
-        return f"Request too large (limit {limit // (1024 * 1024)} MB).", 413
+        return gettext(
+            "Request too large (limit %(size)s MB).", size=limit // (1024 * 1024)
+        ), 413
     return (
         render_template(
             "upload_excel.html", max_mb=limit // (1024 * 1024), too_large=True
@@ -374,10 +382,10 @@ def _entered_prices(
         values.append(value)
         try:
             if to_cents(value) < 0:
-                errors[index] = "Enter the amount as a positive number."
+                errors[index] = gettext("Enter the amount as a positive number.")
                 continue
         except ValueError:
-            errors[index] = "Enter a price, e.g. 12.50."
+            errors[index] = gettext("Enter a price, e.g. 12.50.")
             continue
         overrides[(row.sheet, row.row)] = value
     return overrides, errors, values
@@ -385,8 +393,14 @@ def _entered_prices(
 
 def _import_summary(added: int) -> str:
     if not added:
-        return "Workbook read: every row was already here, so nothing was added."
-    return f"Workbook imported: {added} new {'entry' if added == 1 else 'entries'}."
+        return gettext(
+            "Workbook read: every row was already here, so nothing was added."
+        )
+    return ngettext(
+        "Workbook imported: %(num)s new entry.",
+        "Workbook imported: %(num)s new entries.",
+        added,
+    )
 
 
 @index_bp.route("/upload_excel", methods=["GET", "POST"])
@@ -394,7 +408,7 @@ def upload_excel() -> ResponseReturnValue:
     """Upload an .xlsx workbook (admin only) and import it into the DB."""
     if not session.get("admin_logged_in"):
         return admin_login_redirect(
-            "Please log in as admin to import Excel data.",
+            gettext("Please log in as admin to import Excel data."),
             url_for("index.upload_excel"),
         )
 
@@ -405,11 +419,11 @@ def upload_excel() -> ResponseReturnValue:
         upload = request.files.get("excel_file")
 
         if upload is None or not upload.filename:
-            flash("Please choose an .xlsx file.", "warning")
+            flash(gettext("Please choose an .xlsx file."), "warning")
             return redirect(url_for("index.upload_excel"))
 
         if not upload.filename.lower().endswith(".xlsx"):
-            flash("Only .xlsx files are supported.", "warning")
+            flash(gettext("Only .xlsx files are supported."), "warning")
             return redirect(url_for("index.upload_excel"))
 
         # Parse from memory only; the uploaded bytes never touch a server path.
@@ -420,7 +434,9 @@ def upload_excel() -> ResponseReturnValue:
                 413,
             )
         if not content.startswith(_XLSX_MAGIC):
-            flash("The uploaded file is not a valid .xlsx workbook.", "warning")
+            flash(
+                gettext("The uploaded file is not a valid .xlsx workbook."), "warning"
+            )
             return redirect(url_for("index.upload_excel"))
 
         try:
@@ -432,7 +448,10 @@ def upload_excel() -> ResponseReturnValue:
         except _IMPORT_ERRORS:
             logger.exception("Excel import failed")
             flash(
-                "Import failed: the workbook could not be read. No rows were imported.",
+                gettext(
+                    "Import failed: the workbook could not be read. "
+                    "No rows were imported."
+                ),
                 "danger",
             )
             return redirect(url_for("index.upload_excel"))
@@ -450,12 +469,15 @@ def upload_excel_fix() -> ResponseReturnValue:
         # POST-only: come back to the upload page (the held file is gone,
         # as logging in starts a fresh session).
         return admin_login_redirect(
-            "Please log in as admin to import Excel data.",
+            gettext("Please log in as admin to import Excel data."),
             url_for("index.upload_excel"),
         )
     path = _pending_path(session.get(_PENDING_KEY))
     if path is None:
-        flash("That upload has expired. Please upload the workbook again.", "warning")
+        flash(
+            gettext("That upload has expired. Please upload the workbook again."),
+            "warning",
+        )
         return redirect(url_for("index.upload_excel"))
 
     content = path.read_bytes()
@@ -475,14 +497,22 @@ def upload_excel_fix() -> ResponseReturnValue:
         logger.exception("Excel import failed")
         _discard_pending()
         flash(
-            "Import failed: the workbook could not be read. No rows were imported.",
+            gettext(
+                "Import failed: the workbook could not be read. No rows were imported."
+            ),
             "danger",
         )
         return redirect(url_for("index.upload_excel"))
 
     _discard_pending()
     flash(
-        f"{_import_summary(added)} Used the {len(overrides)} price(s) you entered.",
+        _import_summary(added)
+        + " "
+        + ngettext(
+            "Used the %(num)s price you entered.",
+            "Used the %(num)s prices you entered.",
+            len(overrides),
+        ),
         "success",
     )
     return redirect(url_for("index.upload_excel"))
@@ -495,11 +525,11 @@ def upload_excel_cancel() -> ResponseReturnValue:
         # POST-only: come back to the upload page (the held file is gone,
         # as logging in starts a fresh session).
         return admin_login_redirect(
-            "Please log in as admin to import Excel data.",
+            gettext("Please log in as admin to import Excel data."),
             url_for("index.upload_excel"),
         )
     _discard_pending()
-    flash("Import cancelled. Nothing was imported.", "info")
+    flash(gettext("Import cancelled. Nothing was imported."), "info")
     return redirect(url_for("index.upload_excel"))
 
 
@@ -520,7 +550,7 @@ def expenses_list() -> ResponseReturnValue:
         if month:
             month_filter(year_int, month)  # validates 1-12
     except (TypeError, ValueError):
-        flash("Invalid year or month.", "danger")
+        flash(gettext("Invalid year or month."), "danger")
         return redirect(url_for("index.expenses_list"))
 
     per_page = 20

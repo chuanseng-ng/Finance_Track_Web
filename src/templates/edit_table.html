@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Edit Table{% endblock %}
+{% block title %}{{ _("Edit Table") }}{% endblock %}
 
 {% block head_extra %}
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
@@ -12,8 +12,8 @@
             <div class="col-12">
                 <div class="card shadow-sm">
                     <div class="card-body">
-                        <h1 class="h2 card-title text-center mb-3">Edit Table for Year {{ year }}</h1>
-                        <p class="text-center">Showing records from <strong>{{ start_date }}</strong> to <strong>{{ end_date }}</strong></p>
+                        <h1 class="h2 card-title text-center mb-3">{{ _('Edit Table for Year %(year)s', year=year) }}</h1>
+                        <p class="text-center">{% trans start=start_date, end=end_date %}Showing records from <strong>{{ start }}</strong> to <strong>{{ end }}</strong>{% endtrans %}</p>
                         <div class="table-responsive">
                             {#- Column alignment, as on the other lists: numbers right-aligned in tabular
                                 figures, dates and codes on one line. -#}
@@ -26,7 +26,7 @@
                                         {% for column in columns %}
                                         <th{% if column in num_cols %} class="text-end"{% endif %}>{{ 'price_' ~ home_currency()|lower if column == 'price_sgd' else column }}</th>
                                         {% endfor %}
-                                        <th class="text-end">Actions</th>
+                                        <th class="text-end">{{ _("Actions") }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -43,7 +43,7 @@
                                         {% endif %}
                                         {% endfor %}
                                         <td class="cell-actions">
-                                            <button class="btn btn-success btn-sm save-btn" data-id="{{ row[0] }}">Save</button>
+                                            <button class="btn btn-success btn-sm save-btn" data-id="{{ row[0] }}">{{ _("Save") }}</button>
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -51,8 +51,8 @@
                             </table>
                         </div>
                         <div class="text-center mt-3">
-                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-outline-secondary">Back to Date Range</a>
-                            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link">Back to Dashboard</a>
+                            <a href="{{ url_for('admin.edit_table') }}" class="btn btn-outline-secondary">{{ _("Back to Date Range") }}</a>
+                            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link">{{ _("Back to Dashboard") }}</a>
                         </div>
                     </div>
                 </div>

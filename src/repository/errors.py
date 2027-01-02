@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from flask_babel import gettext
+
 
 class RecordNotFound(LookupError):
     """The row does not exist, or is not in the given year (404)."""
@@ -16,7 +18,10 @@ class ConversionFailed(RuntimeError):
 
     def __init__(self, currency: str) -> None:
         super().__init__(
-            f"Currency conversion failed for '{currency}'. "
-            "Check the currency code or try again later."
+            gettext(
+                "Currency conversion failed for '%(code)s'. "
+                "Check the currency code or try again later.",
+                code=currency,
+            )
         )
         self.currency = currency

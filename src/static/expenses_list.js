@@ -4,6 +4,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     // POST helper: returns the parsed JSON reply. A network failure or a
     // non-JSON body (e.g. a proxy error page) becomes an {error} object so the
     // caller always has a message to show instead of an unhandled rejection.
@@ -12,12 +14,12 @@
         try {
             resp = await fetch(url, init);
         } catch (e) {
-            return {error: 'Network error: could not reach the server.'};
+            return {error: t('Network error: could not reach the server.')};
         }
         try {
             return (await resp.json()) || {};
         } catch (e) {
-            return {error: 'Request failed (HTTP ' + resp.status + ').'};
+            return {error: t('Request failed (HTTP {status}).', {status: resp.status})};
         }
     }
 
@@ -79,7 +81,7 @@
             body: JSON.stringify({fields: fields, year: parseInt(year, 10)})
         });
         if (!data.success) {
-            errEl.textContent = data.error || 'Save failed.';
+            errEl.textContent = data.error || t('Save failed.');
             errEl.classList.remove('d-none');
             return;
         }

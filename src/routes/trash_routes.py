@@ -7,6 +7,8 @@ import sqlite3
 
 from flask import Blueprint, jsonify, render_template, url_for
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, lazy_gettext
+from flask_babel.speaklater import LazyString
 
 from repository import trash as trash_repo
 from repository.common import deleted_at_iso
@@ -16,10 +18,10 @@ trash_bp = Blueprint("trash", __name__)
 
 logger = logging.getLogger(__name__)
 
-KIND_LABELS: dict[str, str] = {
-    "expense": "Expense",
-    "recurring": "Recurring",
-    "budget": "Budget",
+KIND_LABELS: dict[str, LazyString] = {
+    "expense": lazy_gettext("Expense"),
+    "recurring": lazy_gettext("Recurring"),
+    "budget": lazy_gettext("Budget"),
 }
 
 
@@ -81,11 +83,11 @@ def deleted_list() -> ResponseReturnValue:
 def purge_item(kind: str, item_id: int) -> ResponseReturnValue:
     """Permanently delete one soft-deleted row (live rows are never touched)."""
     if kind not in trash_repo.KINDS:
-        return jsonify({"error": "Unknown item type."}), 404
+        return jsonify({"error": gettext("Unknown item type.")}), 404
     try:
         if not trash_repo.purge(kind, item_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True, "id": item_id, "type": kind})
     except sqlite3.DatabaseError:
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500

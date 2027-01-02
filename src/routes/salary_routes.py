@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, render_template, request
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, lazy_gettext
 
 from repository import ConversionFailed, InvalidEdit
 from repository import salary as salary_repo
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 _REQUIRED_FIELDS = ["start_date", "amount", "currency"]
 
-_AMOUNT_ERROR = "Amount must be a number greater than zero."
+_AMOUNT_ERROR = lazy_gettext("Amount must be a number greater than zero.")
 
 
 @salary_bp.route("/add_salary", methods=["POST"])
@@ -31,18 +32,26 @@ def add_salary() -> ResponseReturnValue:
     """Function to add a salary to the database"""
     data: Any = request.get_json(silent=True)
     if not data:
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     missing = [f for f in _REQUIRED_FIELDS if f not in data]
     if missing:
-        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+        return jsonify(
+            {"error": gettext("Missing fields: %(fields)s", fields=", ".join(missing))}
+        ), 400
 
     if not setup_stg.is_supported_currency(data["currency"]):
-        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+        return jsonify(
+            {
+                "error": gettext(
+                    "Unsupported currency code: %(code)s", code=data["currency"]
+                )
+            }
+        ), 400
 
     try:
         start = datetime.strptime(str(data["start_date"]), "%Y-%m-%d")
     except ValueError:
-        return jsonify({"error": "Invalid date; expected YYYY-MM-DD."}), 400
+        return jsonify({"error": gettext("Invalid date; expected YYYY-MM-DD.")}), 400
     try:
         validate_year(start.year)
     except ValueError as exc:
@@ -50,7 +59,7 @@ def add_salary() -> ResponseReturnValue:
     try:
         to_positive_cents(data["amount"])
     except ValueError:
-        return jsonify({"error": _AMOUNT_ERROR}), 400
+        return jsonify({"error": str(_AMOUNT_ERROR)}), 400
     employer = str(data.get("employer") or "").strip()
     try:
         check_text_length(employer=employer)
@@ -68,13 +77,13 @@ def add_salary() -> ResponseReturnValue:
             currency=data["currency"],
             employer=employer,
         )
-        return jsonify({"message": "Salary added successfully"})
+        return jsonify({"message": gettext("Salary added successfully")})
 
     except InvalidEdit as exc:
         return jsonify({"error": str(exc)}), 400
     except (KeyError, ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @salary_bp.route("/income", methods=["GET"])
@@ -97,16 +106,24 @@ def edit_salary(salary_id: int) -> ResponseReturnValue:
     """
     data: Any = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"error": "Request body must be JSON"}), 400
+        return jsonify({"error": gettext("Request body must be JSON")}), 400
     missing = [f for f in ("amount", "currency") if f not in data]
     if missing:
-        return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
+        return jsonify(
+            {"error": gettext("Missing fields: %(fields)s", fields=", ".join(missing))}
+        ), 400
     if not setup_stg.is_supported_currency(data["currency"]):
-        return jsonify({"error": f"Unsupported currency code: {data['currency']}"}), 400
+        return jsonify(
+            {
+                "error": gettext(
+                    "Unsupported currency code: %(code)s", code=data["currency"]
+                )
+            }
+        ), 400
     try:
         to_positive_cents(data["amount"])
     except ValueError:
-        return jsonify({"error": _AMOUNT_ERROR}), 400
+        return jsonify({"error": str(_AMOUNT_ERROR)}), 400
     employer = str(data.get("employer") or "").strip()
     try:
         check_text_length(employer=employer)
@@ -124,11 +141,11 @@ def edit_salary(salary_id: int) -> ResponseReturnValue:
             currency=data["currency"],
             employer=employer,
         ):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True, "id": salary_id})
     except (ValueError, TypeError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500
 
 
 @salary_bp.route("/salary/<int:salary_id>/delete", methods=["POST"])
@@ -136,8 +153,8 @@ def delete_salary(salary_id: int) -> ResponseReturnValue:
     """Permanently delete a salary; the one before it takes over its dates."""
     try:
         if not salary_repo.delete_salary(salary_id):
-            return jsonify({"error": "Record not found."}), 404
+            return jsonify({"error": gettext("Record not found.")}), 404
         return jsonify({"success": True, "id": salary_id})
     except (ValueError, sqlite3.DatabaseError):
         logger.exception("Exception occurred")
-        return jsonify({"error": "An internal error has occurred!"}), 500
+        return jsonify({"error": gettext("An internal error has occurred!")}), 500

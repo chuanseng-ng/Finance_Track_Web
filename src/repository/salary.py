@@ -7,6 +7,8 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from flask_babel import gettext
+
 from repository.common import Money, active_rows, year_of
 from repository.errors import InvalidEdit
 from setup import clock
@@ -65,7 +67,9 @@ def add_salary(
         if cur.execute(
             "SELECT 1 FROM salary WHERE start_date = ?", (start_date,)
         ).fetchone():
-            raise InvalidEdit("A salary already starts on that date. Edit it instead.")
+            raise InvalidEdit(
+                gettext("A salary already starts on that date. Edit it instead.")
+            )
         cur.execute(
             "UPDATE salary SET end_date = ? "
             "WHERE start_date < ? AND (end_date = '' OR end_date >= ?)",
