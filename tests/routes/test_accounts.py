@@ -8,6 +8,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from repository import accounts
+from tests.db_import.test_db_import import mock_excel_file  # noqa: F401
 from tests.routes.conftest import seed_budget, seed_expense, seed_recurring, seed_salary
 from tests.routes.test_accessibility import PAGES, _Page
 from tests.setup.test_i18n import _Marking, _Unmarked
@@ -15,6 +16,7 @@ from tests.setup.test_i18n import _Marking, _Unmarked
 ADMIN = ("boss", "boss-password")
 PASSWORD = "long-enough"
 SECRET = "Admin-only-item"
+SETTINGS = "/account/settings"
 
 
 def _quick_hash(password):
@@ -129,9 +131,7 @@ def test_an_account_has_no_admin_access(ana):
     for path in (
         "/admin/dashboard",
         "/admin/accounts",
-        "/admin/categories",
         "/admin/edit_table",
-        "/upload_excel",
     ):
         resp = ana.get(path)
         assert resp.status_code == 302 and "/admin/login" in resp.location, path
@@ -139,7 +139,7 @@ def test_an_account_has_no_admin_access(ana):
         assert "/admin/login" in ana.post(path, data={"username": "x"}).location
 
 
-def test_an_accounts_alerts_are_not_mailed_to_the_admin(ana):
+def test_an_accounts_alerts_go_only_to_its_own_address(ana):
     today = date.today()
     budget = {"category": "Food", "monthly_amount": 10, "year": today.year}
     assert ana.post("/budgets", json=budget).status_code in (200, 201)
@@ -154,12 +154,61 @@ def test_an_accounts_alerts_are_not_mailed_to_the_admin(ana):
             "currency": "SGD",
         },
     )
+    config = {"smtp_host": "mail.test", "alert_email_to": "admin@example.com"}
     with (
-        patch("routes.index_routes.get_smtp_config", return_value={"host": "h"}),
-        patch("routes.index_routes.send_budget_alert_email") as send,
+        patch("setup.setup_stg._load_config", return_value=config),
+        patch("setup.notify._open_secure_connection") as connect,
     ):
         assert "alert-danger" in ana.get("/").get_data(as_text=True)
-    send.assert_not_called()
+        connect.assert_not_called()
+
+        for bad in ("nope", "a@b.com, c@d.com", "a@b.com\nBcc: c@d.com", "<a@b.com>"):
+            resp = ana.post(SETTINGS, data={"email": bad}, follow_redirects=True)
+            assert "Enter one email address" in resp.get_data(as_text=True), bad
+        ana.get("/")
+        connect.assert_not_called()
+
+        ana.post(SETTINGS, data={"email": " ana@example.com "})
+        assert "ana@example.com" in ana.get(SETTINGS).get_data(as_text=True)
+        ana.get("/")
+        send = connect.return_value.__enter__.return_value.send_message
+        (message,) = send.call_args.args
+        assert message["To"] == "ana@example.com"
+        assert "admin@example.com" not in str(message)
+
+
+def test_an_account_manages_its_own_categories_and_currency(owner, ana, tmp_db_dir):
+    page = "/admin/categories"
+    ana.post(page, data={"name": "Ana-category"})
+    assert "Ana-category" in ana.get(page).get_data(as_text=True)
+    assert "Ana-category" not in owner.get(page).get_data(as_text=True)
+    resp = ana.post("/admin/home_currency", data={"currency": "EUR"})
+    assert resp.location == SETTINGS
+    assert "<strong>EUR</strong>" in ana.get("/").get_data(as_text=True)
+    assert "777.77" in owner.get("/expenses?year=2025").get_data(as_text=True)
+    with sqlite3.connect(tmp_db_dir / "finance.db") as conn:
+        sql = "SELECT value FROM schema_meta WHERE key = 'home_currency'"
+        assert conn.execute(sql).fetchone() is None
+
+
+def test_an_account_imports_excel_into_its_own_data(
+    ana,
+    tmp_db_dir,
+    mock_excel_file,  # noqa: F811
+):
+    with mock_excel_file.open("rb") as book:
+        ana.post("/upload_excel", data={"excel_file": (book, "book.xlsx")})
+    assert "Groceries" in ana.get("/expenses?year=2023").get_data(as_text=True)
+    assert _rows(tmp_db_dir / "finance.db") == [[], [], [], []]
+
+
+def test_the_everyday_login_still_cannot_manage_the_shared_data(app):
+    client, _ = _login(app, "everyday", "everyday-password")
+    for path in ("/admin/categories", "/upload_excel"):
+        assert "/admin/login" in client.get(path).location
+    resp = client.post("/admin/home_currency", data={"currency": "EUR"})
+    assert "/admin/login" in resp.location
+    assert client.get(SETTINGS).status_code == 404
 
 
 def test_admin_adds_resets_and_turns_off(app, admin_client):
@@ -244,12 +293,15 @@ def test_switching_login_switches_data(app, ana, owner):
     assert ana.get("/admin/dashboard").status_code == 302
 
 
-def test_password_page_is_labelled_and_translatable(ana, monkeypatch):
-    html = ana.get("/account/password").get_data(as_text=True)
+@pytest.mark.parametrize("path", ["/account/password", SETTINGS, "/admin/categories"])
+def test_account_pages_are_labelled_and_translatable(ana, monkeypatch, path):
+    config = {"smtp_host": "mail.test"}
+    monkeypatch.setattr("setup.setup_stg._load_config", lambda: config)
+    html = ana.get(path).get_data(as_text=True)
     page = _Page(html)
     assert page.h1 == 1
-    assert all(f.get("id") in page.labels for f in page.fields)
+    assert all(f.get("id") in page.labels or f.get("aria-label") for f in page.fields)
     monkeypatch.setattr("flask_babel.Domain.get_translations", lambda self: _Marking())
-    html = ana.get("/account/password").get_data(as_text=True)
+    html = ana.get(path).get_data(as_text=True)
     # The person's own name is data, not text to translate.
     assert _Unmarked(html.replace("Ana", "")).found == []

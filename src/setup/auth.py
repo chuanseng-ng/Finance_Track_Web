@@ -117,6 +117,15 @@ SESSION_ENDED = lazy_gettext(
 )
 
 
+def manages_data() -> bool:
+    """True when this login may change the categories, home currency and imports.
+
+    An account manages its own data; the shared data is the admin's to manage,
+    not the everyday login's.
+    """
+    return "account_id" in session or bool(session.get("admin_logged_in"))
+
+
 def wants_json() -> bool:
     """True for the pages' own fetch calls, which read a JSON reply."""
     return request.is_json or request.headers.get("X-CSRFToken") is not None

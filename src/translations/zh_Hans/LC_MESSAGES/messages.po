@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Finance Track Web 1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 09:23+0800\n"
+"POT-Creation-Date: 2027-01-02 09:28+0800\n"
 "PO-Revision-Date: 2027-01-02 08:39+0800\n"
 "Last-Translator: \n"
 "Language: zh_Hans\n"
@@ -104,6 +104,9 @@ msgstr "已有从该日期开始的工资，请直接修改那一条。"
 
 msgid "The home currency is locked because amounts are already saved."
 msgstr "已有保存的金额，本位币已锁定。"
+
+msgid "Enter one email address, such as name@example.com."
+msgstr "请输入一个邮箱地址，例如 name@example.com。"
 
 msgid "Too many failed login attempts. Try again later."
 msgstr "登录失败次数过多，请稍后再试。"
@@ -216,6 +219,9 @@ msgid ""
 msgstr ""
 "会话已过期，或浏览器没有发送本应用的 Cookie。请重新加载页面后再试。如果问题持续出现，请允许此网站使用 Cookie，并设置固定的 "
 "FLASK_SECRET_KEY（随机密钥会在每次重启时改变）。"
+
+msgid "Settings saved."
+msgstr "设置已保存。"
 
 msgid "Too many failed attempts. Try again later."
 msgstr "失败次数过多，请稍后再试。"
@@ -578,6 +584,20 @@ msgstr "年份必须在 %(first)s 至 %(last)s 之间"
 msgid "Month must be between 1 and 12"
 msgstr "月份必须在 1 至 12 之间"
 
+msgid "Home currency"
+msgstr "本位币"
+
+msgid ""
+"Totals, budgets and charts are counted in this currency. Choose it before"
+" adding any amounts: it is locked from the first one."
+msgstr "合计、预算和图表均以此货币计算。请在添加金额之前选择：保存第一笔金额后即锁定。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "(locked, because amounts are already saved)"
+msgstr "（已锁定，因为已有保存的金额）"
+
 #, python-format
 msgid "%(currency)s %(spent)s of %(budget)s (%(percent)s%%)"
 msgstr "%(currency)s %(spent)s / %(budget)s（%(percent)s%%）"
@@ -590,6 +610,9 @@ msgstr "选择类别"
 
 msgid "No categories yet"
 msgstr "暂无类别"
+
+msgid "Add categories"
+msgstr "添加类别"
 
 #, python-format
 msgid ""
@@ -625,6 +648,31 @@ msgstr "至少 %(count)s 个字符。"
 
 msgid "New password again"
 msgstr "再次输入新密码"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Categories"
+msgstr "类别"
+
+msgid "Import Excel"
+msgstr "导入 Excel"
+
+msgid "Budget alerts by email"
+msgstr "预算提醒邮件"
+
+msgid "Email address"
+msgstr "邮箱地址"
+
+msgid ""
+"You get one email per category each month, when you open the dashboard. "
+"Leave empty for no emails."
+msgstr "您打开总览时，每个类别每月最多发送一封邮件。留空则不发送。"
+
+msgid ""
+"This server is not set up to send email. Alerts still show on the "
+"dashboard."
+msgstr "此服务器未设置邮件发送。提醒仍会显示在总览中。"
 
 msgid "Accounts"
 msgstr "账户"
@@ -679,9 +727,6 @@ msgstr "暂无账户，请在上方添加。"
 msgid "Back to Admin Dashboard"
 msgstr "返回管理后台"
 
-msgid "Categories"
-msgstr "类别"
-
 msgid ""
 "Every category drop-down (new and edited expenses, recurring expenses and"
 " budgets) offers only these. Renaming one renames it on every row that "
@@ -724,6 +769,9 @@ msgstr "正在使用：请改为并入其他类别。"
 
 msgid "No categories yet. Add one above."
 msgstr "暂无类别，请在上方添加。"
+
+msgid "Back to Settings"
+msgstr "返回设置"
 
 msgid "Admin Dashboard"
 msgstr "管理后台"
@@ -786,25 +834,8 @@ msgstr "工具"
 msgid "Edit Transactions Table"
 msgstr "编辑交易表"
 
-msgid "Import Excel"
-msgstr "导入 Excel"
-
 msgid "Admin logout"
 msgstr "退出管理"
-
-msgid "Home currency"
-msgstr "本位币"
-
-msgid ""
-"Totals, budgets and charts are counted in this currency. Choose it before"
-" adding any amounts: it is locked from the first one."
-msgstr "合计、预算和图表均以此货币计算。请在添加金额之前选择：保存第一笔金额后即锁定。"
-
-msgid "Save"
-msgstr "保存"
-
-msgid "(locked, because amounts are already saved)"
-msgstr "（已锁定，因为已有保存的金额）"
 
 msgid "Backups"
 msgstr "备份"
@@ -1210,6 +1241,16 @@ msgstr "下个月"
 
 msgid "Back to this month"
 msgstr "返回本月"
+
+#, python-format
+msgid ""
+"Totals are counted in <strong>%(currency)s</strong>. To use another "
+"currency, <a href=\"%(url)s#home-currency\" class=\"alert-link\">choose "
+"it in Settings</a> before you add your first amount. It cannot be changed"
+" afterwards."
+msgstr ""
+"合计以 <strong>%(currency)s</strong> 计算。如需使用其他货币，请在添加第一笔金额之前<a "
+"href=\"%(url)s#home-currency\" class=\"alert-link\">到“设置”中选择</a>，之后无法更改。"
 
 #, python-format
 msgid ""

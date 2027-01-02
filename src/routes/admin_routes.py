@@ -28,7 +28,7 @@ from repository import categories as category_repo
 from repository import expenses as expense_repo
 from repository import system as system_repo
 from repository.common import deleted_at_iso
-from setup.auth import usernames_match
+from setup.auth import manages_data, usernames_match
 from setup.config import (
     admin_env_key,
     app_env_key,
@@ -280,21 +280,22 @@ def dashboard() -> ResponseReturnValue:
 @admin_bp.route("/home_currency", methods=["POST"])
 def set_home_currency() -> ResponseReturnValue:
     """Choose the home currency, while no amounts are saved."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         return admin_login_redirect(
             gettext("Please log in as admin to set the home currency.")
         )
+    page = url_for("auth.settings" if "account_id" in session else "admin.dashboard")
     code = request.form.get("currency", "").strip().upper()
     if not is_supported_currency(code):
         flash(gettext("Choose a currency from the list."), "danger")
-        return redirect(url_for("admin.dashboard"))
+        return redirect(page)
     try:
         system_repo.set_home_currency(code)
     except InvalidEdit as exc:
         flash(str(exc), "danger")
     else:
         flash(gettext("The home currency is now %(code)s.", code=code), "success")
-    return redirect(url_for("admin.dashboard"))
+    return redirect(page)
 
 
 @admin_bp.route("/accounts", methods=["GET", "POST"])
@@ -387,7 +388,7 @@ def human_size(n: int) -> str:
 @admin_bp.route("/categories", methods=["GET", "POST"])
 def categories() -> ResponseReturnValue:
     """The category list behind every category drop-down: view and add."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         return admin_login_redirect(
             gettext("Please log in as admin to manage categories.")
         )
@@ -409,7 +410,7 @@ def categories() -> ResponseReturnValue:
 @admin_bp.route("/categories/<int:category_id>/rename", methods=["POST"])
 def rename_category(category_id: int) -> ResponseReturnValue:
     """Rename a category (merging it into a listed one of that name) and its rows."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         return admin_login_redirect(
             gettext("Please log in as admin to manage categories."),
             url_for("admin.categories"),
@@ -452,7 +453,7 @@ def _renamed_message(done: category_repo.Renamed) -> str:
 @admin_bp.route("/categories/<int:category_id>/remove", methods=["POST"])
 def remove_category(category_id: int) -> ResponseReturnValue:
     """Remove a category that no row uses."""
-    if not session.get("admin_logged_in"):
+    if not manages_data():
         return admin_login_redirect(
             gettext("Please log in as admin to manage categories."),
             url_for("admin.categories"),
