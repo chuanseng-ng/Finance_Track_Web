@@ -118,9 +118,13 @@ person out everywhere. Turning an account off keeps its data.
 Each account's data is a separate database file, `users/<id>/finance.db` in the data
 directory, so the app never shows one person's rows to another, the admin included.
 The files are not encrypted: whoever can read the data directory can read them. There
-is no reset by email; the admin sets a new password. Accounts cannot open the admin
-pages, and their budget alerts are not emailed, because `alert_email_to` is one
-address for the whole app.
+is no reset by email; the admin sets a new password.
+
+Under **More > Settings** each person manages their own categories and Excel imports,
+chooses their home currency before adding the first amount, and sets the address their
+budget alerts are emailed to. Emails need `smtp_host` in the configuration;
+`alert_email_to` is only for the two configured logins. Accounts cannot open the rest of
+the admin pages.
 
 To delete someone's data for good, turn the account off, stop the app, and delete
 their folder. `sqlite3 data/accounts.db "SELECT id, username FROM accounts"` shows

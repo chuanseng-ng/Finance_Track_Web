@@ -28,11 +28,19 @@
         <div id="ft-dashboard-live" data-ft-live>
         {% if home_currency_open %}
         <div class="alert alert-info" id="home-currency-hint">
+            {% if session.get('account_id') %}
+            {% trans trimmed currency=home_currency(), url=url_for('auth.settings') %}
+            Totals are counted in <strong>{{ currency }}</strong>. To use another currency,
+            <a href="{{ url }}#home-currency" class="alert-link">choose it in Settings</a>
+            before you add your first amount. It cannot be changed afterwards.
+            {% endtrans %}
+            {% else %}
             {% trans trimmed currency=home_currency(), url=url_for('admin.dashboard') %}
             Totals are counted in <strong>{{ currency }}</strong>. To use another currency,
             <a href="{{ url }}#home-currency" class="alert-link">choose it in Admin</a>
             before you add your first amount. It cannot be changed afterwards.
             {% endtrans %}
+            {% endif %}
         </div>
         {% endif %}
         {% if budget_alerts %}

@@ -259,7 +259,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   all kept; re-import adds none); recurring rows are skipped when an existing row
   covers their months, extended when contiguous, and a later workbook's new price
   ends the old open-ended row. A blank or non-numeric Price raises `BlankPriceError`
-  (nothing imported). `/upload_excel` is admin-only (`session["admin_logged_in"]`)
+  (nothing imported). `/upload_excel` is for the admin and accounts (`auth.manages_data()`)
   and takes a multipart `.xlsx` upload (≤ 10 MB; larger gets a friendly 413 page),
   parsed from memory. When prices are missing it renders `upload_fix.html` with a
   price box per row and holds the upload in `data/pending_uploads/<token>.xlsx`
@@ -289,9 +289,13 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   code outside a request, get the root `finance.db`. `require_login` ends the session
   when the account is off or its `version` moved (password change, reset, on/off) and
   sets `g.account`. Accounts never get `admin_logged_in`. Anything cached per person must
-  be keyed on the account (`forms.js` uses `data-ft-account`), and anything sent to the
-  one configured address must skip accounts (`_send_budget_alert_emails`). People change
-  their password at `/account/password`. Tests: `tests/routes/test_accounts.py`.
+  be keyed on the account (`forms.js` uses `data-ft-account`), and budget-alert
+  emails go to the account's own address (`schema_meta` `alert_email`, resolved in
+  `setup_stg.get_smtp_config()`), never to `alert_email_to`. Accounts have
+  `/account/settings` and `/account/password`. Routes that manage a person's own data
+  (categories, home currency, Excel import) check `auth.manages_data()` (an account, or
+  the admin for the shared data); everything else under `/admin` checks
+  `admin_logged_in`. Tests: `tests/routes/test_accounts.py`.
   **Starting the app by hand** (`import main`) opens the real `data/` folder: set
   `FINANCE_DB_DIR` to a temporary folder first.
 - **Error pages** (`routes/errors.py`): `register_error_pages()` answers every HTTP

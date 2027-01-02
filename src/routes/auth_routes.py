@@ -21,9 +21,10 @@ from flask.typing import ResponseReturnValue
 from flask_babel import gettext, lazy_gettext
 from flask_wtf.csrf import CSRFError
 
-from repository import InvalidEdit, accounts
+from repository import InvalidEdit, accounts, system
 from setup.auth import SESSION_ENDED, verify_credentials, wants_json
 from setup.login_security import client_key, get_login_limiter, safe_next_url
+from setup.setup_stg import ISO_4217_CODES, alert_email, email_available
 
 auth_bp = Blueprint("auth", __name__)
 logger = logging.getLogger(__name__)
@@ -102,6 +103,29 @@ def logout() -> ResponseReturnValue:
     session.clear()
     flash(gettext("Logged out successfully."), "success")
     return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/account/settings", methods=["GET", "POST"])
+def settings() -> ResponseReturnValue:
+    """An account's own settings; the configured logins use the admin dashboard."""
+    if g.get("account") is None:
+        abort(404)
+    if request.method == "POST":
+        try:
+            system.set_alert_email(request.form.get("email", ""))
+        except InvalidEdit as exc:
+            flash(str(exc), "danger")
+        else:
+            flash(gettext("Settings saved."), "success")
+        return redirect(url_for("auth.settings"))
+    return render_template(
+        "account_settings.html",
+        home_currency_open=system.home_currency_open(),
+        all_currencies=sorted(ISO_4217_CODES),
+        email_available=email_available(),
+        alert_email=alert_email(),
+        max_email=system.MAX_EMAIL_LENGTH,
+    )
 
 
 @auth_bp.route("/account/password", methods=["GET", "POST"])

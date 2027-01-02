@@ -105,12 +105,13 @@
                         </ul>
                     </li>
                     {% set account = g.get('account') %}
-                    {% set on_more = ep in ('trash.deleted_list', 'auth.change_password') or ep.startswith('admin.') or ep.startswith('index.upload') %}
+                    {% set on_more = ep in ('trash.deleted_list', 'auth.settings', 'auth.change_password') or ep.startswith('admin.') or ep.startswith('index.upload') %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle{{ ' active' if on_more }}" href="#" id="nav-more" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _("More") }}</a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-more">
                             <li><a class="dropdown-item" href="{{ url_for('trash.deleted_list') }}">{{ _("Recently deleted") }}</a></li>
                             {% if account %}
+                            <li><a class="dropdown-item" href="{{ url_for('auth.settings') }}">{{ _("Settings") }}</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}">{{ _("Change password") }}</a></li>
                             <li><span class="dropdown-item-text small text-muted">{{ _("Signed in as %(name)s", name=account.username) }}</span></li>
                             {% else %}
