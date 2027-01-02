@@ -148,11 +148,12 @@ Every push and pull request runs `.github/workflows/ci.yml`:
 
 ```mermaid
 flowchart LR
-    PUSH([push / pull request]) --> T & DS & E
+    PUSH([push / pull request]) --> T & W & DS & E
     subgraph T["test (Python 3.11 → 3.15)"]
         direction TB
         T1[ruff check + format] --> T2[mypy --strict] --> T3[pre-commit] --> T4[pytest + coverage]
     end
+    W["test-windows<br/>pytest on Windows"]
     DS["docker-smoke<br/>build image, probe /healthz + /login"]
     E["e2e<br/>Playwright in Chromium"]
     T --> CP["coverage-publish<br/>PR comment ·<br/>README coverage block"]

@@ -102,8 +102,7 @@ def canonical(value: object) -> str:
     if row is None:
         raise InvalidEdit(
             gettext(
-                "Unknown category '%(name)s'. Pick one from the list; an admin can "
-                "add categories under Admin > Categories.",
+                "Unknown category '%(name)s'. Pick one from the list.",
                 name=name,
             )
         )

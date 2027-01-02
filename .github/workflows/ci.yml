@@ -47,6 +47,29 @@ jobs:
         run: |
           pytest tests -v --cov --cov-report=xml
 
+  test-windows:
+    # The app also runs on Windows, where file handling differs.
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .[dev]
+
+      - name: Test with pytest
+        run: pytest tests -v
+
   docker-smoke:
     # Build the shipped image and probe it from the host through a published
     # port, the way users reach it (catches e.g. the localhost-guard 403).

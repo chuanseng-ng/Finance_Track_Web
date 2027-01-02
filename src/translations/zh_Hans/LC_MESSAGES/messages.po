@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Finance Track Web 1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 09:28+0800\n"
+"POT-Creation-Date: 2027-01-02 09:56+0800\n"
 "PO-Revision-Date: 2027-01-02 08:39+0800\n"
 "Last-Translator: \n"
 "Language: zh_Hans\n"
@@ -45,10 +45,8 @@ msgid "Category"
 msgstr "类别"
 
 #, python-format
-msgid ""
-"Unknown category '%(name)s'. Pick one from the list; an admin can add "
-"categories under Admin > Categories."
-msgstr "未知类别“%(name)s”。请从列表中选择；管理员可在“管理 > 类别”中添加类别。"
+msgid "Unknown category '%(name)s'. Pick one from the list."
+msgstr "未知类别“%(name)s”。请从列表中选择。"
 
 #, python-format
 msgid "Category '%(name)s' already exists."
@@ -150,14 +148,14 @@ msgid "The home currency is now %(code)s."
 msgstr "本位币现为 %(code)s。"
 
 msgid "Please log in as admin to manage accounts."
-msgstr "请以管理员身份登录，再管理账户。"
+msgstr "请以管理员身份登录，再管理账号。"
 
 #, python-format
 msgid "Added an account for %(name)s."
-msgstr "已为%(name)s添加账户。"
+msgstr "已为%(name)s添加账号。"
 
 msgid "That account no longer exists."
-msgstr "该账户已不存在。"
+msgstr "该账号已不存在。"
 
 #, python-format
 msgid "%(name)s has a new password."
@@ -675,16 +673,16 @@ msgid ""
 msgstr "此服务器未设置邮件发送。提醒仍会显示在总览中。"
 
 msgid "Accounts"
-msgstr "账户"
+msgstr "账号"
 
 msgid ""
 "Each account keeps its own expenses, income and budgets, which you cannot"
 " see here. Resetting a password or turning an account off signs that "
 "person out everywhere. Turning it off keeps their data."
-msgstr "每个账户都有各自的支出、收入和预算，您无法在此查看。重置密码或停用账户会使该用户在所有设备上退出登录。停用账户会保留其数据。"
+msgstr "每个账号都有各自的支出、收入和预算，您无法在此查看。重置密码或停用账号会使该用户在所有设备上退出登录。停用账号会保留其数据。"
 
 msgid "Add an account"
-msgstr "添加账户"
+msgstr "添加账号"
 
 msgid "Password"
 msgstr "密码"
@@ -694,7 +692,7 @@ msgid "At least %(count)s characters. They can change it after signing in."
 msgstr "至少 %(count)s 个字符。对方登录后可自行修改。"
 
 msgid "Add account"
-msgstr "添加账户"
+msgstr "添加账号"
 
 msgid "Status"
 msgstr "状态"
@@ -703,10 +701,10 @@ msgid "Actions"
 msgstr "操作"
 
 msgid "On"
-msgstr "启用"
+msgstr "已启用"
 
 msgid "Off"
-msgstr "停用"
+msgstr "已停用"
 
 #, python-format
 msgid "New password for %(name)s"
@@ -722,7 +720,7 @@ msgid "Turn on"
 msgstr "启用"
 
 msgid "No accounts yet. Add one above."
-msgstr "暂无账户，请在上方添加。"
+msgstr "暂无账号，请在上方添加。"
 
 msgid "Back to Admin Dashboard"
 msgstr "返回管理后台"
@@ -853,7 +851,7 @@ msgstr "Docker 中没有 <code>sqlite3</code> 工具，可用 Python 完成同�
 msgid ""
 "This is your own data only. Each account has a file of its own, so back "
 "up the whole data folder to include everyone."
-msgstr "这里只包含您自己的数据。每个账户都有单独的文件，要包含所有人的数据，请备份整个数据文件夹。"
+msgstr "这里只包含您自己的数据。每个账号都有单独的文件，要包含所有人的数据，请备份整个数据文件夹。"
 
 msgid "More in <code>docs/data.md</code>, \"Data safety\"."
 msgstr "详见 <code>docs/data.md</code> 的“Data safety”一节。"

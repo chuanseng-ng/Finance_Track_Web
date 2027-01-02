@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+if os.name != "posix":
+    pytest.skip("the container entrypoint is Linux-only", allow_module_level=True)
+
 _PATH = Path(__file__).resolve().parent.parent / "docker" / "entrypoint.py"
 _spec = importlib.util.spec_from_file_location("docker_entrypoint", _PATH)
 assert _spec is not None and _spec.loader is not None
