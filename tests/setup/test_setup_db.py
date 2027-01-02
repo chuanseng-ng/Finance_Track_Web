@@ -10,7 +10,7 @@ import pytest
 from setup.migrations import MIGRATIONS, MigrationSafetyError
 from setup.setup_db import (
     _create_schema,
-    _db_dir,
+    data_root,
     database_exists,
     db_connection,
     db_path,
@@ -27,14 +27,14 @@ HEAD = MIGRATIONS[-1][0]
 def test_db_dir_uses_env(monkeypatch, tmp_path):
     """Test that FINANCE_DB_DIR env var controls the DB directory."""
     monkeypatch.setenv("FINANCE_DB_DIR", str(tmp_path))
-    assert _db_dir() == tmp_path
+    assert data_root() == tmp_path
     assert db_path() == tmp_path / "finance.db"
 
 
 def test_db_dir_default_is_data_folder(monkeypatch):
     """Test that the default DB dir resolves to <repo-root>/data."""
     monkeypatch.delenv("FINANCE_DB_DIR", raising=False)
-    result = _db_dir()
+    result = data_root()
     assert result.name == "data"
     assert result.exists()
 

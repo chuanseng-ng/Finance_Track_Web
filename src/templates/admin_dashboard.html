@@ -54,6 +54,7 @@
                         <div class="d-grid gap-2">
                             <a href="{{ url_for('admin.edit_table') }}" class="btn btn-success">{{ _("Edit Transactions Table") }}</a>
                             <a href="{{ url_for('admin.categories') }}" class="btn btn-outline-success">{{ _("Categories") }}</a>
+                            <a href="{{ url_for('admin.accounts') }}" class="btn btn-outline-success">{{ _("Accounts") }}</a>
                             <a href="{{ url_for('index.upload_excel') }}" class="btn btn-outline-success">{{ _("Import Excel") }}</a>
                             <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-danger">{{ _("Admin logout") }}</a>
                         </div>
@@ -85,6 +86,7 @@
                         <pre class="small mb-2 ft-wrap-code"><code>sqlite3 {{ stats.db_path if stats else 'data/finance.db' }} ".backup finance-backup.db"</code></pre>
                         <p class="small mb-2">{% trans trimmed %}In Docker, where there is no <code>sqlite3</code> tool, Python does the same:{% endtrans %}</p>
                         <pre class="small mb-2 ft-wrap-code"><code>docker exec &lt;container&gt; python -c "import sqlite3; sqlite3.connect('/app/data/finance.db').backup(sqlite3.connect('/app/data/finance-backup.db'))"</code></pre>
+                        <p class="small mb-2">{{ _("This is your own data only. Each account has a file of its own, so back up the whole data folder to include everyone.") }}</p>
                         <p class="small text-muted mb-0">{% trans trimmed %}More in <code>docs/data.md</code>, "Data safety".{% endtrans %}</p>
                     </div>
                 </div>

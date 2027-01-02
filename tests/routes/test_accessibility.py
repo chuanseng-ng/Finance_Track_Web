@@ -20,6 +20,7 @@ PAGES = [
     "/upload_excel",
     "/admin/dashboard",
     "/admin/categories",
+    "/admin/accounts",
     "/admin/edit_table",
     "/no-such-page",
 ]

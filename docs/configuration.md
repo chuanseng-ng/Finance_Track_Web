@@ -107,6 +107,25 @@ At startup the app logs a warning when admin credentials are unset, when
 `allow_remote` is false inside a container, and an error when the data
 directory is not writable.
 
+## Accounts
+
+The two logins in the configuration, the admin and the optional everyday user, share
+one set of data. To give someone data of their own, add them under
+**Admin > Accounts** with a username and a first password; they can change it under
+**More > Change password**. Resetting a password, or turning an account off, signs the
+person out everywhere. Turning an account off keeps its data.
+
+Each account's data is a separate database file, `users/<id>/finance.db` in the data
+directory, so the app never shows one person's rows to another, the admin included.
+The files are not encrypted: whoever can read the data directory can read them. There
+is no reset by email; the admin sets a new password. Accounts cannot open the admin
+pages, and their budget alerts are not emailed, because `alert_email_to` is one
+address for the whole app.
+
+To delete someone's data for good, turn the account off, stop the app, and delete
+their folder. `sqlite3 data/accounts.db "SELECT id, username FROM accounts"` shows
+which folder is whose.
+
 ## Home currency
 
 Totals, budgets, charts, alerts and exports are counted in one home currency: SGD

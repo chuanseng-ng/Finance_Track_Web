@@ -23,6 +23,7 @@ from flask_babel import gettext, ngettext
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
+from repository import accounts as account_repo
 from repository import categories as category_repo
 from repository import expenses as expense_repo
 from repository import system as system_repo
@@ -146,7 +147,7 @@ def login() -> ResponseReturnValue:
         username_ok = usernames_match(username, admin_username)
         password_ok = check_password_hash(admin_password_hash, password)
         if username_ok and password_ok:
-            limiter.reset(key)
+            limiter.reset(key, username)
             # Fresh session on login: drops any pre-login (possibly planted) state.
             session.clear()
             session.permanent = True
@@ -154,7 +155,7 @@ def login() -> ResponseReturnValue:
             session["logged_in"] = True
             return redirect(next_url or url_for("admin.dashboard"))
         else:
-            limiter.record_failure(key)
+            limiter.record_failure(key, username)
             flash(gettext("Invalid username or password."), "danger")
 
     return render_template("admin_login.html", next=next_url)
@@ -294,6 +295,84 @@ def set_home_currency() -> ResponseReturnValue:
     else:
         flash(gettext("The home currency is now %(code)s.", code=code), "success")
     return redirect(url_for("admin.dashboard"))
+
+
+@admin_bp.route("/accounts", methods=["GET", "POST"])
+def accounts() -> ResponseReturnValue:
+    """The people with an account of their own: view and add."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect(
+            gettext("Please log in as admin to manage accounts.")
+        )
+    username = request.form.get("username", "")
+    status = 200
+    if request.method == "POST":
+        configured = (get_admin_credentials()[0], get_app_credentials()[0])
+        try:
+            account = account_repo.add(
+                username,
+                request.form.get("password", ""),
+                reserved=[name for name in configured if name],
+            )
+        except InvalidEdit as exc:
+            flash(str(exc), "danger")
+            status = 400
+        else:
+            flash(
+                gettext("Added an account for %(name)s.", name=account.username),
+                "success",
+            )
+            return redirect(url_for("admin.accounts"))
+    return render_template(
+        "admin_accounts.html",
+        accounts=account_repo.list_accounts(),
+        username=username,
+        max_username=account_repo.MAX_USERNAME_LENGTH,
+        min_password=account_repo.MIN_PASSWORD_LENGTH,
+    ), status
+
+
+@admin_bp.route("/accounts/<account_id>/password", methods=["POST"])
+def reset_account_password(account_id: str) -> ResponseReturnValue:
+    """Give an account a new password."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect(
+            gettext("Please log in as admin to manage accounts."),
+            url_for("admin.accounts"),
+        )
+    try:
+        account = account_repo.set_password(
+            account_id, request.form.get("password", "")
+        )
+    except InvalidEdit as exc:
+        flash(str(exc), "danger")
+    except RecordNotFound:
+        flash(gettext("That account no longer exists."), "warning")
+    else:
+        flash(gettext("%(name)s has a new password.", name=account.username), "success")
+    return redirect(url_for("admin.accounts"))
+
+
+@admin_bp.route("/accounts/<account_id>/active", methods=["POST"])
+def set_account_active(account_id: str) -> ResponseReturnValue:
+    """Turn an account on or off."""
+    if not session.get("admin_logged_in"):
+        return admin_login_redirect(
+            gettext("Please log in as admin to manage accounts."),
+            url_for("admin.accounts"),
+        )
+    try:
+        account = account_repo.set_active(account_id, request.form.get("active") == "1")
+    except RecordNotFound:
+        flash(gettext("That account no longer exists."), "warning")
+    else:
+        flash(
+            gettext("%(name)s can sign in.", name=account.username)
+            if account.active
+            else gettext("%(name)s can no longer sign in.", name=account.username),
+            "success",
+        )
+    return redirect(url_for("admin.accounts"))
 
 
 def human_size(n: int) -> str:

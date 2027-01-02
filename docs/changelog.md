@@ -4,6 +4,7 @@ The most recent versions. Planned work is in [ROADMAP.md](../ROADMAP.md).
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V5.18 | Accounts | An admin can add accounts under **Admin > Accounts**. Each person has separate expenses, income and budgets in a database file of their own that nobody else can open in the app, and can change their own password; the admin can reset a password or turn an account off. The admin and everyday logins keep sharing the existing data. Signing in no longer clears failed attempts at someone else's password |
 | V5.17 | Simplified Chinese | The app can be shown in English or Simplified Chinese (简体中文): it follows the browser's language, or the choice in the new language menu; month names, dates and charts follow it too. Names you typed stay as they are. The chart toolbar no longer offers "Share chart", which uploaded the figures to Plotly; lists no longer make the page scroll sideways on phones |
 | V5.16 | Home currency | An admin can choose the home currency that totals, budgets, charts, alerts, exports and Excel imports are counted in, before the first amount is saved; then it is locked. Existing data stays in SGD |
 | V5.15 | Works worldwide | The font is served by the app itself, with no request to Google Fonts, and other scripts fall back to the device's fonts; dark mode follows the device until you choose; dates, amounts and chart numbers use your browser's own format; stronger contrast for green and amber text, form borders and placeholders |

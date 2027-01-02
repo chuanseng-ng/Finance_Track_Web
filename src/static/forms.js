@@ -12,9 +12,12 @@
 (function () {
     'use strict';
 
-    var CURRENCY_KEY = 'ft.lastCurrency';
-    var CATEGORY_KEY = 'ft.lastCategory';
-    var ITEM_CATEGORIES_KEY = 'ft.itemCategories';
+    // Kept apart per account, for people who share a browser.
+    var account = document.documentElement.getAttribute('data-ft-account');
+    var suffix = account ? '.' + account : '';
+    var CURRENCY_KEY = 'ft.lastCurrency' + suffix;
+    var CATEGORY_KEY = 'ft.lastCategory' + suffix;
+    var ITEM_CATEGORIES_KEY = 'ft.itemCategories' + suffix;
     var MAX_ITEMS = 300;
 
     function load(key) {

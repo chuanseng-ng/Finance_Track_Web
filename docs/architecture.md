@@ -227,6 +227,9 @@ flowchart LR
 
 Hardening in place:
 
+- **Accounts:** each has its own database file, chosen from the signed session in
+  one place (`setup_db.db_path()`); every request checks that the account is still
+  on and its password unchanged.
 - **Login:** hashed admin password, per-IP rate limit (5 failures in 5 minutes
   → 429; behind a reverse proxy the client IP comes from `X-Forwarded-For` only
   when `trusted_proxies` is set, see [Remote access](remote-access.md)),
