@@ -16,7 +16,7 @@ Data is stored in a single SQLite database file, `finance.db`.
 Application source lives under `src/`. Modules import each other as top-level
 packages (`from routes...`, `from setup...`, `from db_import...`), so the app
 must run with `src/` as the working directory / on `sys.path`. The active
-development branch is `main`; the `src/` migration is complete. `docker/entrypoint.py`
+development branch is `main`. `docker/entrypoint.py`
 is the container entrypoint (outside `src/`). User-facing documentation lives in
 `docs/` (architecture, configuration, deployment, data, development, changelog);
 `README.md` is a short overview that links there. The coverage block between the
@@ -286,13 +286,13 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   patch `clock._utc_now` to test real zones.
 - **Templates**: Jinja2 templates in `src/templates/`, Bootstrap 5 + custom design
   system. All pages extend `templates/base.html`, which holds the shared `<head>`
-  (Bootstrap CDN, Google Fonts, `static/css/app.css`, plotly.js when `needs_plotly`),
+  (Bootstrap CDN, `static/css/app.css`, plotly.js when `needs_plotly`),
   navbar and script includes; child templates override the `title`, `head_extra`,
   `content`, and `scripts` blocks. The navbar is one fixed set for logged-in users
   (`nav_item` macro in `base.html`, active state from `request.endpoint`): Dashboard,
   Expenses, Recurring, Income, Budgets, a **Reports** menu (`#nav-reports`: month and
   year charts, spending by category, custom date range), a **More** menu (`#nav-more`:
-  Recently deleted, Admin), Logout and the dark-mode toggle. Pages no longer add
+  Recently deleted, Admin), Logout and the dark-mode toggle. Pages do not add
   their own nav links.
   **Dashboard** (`GET /`, `?month=YYYY-MM`; a bad, pre-2000 or future month flashes and
   redirects to `/`): month arrows (`#ft-month-prev` / `#ft-month-next`, none past this
@@ -399,7 +399,7 @@ deprecation warning; a malformed hash is logged and disables login. At startup
 is false and `/.dockerenv` exists, and `check_data_dir_writable()` logs an error naming
 the data dir and the process uid/gid if it cannot be written.
 
-**Security layers (Phase 0 hardening):**
+**Security layers:**
 - The app accepts localhost requests only by default (`allow_remote: false`). Set
   `FINANCE_ALLOW_REMOTE=true` (or `allow_remote: true`) to allow LAN/network access.
   **Docker gotcha:** under the `false` default the `setup/auth.py` localhost guard 403s
@@ -517,33 +517,32 @@ the data dir and the process uid/gid if it cannot be written.
   mentioning "Content Security Policy" (plus a `securitypolicyviolation` listener);
   `tests/e2e/test_csp.py` walks every page in light and dark mode.
 
-**Phase 1 routes (Core UX):**
+**Core routes:**
 - `GET /expenses` — filterable, paginated expense list (`year`, `month`, `category`, `q`).
 - `POST /expense/<id>/edit` — inline edit with column whitelist (`EDITABLE_COLUMNS` in
   `repository/expenses.py`); JSON body carries `year`. Changing `price` or `currency` re-runs
   `to_sgd()` and updates `price`, `currency`, `price_sgd` together; changing the date
   into another year keeps the row (same `id`), and the response returns the new `year`
   with `moved: true`.
-- `POST /expense/<id>/delete` — soft-delete a single expense row (undoable; see Phase 5).
+- `POST /expense/<id>/delete` — soft-delete a single expense row (see **Undo for deletes**).
 - `GET /budgets` — the year's per-category monthly budgets (`?year=`, with year arrows)
   with each one's spend and progress bar for a month (this month for the current year,
   December for a past year, January for next year; `repository.budgets.progress()`, shared
   with the dashboard). A row's Edit button swaps the amount for an input (`budgets.js`);
   `POST /budgets` upserts by category. `budgets.carry_over(year)` copies last
   year's budgets into the current year once (on `GET /` and `GET /budgets`), only while
-  that year has none; the `schema_meta` key `budgets_carried_<year>` stops a repeat; `POST /budgets/<id>/delete` soft-deletes (see Phase 5).
+  that year has none; the `schema_meta` key `budgets_carried_<year>` stops a repeat; `POST /budgets/<id>/delete` soft-deletes (see **Undo for deletes**).
 - `GET /plot_category_breakdown` — Plotly donut of spending by category; also embedded on the dashboard.
 - `GET /export` — CSV or XLSX download of the filtered expense table (`format=csv|xlsx`).
 
-**Phase 2 changes (Data & Correctness):**
+**Data and correctness:**
 - **Multi-year reads**: dashboard recurring/salary lookups and the custom-range plot
-  query the single `finance.db` by date range (the per-year files and their ATTACH
-  batching are gone). The custom-range plot has no span cap (it validates only
+  query the single `finance.db` by date range. The custom-range plot has no span cap (it validates only
   `start <= end`); `range_daily_totals()` is one indexed `GROUP BY date` query.
 - **Migration runner**: `setup/migrations.py:apply_migrations(conn)` is called inside
   `get_db()` after table creation. It advances `PRAGMA user_version` forward-only using
   `BEGIN IMMEDIATE`. Schema changes append `(target_version, sql)` tuples to
-  `MIGRATIONS` (current head: 6).
+  `MIGRATIONS`; the last entry's version is the schema head.
 - **`/healthz`**: `src/routes/health_routes.py` — probes `finance.db` (creating it, or
   running a pending legacy merge, if needed) and returns
   `{"status":"ok"}` / 200 or `{"status":"error"}` / 503 (logging the cause). Exempted from
@@ -554,9 +553,9 @@ the data dir and the process uid/gid if it cannot be written.
   re-resolves whenever the file's mtime/size or the admin env vars change. Tests should
   patch these accessors, not module-level constants.
 
-**Phase 3 changes (Engineering / CI):**
+**Engineering:**
 - **Dependency manifests**: `pyproject.toml` is the sole source of truth (pinned by
-  `uv.lock`). `requirements.txt` and `environment.yml` were removed. Install with
+  `uv.lock`). Install with
   `pip install -e .[dev]` or `uv sync --extra dev`.
 - **Strict mypy**: `[tool.mypy] strict = true` against `src/`. Public function
   signatures are annotated; third-party stubs (`types-PyYAML`, `types-requests`,
@@ -572,7 +571,7 @@ the data dir and the process uid/gid if it cannot be written.
   conversion is patched out via the `no_currency_conversion` autouse fixture
   so routes skip the live HTTP call.
 
-**Phase 4 changes (Features):**
+**Features:**
 - **Multi-currency display**: under the SGD spending total the dashboard lists
   "Everyday expenses" and "Recurring (this month)" separately, each with its
   foreign-currency amounts (`spending_breakdown`; SGD amounts get no
@@ -592,15 +591,15 @@ the data dir and the process uid/gid if it cannot be written.
   totals) keeps the usual palette order and only steps to the next colour
   when a neighbouring slice already has it,
   and an unavoidable own-category neighbour gets a lighter tint.
-- **Salary schema**: `salary` now has `ori_amount` and `currency` columns
+- **Salary schema**: `salary` has `ori_amount` and `currency` columns
   (added via `MIGRATIONS[0]`, target_version 1, in `src/setup/migrations.py`).
-  Legacy pre-Phase-4 rows have `NULL` for both and are treated as SGD-only.
+  Legacy rows have `NULL` for both and are treated as SGD-only.
   `POST /add_salary` writes all three values, plus the optional `employer`
   (`MIGRATIONS[5]`, target_version 6, adds `salary.employer TEXT`; legacy rows are
   NULL, shown as blank; it is in `legacy_merge.COPY_COLUMNS`).
 - **Income page** (`GET /income`, `salary_routes.income`, `templates/income.html`,
-  `static/income.js`): the current salary, the Add a Salary form (moved off the
-  dashboard, which links here) and every salary newest first
+  `static/income.js`; linked from the dashboard): the current salary, the
+  Add a Salary form and every salary newest first
   (`repository.salary.list_salaries()`, `is_current` = active today).
   `POST /salary/<id>/edit` changes amount, currency and employer only (re-converting to
   SGD); dates are fixed because each salary ends the day before the next starts.
@@ -647,7 +646,7 @@ the data dir and the process uid/gid if it cannot be written.
   `index_routes.py`, embedded via `setup/charts.py:figure_html`) so there is no white box, and `theme.js` `Plotly.relayout`s their
   font/grid colours to match the active theme on load and on toggle (no page reload).
 
-**Phase 5 changes (Undo for deletes):**
+**Undo for deletes:**
 - **Soft delete**: `POST /expense/<id>/delete`, `/recurring/<id>/delete` and
   `/budgets/<id>/delete` set `deleted_at` (UTC `YYYY-MM-DD HH:MM:SS`,
   `repository.common.deleted_stamp()`; the clock is `common.utc_now`, which tests
@@ -683,7 +682,7 @@ the data dir and the process uid/gid if it cannot be written.
 
 ## Docker
 
-- Two-stage `Dockerfile` on `python:3.13-alpine`: the builder installs exactly the
+- Two-stage `Dockerfile` on `python:3.15-alpine`: the builder installs exactly the
   `uv.lock` versions (`uv export --locked --no-dev` → `pip install --require-hashes`)
   into `/opt/venv`; the runtime stage copies the venv and source, sets
   `PYTHONPATH=/app/src` and `FINANCE_DB_DIR=/app/data`, and serves `main:app` with
@@ -706,6 +705,4 @@ with coverage), a `docker-smoke` job (builds the image, runs it with
 (coverage comment on PRs + README coverage-block commit, titled `[skip ci]` so it
 starts no CI run of its own; CodeQL still checks it). Never write that
 marker (or `[ci skip]`, `[no ci]`) in another commit's message, even to describe it:
-GitHub then skips CI for that commit too. The old
-`pylint.yml`, `python-package-conda.yml`, and `python-code-cov.yml` workflows were
-merged into `ci.yml` in Phase 3 PR1.
+GitHub then skips CI for that commit too.
