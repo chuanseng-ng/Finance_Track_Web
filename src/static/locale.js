@@ -33,6 +33,7 @@
             location.reload();
         });
     });
+
     var NUMBER = /\d{1,3}(?:,\d{3})*\.(\d{1,2})(?!\d)/g;
 
     function number(text) {
@@ -74,6 +75,6 @@
         return find('decimal', '.') + find('group', ',');
     }
 
-    window.FTLocale = {t: t, apply: apply, separators: separators()};
+    window.FTLocale = {t: t, lang: lang, apply: apply, separators: separators()};
     apply(document);
 })();

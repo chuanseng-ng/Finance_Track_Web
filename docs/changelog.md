@@ -4,6 +4,7 @@ The most recent versions. Planned work is in [ROADMAP.md](../ROADMAP.md).
 
 | Version | Description | Changes |
 | :-----: | :---------: | :-----: |
+| V5.17 | Simplified Chinese | The app can be shown in English or Simplified Chinese (简体中文): it follows the browser's language, or the choice in the new language menu; month names, dates and charts follow it too. Names you typed stay as they are. The chart toolbar no longer offers "Share chart", which uploaded the figures to Plotly; lists no longer make the page scroll sideways on phones |
 | V5.16 | Home currency | An admin can choose the home currency that totals, budgets, charts, alerts, exports and Excel imports are counted in, before the first amount is saved; then it is locked. Existing data stays in SGD |
 | V5.15 | Works worldwide | The font is served by the app itself, with no request to Google Fonts, and other scripts fall back to the device's fonts; dark mode follows the device until you choose; dates, amounts and chart numbers use your browser's own format; stronger contrast for green and amber text, form borders and placeholders |
 | V5.14 | Accessibility and charts | Every field has a label, every page one main heading and a "Skip to content" link; keyboard focus moves to the next row after a delete and back to the button after a dialog; spending charts are bars from zero with no skipped days, one title, a text summary and a table of the numbers; custom ranges over a year show months; the chart library is sent compressed |

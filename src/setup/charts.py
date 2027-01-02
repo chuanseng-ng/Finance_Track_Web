@@ -64,6 +64,9 @@ def figure_html(fig: go.Figure, *, modebar: bool = True, alt: str = "") -> Marku
     config: dict[str, Any] = {
         "responsive": True,
         "displaylogo": False,
+        # "Share chart..." would upload the figures to Plotly's servers.
+        "showSendToCloud": False,
+        "modeBarButtonsToRemove": ["select2d", "lasso2d"],
         "displayModeBar": "hover" if modebar else False,
     }
     payload = (

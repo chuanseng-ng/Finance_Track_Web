@@ -19,6 +19,10 @@
                 emptyTable: t('No rows'),
                 infoFiltered: t('(filtered from _MAX_)'),
                 zeroRecords: t('No matching rows'),
+                aria: {
+                    sortAscending: t(': sort ascending'),
+                    sortDescending: t(': sort descending')
+                },
                 paginate: {
                     first: t('First'), last: t('Last'),
                     next: t('Next'), previous: t('Previous')

@@ -124,6 +124,23 @@ differently. Write a percent sign as `%%` in templates. What the user typed
 in English. `tests/setup/test_i18n.py` fails when a page shows text that was
 not marked.
 
+The catalogs live in `src/translations/<code>/LC_MESSAGES/`: `messages.po` is the
+text to edit, `messages.mo` its compiled form, and both are committed. After
+changing a marked text:
+
+```bash
+make translations   # adds new texts to the catalogs, drops unused ones
+# fill in the empty msgstr entries in messages.po
+make translations   # compiles them
+```
+
+The tests fail while a text is missing a translation or `messages.mo` is out of
+date. To add a language, run
+`pybabel extract -F babel.cfg -k lazy_gettext --no-location -o messages.pot .` and
+`pybabel init -i messages.pot -d src/translations -l <code>`, fill in
+`messages.po`, and add the code and the language's own name to `LANGUAGES` in
+`setup/i18n.py`.
+
 ## CI pipeline
 
 Every push and pull request runs `.github/workflows/ci.yml`:

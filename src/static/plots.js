@@ -15,6 +15,54 @@
 (function () {
     'use strict';
 
+    // Month names and date order on the axes, and the toolbar's tips, in the
+    // page's language. Plotly writes a date from d3 codes such as '%b %-d'.
+    function registerLocale() {
+        var t = window.FTLocale.t;
+        var lang = window.FTLocale.lang;
+        function dateFormat(options) {
+            var codes = {year: '%Y', month: '%b', day: '%-d'};
+            options.timeZone = 'UTC';
+            return new Intl.DateTimeFormat(lang, options).formatToParts(new Date(0))
+                .map(function (part) {
+                    // Chinese gives the month as a number, followed by its own "月".
+                    if (part.type === 'month' && /^\d+$/.test(part.value)) return '%-m';
+                    return codes[part.type] || part.value;
+                }).join('');
+        }
+        function names(options, count, first) {
+            options.timeZone = 'UTC';
+            var format = new Intl.DateTimeFormat(lang, options);
+            return Array.from({length: count}, function (_, i) {
+                return format.format(options.month
+                    ? Date.UTC(2023, i, 1) : Date.UTC(2023, 0, first + i));
+            });
+        }
+        window.Plotly.register({
+            moduleType: 'locale',
+            name: 'ft',
+            dictionary: {
+                'Download plot as a PNG': t('Download plot as a PNG'),
+                'Zoom': t('Zoom'),
+                'Pan': t('Pan'),
+                'Zoom in': t('Zoom in'),
+                'Zoom out': t('Zoom out'),
+                'Autoscale': t('Autoscale'),
+                'Reset axes': t('Reset axes'),
+                'Double-click to zoom back out': t('Double-click to zoom back out')
+            },
+            format: {
+                months: names({month: 'long'}, 12),
+                shortMonths: names({month: 'short'}, 12),
+                days: names({weekday: 'long'}, 7, 1),  // 1 January 2023 is a Sunday
+                shortDays: names({weekday: 'short'}, 7, 1),
+                month: dateFormat({year: 'numeric', month: 'short'}),
+                dayMonth: dateFormat({month: 'short', day: 'numeric'}),
+                dayMonthYear: dateFormat({year: 'numeric', month: 'short', day: 'numeric'})
+            }
+        });
+    }
+
     // Draw every chart under `root` (default: the whole page). dashboard.js
     // calls it again after swapping in freshly rendered markup.
     function render(root) {
@@ -30,11 +78,13 @@
             } catch (e) {
                 return;
             }
+            fig.config.locale = 'ft';
             fig.layout.separators = window.FTLocale.separators;
             window.Plotly.newPlot(div, fig.data, fig.layout, fig.config);
         });
     }
 
     window.FTPlots = {render: render};
+    if (window.Plotly) registerLocale();
     render(document);
 })();

@@ -1,11 +1,15 @@
 """Every text a person reads goes through the catalogs (setup/i18n.py)."""
 
 import ast
+import io
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from babel.messages.extract import DEFAULT_KEYWORDS, extract_from_dir
+from babel.messages.mofile import write_mo
+from babel.messages.pofile import read_po
 
 from setup import i18n
 from setup.migrations import DEFAULT_CATEGORIES
@@ -178,11 +182,6 @@ def test_script_messages_are_marked():
     assert unmarked == []
 
 
-@pytest.fixture
-def two_languages(monkeypatch):
-    monkeypatch.setitem(i18n.LANGUAGES, "zh_Hans", "简体中文")
-
-
 @pytest.mark.parametrize(
     ("header", "cookie", "lang"),
     [
@@ -194,9 +193,7 @@ def two_languages(monkeypatch):
         (None, None, "en"),
     ],
 )
-def test_language_follows_the_menu_then_the_browser(
-    client, two_languages, header, cookie, lang
-):
+def test_language_follows_the_menu_then_the_browser(client, header, cookie, lang):
     if cookie:
         client.set_cookie(i18n.COOKIE_NAME, cookie)
     headers = {"Accept-Language": header} if header else {}
@@ -206,8 +203,53 @@ def test_language_follows_the_menu_then_the_browser(
     assert 'data-ft-language="zh_Hans"' in html
 
 
-def test_months_in_the_page_language(logged_in_client, two_languages):
+def test_months_in_the_page_language(logged_in_client):
     logged_in_client.set_cookie(i18n.COOKIE_NAME, "zh_Hans")
     html = logged_in_client.get("/?month=2025-01").get_data(as_text=True)
     assert "2025年1月" in html
     assert ">2月</option>" in logged_in_client.get("/expenses").get_data(as_text=True)
+
+
+def _catalog(code):
+    folder = SRC / "translations" / code / "LC_MESSAGES"
+    with (folder / "messages.po").open("rb") as file:
+        return read_po(file, locale=code), folder / "messages.mo"
+
+
+_TRANSLATED = [code for code in i18n.LANGUAGES if code != "en"]
+# %(name)s, %%, {name}, _TOTAL_ and HTML tags must survive translation.
+_PLACEHOLDER = re.compile(r"%\(\w+\)s|%%|\{\w+\}|_[A-Z]+_|</?\w+[^>]*>|FINANCE_\w+")
+
+
+@pytest.mark.parametrize("code", _TRANSLATED)
+def test_every_text_is_translated(code):
+    """`make translations` refreshes the catalog; then fill in the new texts."""
+    texts = {
+        message
+        for _file, _line, message, _comments, _context in extract_from_dir(
+            str(SRC),
+            [("**.py", "python"), ("templates/**.html", "jinja2")],
+            keywords={**DEFAULT_KEYWORDS, "lazy_gettext": None},
+        )
+    }
+    catalog, _mo = _catalog(code)
+    entries = {message.id: message for message in catalog if message.id}
+    assert set(entries) == texts
+    for message in entries.values():
+        strings = (
+            message.string if isinstance(message.string, tuple) else [message.string]
+        )
+        assert all(strings) and not message.fuzzy, message.id
+        source = message.id[-1] if isinstance(message.id, tuple) else message.id
+        for string in strings:
+            assert set(_PLACEHOLDER.findall(string)) == set(
+                _PLACEHOLDER.findall(source)
+            ), message.id
+
+
+@pytest.mark.parametrize("code", _TRANSLATED)
+def test_compiled_catalog_is_current(code):
+    catalog, mo = _catalog(code)
+    compiled = io.BytesIO()
+    write_mo(compiled, catalog)
+    assert mo.read_bytes() == compiled.getvalue(), "run `make translations`"

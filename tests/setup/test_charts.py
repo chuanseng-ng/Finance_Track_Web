@@ -35,6 +35,8 @@ def test_renders_div_and_json_data_block_without_executable_script():
     assert data["fig"]["config"] == {
         "responsive": True,
         "displaylogo": False,
+        "showSendToCloud": False,
+        "modeBarButtonsToRemove": ["select2d", "lasso2d"],
         "displayModeBar": "hover",
     }
     assert "Plotly.newPlot" not in html
