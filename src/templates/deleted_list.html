@@ -1,26 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Recently Deleted{% endblock %}
+{% block title %}{{ _("Recently Deleted") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
-        <h1 class="h3">Recently Deleted</h1>
+        <h1 class="h3">{{ _("Recently Deleted") }}</h1>
         <p class="text-muted small">
+            {% trans trimmed days=retention_days %}
             Deleted expenses, recurring expenses and budgets stay here for
-            {{ retention_days }} days, then are removed permanently.
+            {{ days }} days, then are removed permanently.
+            {% endtrans %}
         </p>
 
-        <p id="ft-deleted-empty" class="text-muted{{ ' d-none' if rows }}">Nothing has been deleted recently.</p>
+        <p id="ft-deleted-empty" class="text-muted{{ ' d-none' if rows }}">{{ _("Nothing has been deleted recently.") }}</p>
 
         <div id="ft-deleted-table" class="table-responsive{{ ' d-none' if not rows }}">
             <table class="table table-striped table-hover table-sm align-middle ft-table">
                 <thead class="table-success">
                     <tr>
-                        <th>Type</th>
-                        <th>Date</th>
-                        <th>Category</th>
-                        <th>Description</th>
-                        <th class="text-end">Amount</th>
-                        <th>Deleted</th>
-                        <th class="text-end">Actions</th>
+                        <th>{{ _("Type") }}</th>
+                        <th>{{ _("Date") }}</th>
+                        <th>{{ _("Category") }}</th>
+                        <th>{{ _("Description") }}</th>
+                        <th class="text-end">{{ _("Amount") }}</th>
+                        <th>{{ _("Deleted") }}</th>
+                        <th class="text-end">{{ _("Actions") }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -43,10 +45,10 @@
                         </td>
                         <td class="cell-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary"
-                                    data-ft-restore="{{ row.restore_url }}">Restore</button>
+                                    data-ft-restore="{{ row.restore_url }}">{{ _("Restore") }}</button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     data-ft-purge="{{ row.purge_url }}"
-                                    data-ft-confirm="Delete this permanently? This cannot be undone.">Delete permanently</button>
+                                    data-ft-confirm="{{ _('Delete this permanently? This cannot be undone.') }}">{{ _("Delete permanently") }}</button>
                         </td>
                     </tr>
                     {% endfor %}

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from calendar import month_abbr, monthrange
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 
 import plotly.graph_objects as go
 from flask import Blueprint, render_template, request
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext
 
 from repository import expenses as expense_repo
 from repository import recurring as recurring_repo
@@ -18,12 +19,13 @@ from setup import clock
 from setup.charts import (
     PIE_CAPTION,
     PIE_LAYOUT,
-    RECURRING_SUFFIX,
     category_pie,
     figure_html,
+    recurring_label,
     spending_bars,
     spending_summary,
 )
+from setup.i18n import day_month, month_abbr, month_year
 from setup.setup_db import month_filter, validate_year
 
 plot_bp = Blueprint("plot", __name__)
@@ -54,7 +56,7 @@ def plot_expenditure() -> ResponseReturnValue:
             for day in range(1, max([today.day, *by_day]) + 1)
         ]
         year_rows = [
-            (month_abbr[month], by_month.get(month, 0.0))
+            (month_abbr(month), by_month.get(month, 0.0))
             for month in range(1, max([today.month, *by_month]) + 1)
         ]
         return render_template(
@@ -64,11 +66,11 @@ def plot_expenditure() -> ResponseReturnValue:
                 [(d, by_day.get(d, 0.0)) for d in range(1, days_in_month + 1)]
             ),
             month_summary=spending_summary(
-                [(today.replace(day=day).strftime("%d %b"), v) for day, v in month_rows]
+                [(day_month(today.replace(day=day)), v) for day, v in month_rows]
             ),
             month_rows=month_rows,
             year_plot_html=spending_bars(
-                [(month_abbr[m], by_month.get(m, 0.0)) for m in range(1, 13)]
+                [(month_abbr(m), by_month.get(m, 0.0)) for m in range(1, 13)]
             ),
             year_summary=spending_summary(year_rows),
             year_rows=year_rows,
@@ -109,15 +111,17 @@ def plot_custom_expenditure() -> ResponseReturnValue:
                 end_date=today.strftime("%Y-%m-%d"),
             )
         if not start_date or not end_date:
-            return _range_error("Choose both a From and a To date.")
+            return _range_error(gettext("Choose both a From and a To date."))
 
         try:
             start = datetime.strptime(start_date, "%Y-%m-%d")
             end = datetime.strptime(end_date, "%Y-%m-%d")
         except ValueError:
-            return _range_error("Enter both dates as YYYY-MM-DD.")
+            return _range_error(gettext("Enter both dates as YYYY-MM-DD."))
         if end < start:
-            return _range_error("The To date must not be before the From date.")
+            return _range_error(
+                gettext("The To date must not be before the From date.")
+            )
         start_date = start.strftime("%Y-%m-%d")
         end_date = end.strftime("%Y-%m-%d")
 
@@ -175,14 +179,19 @@ def plot_category_breakdown() -> ResponseReturnValue:
         else:
             fig = go.Figure()
             fig.update_layout(
-                title=f"No data for {year_int}/{str(month_str).zfill(2)}",
+                title=gettext(
+                    "No data for %(month)s",
+                    month=month_year(date(year_int, int(month_str), 1)),
+                ),
                 template="plotly_white",
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
             )
 
-        labelled = rows + [(f"{c}{RECURRING_SUFFIX}", v) for c, v in recurring]
-        plot_html = figure_html(fig, alt=f"Donut chart. {spending_summary(labelled)}")
+        labelled = rows + [(recurring_label(c), v) for c, v in recurring]
+        plot_html = figure_html(
+            fig, alt=f"{gettext('Donut chart.')} {spending_summary(labelled)}"
+        )
         return render_template(
             "category_breakdown.html",
             rows=labelled,

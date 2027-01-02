@@ -52,7 +52,7 @@
 
 {#- "SGD 155.57 of 150.00 (103.7%)": one style for budget figures everywhere. -#}
 {% macro budget_figures(spent, budget, pct) -%}
-{{ home_currency() }} {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct or 0) }}%)
+{{ _("%(currency)s %(spent)s of %(budget)s (%(percent)s%%)", currency=home_currency(), spent=(spent or 0)|money, budget=(budget or 0)|money, percent="%.1f"|format(pct or 0)) }}
 {%- endmacro %}
 
 {% macro quick_add_card(title, form_id, submit_label, col='col-md-4') -%}
@@ -64,7 +64,7 @@
                 {{ caller() }}
                 <div class="d-grid gap-2 mt-3">
                     <button type="submit" class="btn btn-success">{{ submit_label }}</button>
-                    <button type="reset" class="btn btn-outline-secondary">Clear</button>
+                    <button type="reset" class="btn btn-outline-secondary">{{ _("Clear") }}</button>
                 </div>
             </form>
         </div>
@@ -73,16 +73,16 @@
 {%- endmacro %}
 
 
-{% macro category_select(id, selected='', required=true, placeholder='Choose a category', remember=false) -%}
+{% macro category_select(id, selected='', required=true, placeholder=none, remember=false) -%}
 {%- set names = category_names() -%}
 <select id="{{ id }}" class="form-select" {% if required %}required{% endif %}{% if not names %} disabled{% endif %}{% if remember %} data-ft-remember-category{% endif %}>
-    <option value=""{% if not selected %} selected{% endif %}>{{ placeholder if names else 'No categories yet' }}</option>
+    <option value=""{% if not selected %} selected{% endif %}>{{ (placeholder or _('Choose a category')) if names else _('No categories yet') }}</option>
     {%- for name in names %}
     <option value="{{ name }}"{% if selected and name|lower == selected|lower %} selected{% endif %}>{{ name }}</option>
     {%- endfor %}
 </select>
 {%- if not names %}
-<div class="form-text">An admin can add categories under <a href="{{ url_for('admin.categories') }}">Admin &rsaquo; Categories</a>.</div>
+<div class="form-text">{% trans url=url_for('admin.categories') %}An admin can add categories under <a href="{{ url }}">Admin &rsaquo; Categories</a>.{% endtrans %}</div>
 {%- endif %}
 {%- endmacro %}
 
@@ -104,7 +104,7 @@
     {%- for category, message in messages %}
     <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
         {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ _('Close') }}"></button>
     </div>
     {%- endfor %}
 </div>
@@ -116,7 +116,7 @@
 {#- Compact icon buttons for list rows (Edit opens the page's edit dialog via
     data-ft-edit; Delete is handled by undo.js). The label is the accessible
     name and the tooltip. -#}
-{% macro edit_icon_button(label='Edit') -%}
+{% macro edit_icon_button(label) -%}
 <button type="button" class="btn btn-sm btn-outline-primary ft-icon-btn" data-ft-edit aria-label="{{ label }}" title="{{ label }}">
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.15 1.15a1.5 1.5 0 0 1 2.12 0l.58.58a1.5 1.5 0 0 1 0 2.12L5.6 13.1l-3.1.77a.5.5 0 0 1-.6-.6l.77-3.1 9.48-9.02zM11.5 3.21 3.97 10.4l-.47 1.9 1.9-.47 7.53-7.2-1.43-1.42z"/></svg>
 </button>
@@ -126,7 +126,7 @@
 <button type="button" class="btn btn-sm btn-outline-danger ft-icon-btn"
         data-ft-delete="{{ url }}" data-ft-year="{{ year }}"
         data-ft-confirm="{{ confirm }}" data-ft-label="{{ label }}"{% if reload %} data-ft-reload{% endif %}
-        aria-label="Delete {{ label | lower }}" title="Delete">
+        aria-label="{{ _('Delete %(item)s', item=label|lower) }}" title="{{ _('Delete') }}">
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 1.5h4a.5.5 0 0 1 .5.5v1H14a.5.5 0 0 1 0 1h-.56l-.8 9.6A1.5 1.5 0 0 1 11.15 15h-6.3a1.5 1.5 0 0 1-1.49-1.4L2.56 4H2a.5.5 0 0 1 0-1h3.5V2a.5.5 0 0 1 .5-.5zm.5 1.5h3v-.5h-3V3zM3.56 4l.8 9.52a.5.5 0 0 0 .5.48h6.29a.5.5 0 0 0 .5-.48L12.44 4H3.56zM6.5 6a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5zm3 0a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5z"/></svg>
 </button>
 {%- endmacro %}
@@ -135,7 +135,7 @@
 {% macro chart_table(label, rows) -%}
 {% if rows %}
 <details class="mt-3">
-    <summary>Show as a table</summary>
+    <summary>{{ _("Show as a table") }}</summary>
     <table class="table table-sm ft-table mt-2">
         <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="text-end">{{ home_currency() }}</th></tr></thead>
         <tbody>

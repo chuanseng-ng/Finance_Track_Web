@@ -32,7 +32,7 @@ def test_add_recurring_end_before_start(logged_in_client, end_date):
     for one month before, and a negative amount for two months before)."""
     resp = seed_recurring(logged_in_client, start_date="2025-03-01", end_date=end_date)
     assert resp.status_code == 400
-    assert "end_date" in resp.json["error"]
+    assert "end date must not be before" in resp.json["error"]
 
 
 def test_add_recurring_bad_dates(logged_in_client):

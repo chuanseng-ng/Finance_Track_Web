@@ -14,6 +14,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     function csrfToken() {
         var meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? meta.content : '';
@@ -67,7 +69,7 @@
             var undo = document.createElement('button');
             undo.type = 'button';
             undo.className = 'btn btn-sm btn-success ms-auto';
-            undo.textContent = 'Undo';
+            undo.textContent = t('Undo');
             undo.setAttribute('data-ft-undo', restoreUrl);
             if (removed) removedRows.set(undo, removed);
             row.appendChild(undo);
@@ -76,7 +78,7 @@
         close.type = 'button';
         close.className = 'btn-close me-2 m-auto' + (restoreUrl ? ' ms-2' : '');
         close.setAttribute('data-bs-dismiss', 'toast');
-        close.setAttribute('aria-label', 'Close');
+        close.setAttribute('aria-label', t('Close'));
         row.appendChild(close);
         toast.appendChild(row);
 
@@ -109,7 +111,7 @@
         var year = parseInt(btn.getAttribute('data-ft-year'), 10);
         var result = await postJSON(btn.getAttribute('data-ft-delete'), {year: year});
         if (!result.ok) {
-            showError(result.data.error || 'Delete failed.');
+            showError(result.data.error || t('Delete failed.'));
             return;
         }
         // The delete changed other rows too (a salary's neighbour): redraw all.
@@ -126,8 +128,8 @@
             focusRow(next);
             removed = {row: tr, placeholder: placeholder};
         }
-        var label = btn.getAttribute('data-ft-label') || 'Item';
-        showToast(label + ' deleted.', result.data.restore_url, removed);
+        var label = btn.getAttribute('data-ft-label') || t('Item');
+        showToast(t('{item} deleted.', {item: label}), result.data.restore_url, removed);
     }
 
     function hideToast(toast) {
@@ -144,7 +146,7 @@
         var result = await postJSON(btn.getAttribute('data-ft-undo'));
         if (!result.ok) {
             btn.disabled = false;
-            showError(result.data.error || 'Undo failed.');
+            showError(result.data.error || t('Undo failed.'));
             return;
         }
         var removed = removedRows.get(btn);
@@ -166,7 +168,7 @@
             removed.row.classList.remove('ft-row-restored');
         }, {once: true});
         hideToast(btn.closest('.toast'));
-        showToast('Restored.', null);
+        showToast(t('Restored.'), null);
     }
 
     async function onRestoreOrPurge(btn, attr, doneMessage) {
@@ -176,7 +178,7 @@
         var result = await postJSON(btn.getAttribute(attr));
         if (!result.ok) {
             btn.disabled = false;
-            showError(result.data.error || 'Request failed.');
+            showError(result.data.error || t('Request failed.'));
             return;
         }
         var tr = btn.closest('tr');
@@ -206,9 +208,9 @@
         } else if (btn.hasAttribute('data-ft-undo')) {
             onUndo(btn);
         } else if (btn.hasAttribute('data-ft-restore')) {
-            onRestoreOrPurge(btn, 'data-ft-restore', 'Restored.');
+            onRestoreOrPurge(btn, 'data-ft-restore', t('Restored.'));
         } else {
-            onRestoreOrPurge(btn, 'data-ft-purge', 'Permanently deleted.');
+            onRestoreOrPurge(btn, 'data-ft-purge', t('Permanently deleted.'));
         }
     });
 

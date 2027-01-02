@@ -211,6 +211,20 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   no expense, recurring, salary or budget row exists, soft-deleted ones included; after
   that it is locked. Names with `sgd` (`price_sgd`, `to_sgd()`) mean home currency;
   exports and the admin grid show `price_<code>`.
+- **Languages** (`setup/i18n.py`, Flask-Babel): every text a person reads is marked in
+  English: `_("...")` or `{% trans %}` in templates, `gettext` / `ngettext` in Python
+  (`lazy_gettext` for module constants; `str()` it before `jsonify`), and
+  `t('... {name}')` (`FTLocale.t`) in `static/*.js`, listed word for word in
+  `JS_MESSAGES`. Never build a sentence from pieces or add a plural `s`; use
+  placeholders and plural forms. A literal `%` is `%%` inside `_()`. Log messages,
+  CLI output and API field names stay English. The language is the menu's choice
+  (`ft_lang` cookie), else the browser's, among `LANGUAGES`; text without a
+  translation shows in English, and the menu appears once `LANGUAGES` has two entries.
+  Month names come from `month_year()` / `month_name()` / `month_abbr()` /
+  `day_month()`, never `strftime("%B")` (the Excel importer's English months excepted).
+  An app built in a test without `create_app()` needs `init_i18n(app)`.
+  `tests/setup/test_i18n.py` renders every page with a catalog that marks each text
+  and fails on any that skipped it; add new pages to its list.
 - **Currency conversion**: `setup/setup_stg.py:cfg_setup()` loads
   `cfg/user_config.yaml`. `to_sgd(cost, currency)` is the single conversion path for
   every write route: with no API URL (no key and `error_bypass` true) the amount passes
@@ -233,7 +247,7 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   recurring row per run of months; `Recurring` sheets (2024+) take `Price` or
   `Price (Month)` and month names such as `Sept`. A **positive** recurring price is
   income and becomes a `salary` period (a new salary closes the previous one, as in
-  the app). Recurring rows store monthly amounts (`price_sgd` in SGD, `ori_price` in
+  the app). Recurring rows store monthly amounts (`price_sgd` in the home currency, `ori_price` in
   the original currency), like rows added in the app. A remark such as `316.97 RMB` sets the
   original amount and currency (`RMB`->`CNY`, `NTD`->`TWD`). Dedupe looks at
   **live** rows only (a soft-deleted row does not block its re-import): expenses as a
@@ -572,14 +586,14 @@ the data dir and the process uid/gid if it cannot be written.
   so routes skip the live HTTP call.
 
 **Features:**
-- **Multi-currency display**: under the SGD spending total the dashboard lists
+- **Multi-currency display**: under the spending total the dashboard lists
   "Everyday expenses" and "Recurring (this month)" separately, each with its
-  foreign-currency amounts (`spending_breakdown`; SGD amounts get no
-  `SGD x → SGD x` line; hidden when it would only repeat the total). Recurring
+  foreign-currency amounts (`spending_breakdown`; home-currency amounts get no
+  line of their own; hidden when it would only repeat the total). Recurring
   amounts are per month (`recurring.month_totals(year, month)`), and budgets
   (dashboard, `/budgets`, alerts) and the year chart count them too; the daily and
   custom-range charts are everyday expenses only, and say so. The
-  expense list's `Amount` cell is `SGD <sgd>`, with `<price> <currency>` above
+  expense list's `Amount` cell is the home-currency amount, with `<price> <currency>` above
   it only for other currencies. Both category donuts (dashboard and
   `/plot_category_breakdown`) come from `setup/charts.py:category_pie()`:
   everyday slices plus hatched `"<category> (recurring)"` slices in the
@@ -602,7 +616,7 @@ the data dir and the process uid/gid if it cannot be written.
   Add a Salary form and every salary newest first
   (`repository.salary.list_salaries()`, `is_current` = active today).
   `POST /salary/<id>/edit` changes amount, currency and employer only (re-converting to
-  SGD); dates are fixed because each salary ends the day before the next starts.
+  the home currency); dates are fixed because each salary ends the day before the next starts.
   `salary.add_salary()` keeps that chain for a backdated start too (`end_before_next()`,
   shared with the Excel importer; a second salary on the same start date is a 400).
   `POST /salary/<id>/delete` is permanent (no Undo): the salary that ended the day before

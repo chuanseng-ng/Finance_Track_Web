@@ -3,12 +3,27 @@
 (function ($) {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     $.ajaxSetup({ headers: { 'X-CSRFToken': $('meta[name="csrf-token"]').attr('content') } });
 
     $(function () {
         $('#editableTable').DataTable({
             pageLength: 25,
-            lengthMenu: [25, 50, 75, 100]
+            lengthMenu: [25, 50, 75, 100],
+            language: {
+                search: t('Search:'),
+                lengthMenu: t('Show _MENU_ rows'),
+                info: t('Rows _START_ to _END_ of _TOTAL_'),
+                infoEmpty: t('No rows'),
+                emptyTable: t('No rows'),
+                infoFiltered: t('(filtered from _MAX_)'),
+                zeroRecords: t('No matching rows'),
+                paginate: {
+                    first: t('First'), last: t('Last'),
+                    next: t('Next'), previous: t('Previous')
+                }
+            }
         });
 
         // Delegated so Save buttons on every DataTables page are bound.
@@ -31,15 +46,15 @@
             }).done(function (response) {
                 if (response.success) {
                     window.FTUndo.showToast(response.moved
-                        ? 'Saved. The expense moved to ' + response.year + '.'
-                        : 'Saved.');
+                        ? t('Saved. The expense moved to {year}.', {year: response.year})
+                        : t('Saved.'));
                     if (response.moved) { row.remove(); }
                 } else {
-                    window.FTUndo.showError('Error: ' + (response.error || 'Update failed.'));
+                    window.FTUndo.showError(t('Error: {message}', {message: response.error || t('Update failed.')}));
                 }
             }).fail(function (xhr) {
                 var error = xhr.responseJSON && xhr.responseJSON.error;
-                window.FTUndo.showError('Error: ' + (error || xhr.statusText || 'Request failed.'));
+                window.FTUndo.showError(t('Error: {message}', {message: error || xhr.statusText || t('Request failed.')}));
             });
         });
     });

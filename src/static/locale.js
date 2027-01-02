@@ -8,7 +8,31 @@
 (function () {
     'use strict';
 
-    var lang = navigator.language || 'en';
+    // The browser's own format, unless a different language was picked in the
+    // menu: then the format follows the page.
+    var root = document.documentElement;
+    var lang = navigator.language || root.lang;
+    if (root.hasAttribute('data-ft-lang-chosen') &&
+            lang.split('-')[0] !== root.lang.split('-')[0]) lang = root.lang;
+
+    // The scripts' text in the page's language: t('Hi {name}', {name: 'A'}).
+    // Every text used is listed in setup/i18n.py (JS_MESSAGES).
+    var messages = JSON.parse(document.getElementById('ft-messages').textContent);
+    function t(text, values) {
+        return (messages[text] || text).replace(/\{(\w+)\}/g, function (match, name) {
+            return values && name in values ? values[name] : match;
+        });
+    }
+
+    // The language menu: remember the choice for a year and show it.
+    document.querySelectorAll('[data-ft-language]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            document.cookie = 'ft_lang=' + button.getAttribute('data-ft-language') +
+                '; path=/; max-age=31536000; SameSite=Lax' +
+                (location.protocol === 'https:' ? '; Secure' : '');
+            location.reload();
+        });
+    });
     var NUMBER = /\d{1,3}(?:,\d{3})*\.(\d{1,2})(?!\d)/g;
 
     function number(text) {
@@ -50,6 +74,6 @@
         return find('decimal', '.') + find('group', ',');
     }
 
-    window.FTLocale = {apply: apply, separators: separators()};
+    window.FTLocale = {t: t, apply: apply, separators: separators()};
     apply(document);
 })();

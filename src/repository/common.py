@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any
 
+from flask_babel import gettext, lazy_gettext
+
 from repository.errors import InvalidEdit
 from setup.migrations import SOFT_DELETE_TABLES
 from setup.setup_db import read_db, validate_year
@@ -95,6 +97,11 @@ def active_rows(
 # Longest item / location text accepted from a form (the inputs carry the same
 # maxlength). Any characters are allowed.
 MAX_TEXT_LENGTH = 100
+_FIELD_NAMES = {
+    "item": lazy_gettext("Item"),
+    "location": lazy_gettext("Location"),
+    "employer": lazy_gettext("Employer"),
+}
 
 
 def check_text_length(**values: Any) -> None:
@@ -102,5 +109,9 @@ def check_text_length(**values: Any) -> None:
     for name, value in values.items():
         if len(str(value or "").strip()) > MAX_TEXT_LENGTH:
             raise InvalidEdit(
-                f"{name.capitalize()} must be at most {MAX_TEXT_LENGTH} characters."
+                gettext(
+                    "%(field)s must be at most %(count)s characters.",
+                    field=_FIELD_NAMES[name],
+                    count=MAX_TEXT_LENGTH,
+                )
             )

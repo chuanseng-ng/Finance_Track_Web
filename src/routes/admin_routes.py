@@ -19,6 +19,7 @@ from flask import (
     url_for,
 )
 from flask.typing import ResponseReturnValue
+from flask_babel import gettext, ngettext
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from repository import ConversionFailed, InvalidEdit, RecordNotFound
@@ -127,12 +128,15 @@ def login() -> ResponseReturnValue:
         limiter = get_login_limiter()
         key = client_key()
         if limiter.is_blocked(key):
-            flash("Too many failed login attempts. Try again later.", "danger")
+            flash(gettext("Too many failed login attempts. Try again later."), "danger")
             return render_template("admin_login.html", next=next_url), 429
 
         admin_username, admin_password_hash = get_admin_credentials()
         if admin_username is None or admin_password_hash is None:
-            flash("Admin credentials are not configured in user_config.yaml.", "danger")
+            flash(
+                gettext("Admin credentials are not configured in user_config.yaml."),
+                "danger",
+            )
             return render_template("admin_login.html", next=next_url), 503
 
         username = request.form.get("username", "")
@@ -151,7 +155,7 @@ def login() -> ResponseReturnValue:
             return redirect(next_url or url_for("admin.dashboard"))
         else:
             limiter.record_failure(key)
-            flash("Invalid username or password.", "danger")
+            flash(gettext("Invalid username or password."), "danger")
 
     return render_template("admin_login.html", next=next_url)
 
@@ -160,7 +164,9 @@ def login() -> ResponseReturnValue:
 def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-statements
     """Display and edit the SQL database as a table based on a date range."""
     if not session.get("admin_logged_in"):
-        return admin_login_redirect("Please log in to access the admin dashboard.")
+        return admin_login_redirect(
+            gettext("Please log in to access the admin dashboard.")
+        )
 
     db_year = request.args.get("year")
     start_date = request.args.get("start_date")
@@ -174,7 +180,7 @@ def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-stat
         if db_year_int < 1000 or db_year_int > 9999:
             raise ValueError
     except (TypeError, ValueError):
-        flash("Invalid year parameter.", "danger")
+        flash(gettext("Invalid year parameter."), "danger")
         return redirect(url_for("admin.edit_table"))
     db_year_str = str(db_year_int)
 
@@ -186,7 +192,11 @@ def edit_table() -> ResponseReturnValue:  # pylint: disable=too-many-return-stat
         rows, columns = expense_repo.expenses_between(db_year_int, start_date, end_date)
     except sqlite3.Error as e:
         flash(
-            f"Error connecting to the database for year {db_year_str}: {str(e)}",
+            gettext(
+                "Error connecting to the database for year %(year)s: %(error)s",
+                year=db_year_str,
+                error=str(e),
+            ),
             "danger",
         )
         return redirect(url_for("admin.edit_table"))
@@ -215,19 +225,21 @@ def _edit_row(year: int) -> ResponseReturnValue:
     try:
         record_id = int(data.get("id"))  # type: ignore[arg-type]
     except (TypeError, ValueError):
-        return jsonify({"success": False, "error": "Invalid record id."}), 400
+        return jsonify({"success": False, "error": gettext("Invalid record id.")}), 400
     try:
         fields = expense_repo.parse_edit_fields(data)
         result = expense_repo.edit_expense(year, record_id, fields)
     except InvalidEdit as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
     except RecordNotFound:
-        return jsonify({"success": False, "error": "Record not found."}), 404
+        return jsonify({"success": False, "error": gettext("Record not found.")}), 404
     except ConversionFailed as exc:
         return jsonify({"success": False, "error": str(exc)}), 502
     except sqlite3.Error:
         logger.exception("Database error editing expense %s", record_id)
-        return jsonify({"success": False, "error": "An internal error occurred."})
+        return jsonify(
+            {"success": False, "error": gettext("An internal error occurred.")}
+        )
     return jsonify(
         {"success": True, "id": result.id, "year": result.year, "moved": result.moved}
     )
@@ -237,7 +249,7 @@ def _edit_row(year: int) -> ResponseReturnValue:
 def logout() -> ResponseReturnValue:
     """Admin logout."""
     session.pop("admin_logged_in", None)
-    flash("Logged out successfully.", "success")
+    flash(gettext("Logged out successfully."), "success")
     return redirect(url_for("admin.login"))
 
 
@@ -245,7 +257,9 @@ def logout() -> ResponseReturnValue:
 def dashboard() -> ResponseReturnValue:
     """Admin dashboard."""
     if not session.get("admin_logged_in"):
-        return admin_login_redirect("Please log in to access the admin dashboard.")
+        return admin_login_redirect(
+            gettext("Please log in to access the admin dashboard.")
+        )
 
     try:
         stats: system_repo.Stats | None = system_repo.stats()
@@ -266,17 +280,19 @@ def dashboard() -> ResponseReturnValue:
 def set_home_currency() -> ResponseReturnValue:
     """Choose the home currency, while no amounts are saved."""
     if not session.get("admin_logged_in"):
-        return admin_login_redirect("Please log in as admin to set the home currency.")
+        return admin_login_redirect(
+            gettext("Please log in as admin to set the home currency.")
+        )
     code = request.form.get("currency", "").strip().upper()
     if not is_supported_currency(code):
-        flash("Choose a currency from the list.", "danger")
+        flash(gettext("Choose a currency from the list."), "danger")
         return redirect(url_for("admin.dashboard"))
     try:
         system_repo.set_home_currency(code)
     except InvalidEdit as exc:
         flash(str(exc), "danger")
     else:
-        flash(f"The home currency is now {code}.", "success")
+        flash(gettext("The home currency is now %(code)s.", code=code), "success")
     return redirect(url_for("admin.dashboard"))
 
 
@@ -293,14 +309,16 @@ def human_size(n: int) -> str:
 def categories() -> ResponseReturnValue:
     """The category list behind every category drop-down: view and add."""
     if not session.get("admin_logged_in"):
-        return admin_login_redirect("Please log in as admin to manage categories.")
+        return admin_login_redirect(
+            gettext("Please log in as admin to manage categories.")
+        )
     if request.method == "POST":
         try:
             name = category_repo.add(request.form.get("name", ""))
         except InvalidEdit as exc:
             flash(str(exc), "danger")
         else:
-            flash(f"Added category '{name}'.", "success")
+            flash(gettext("Added category '%(name)s'.", name=name), "success")
         return redirect(url_for("admin.categories"))
     return render_template(
         "admin_categories.html",
@@ -314,29 +332,40 @@ def rename_category(category_id: int) -> ResponseReturnValue:
     """Rename a category (merging it into a listed one of that name) and its rows."""
     if not session.get("admin_logged_in"):
         return admin_login_redirect(
-            "Please log in as admin to manage categories.", url_for("admin.categories")
+            gettext("Please log in as admin to manage categories."),
+            url_for("admin.categories"),
         )
     try:
         done = category_repo.rename(category_id, request.form.get("name", ""))
     except InvalidEdit as exc:
         flash(str(exc), "danger")
     except RecordNotFound:
-        flash("That category no longer exists.", "warning")
+        flash(gettext("That category no longer exists."), "warning")
     else:
         flash(_renamed_message(done), "success")
     return redirect(url_for("admin.categories"))
 
 
 def _renamed_message(done: category_repo.Renamed) -> str:
-    rows = f"{done.rows} row{'s' if done.rows != 1 else ''}"
     if not done.merged:
-        return f"Renamed to '{done.name}' ({rows} updated)."
-    message = f"Merged into '{done.name}' ({rows} moved)."
+        return ngettext(
+            "Renamed to '%(name)s' (%(num)s row updated).",
+            "Renamed to '%(name)s' (%(num)s rows updated).",
+            done.rows,
+            name=done.name,
+        )
+    message = ngettext(
+        "Merged into '%(name)s' (%(num)s row moved).",
+        "Merged into '%(name)s' (%(num)s rows moved).",
+        done.rows,
+        name=done.name,
+    )
     if done.budgets_dropped:
-        years = ", ".join(str(y) for y in done.budgets_dropped)
-        message += (
-            f" Both categories had a budget for {years}; "
-            f"'{done.name}' kept one and the other was removed."
+        message += " " + gettext(
+            "Both categories had a budget for %(years)s; "
+            "'%(name)s' kept one and the other was removed.",
+            years=", ".join(str(y) for y in done.budgets_dropped),
+            name=done.name,
         )
     return message
 
@@ -346,14 +375,15 @@ def remove_category(category_id: int) -> ResponseReturnValue:
     """Remove a category that no row uses."""
     if not session.get("admin_logged_in"):
         return admin_login_redirect(
-            "Please log in as admin to manage categories.", url_for("admin.categories")
+            gettext("Please log in as admin to manage categories."),
+            url_for("admin.categories"),
         )
     try:
         name = category_repo.remove(category_id)
     except InvalidEdit as exc:
         flash(str(exc), "danger")
     except RecordNotFound:
-        flash("That category no longer exists.", "warning")
+        flash(gettext("That category no longer exists."), "warning")
     else:
-        flash(f"Removed category '{name}'.", "success")
+        flash(gettext("Removed category '%(name)s'.", name=name), "success")
     return redirect(url_for("admin.categories"))

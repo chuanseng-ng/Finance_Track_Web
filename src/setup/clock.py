@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import has_request_context, request
 
 from setup.config import load_yaml_config
+from setup.i18n import day_month
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ def today() -> date:
 
 
 def short_date(value: str | date | None) -> str:
-    """Return ``"31 Dec"`` for ``"2026-12-31"`` (the Jinja filter ``short_date``).
+    """Return ``"31 Dec"`` for ``"2026-12-31"`` (the filter ``short_date``).
 
     For lists already scoped to one month, where the year adds nothing. A
     value that is not an ISO date is returned unchanged.
@@ -125,4 +126,4 @@ def short_date(value: str | date | None) -> str:
         day = value if isinstance(value, date) else date.fromisoformat(str(value))
     except ValueError:
         return str(value)
-    return f"{day.day} {day:%b}"
+    return day_month(day)

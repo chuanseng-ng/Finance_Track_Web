@@ -5,6 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "flask>=2.2.5",
     "flask-wtf",
+    "flask-babel",
     "requests>=2.32.2",
     "pyyaml",
     "pandas",

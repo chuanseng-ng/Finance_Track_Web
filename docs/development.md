@@ -106,6 +106,24 @@ from a new CDN needs its origin in `STYLE_CDN_ORIGINS`.
 
 The e2e suite fails any test that triggers a CSP violation.
 
+## Translations
+
+The app is written in English and translated with
+[Flask-Babel](https://python-babel.github.io/flask-babel/). Mark every text a
+person reads, so that it can be translated:
+
+| Where | How |
+| --- | --- |
+| Templates | `{{ _("Save") }}`, `{{ _("Spent in %(month)s", month=m) }}`, `{% trans %}…{% pluralize %}…{% endtrans %}` |
+| Python | `gettext("…")`, `ngettext("…", "…", n)`; `lazy_gettext("…")` for module constants |
+| `static/*.js` | `t('Saved.')`, `t('{item} deleted.', {item: name})`, plus the same text in `JS_MESSAGES` in `setup/i18n.py` |
+
+Write whole sentences with placeholders, because other languages order words
+differently. Write a percent sign as `%%` in templates. What the user typed
+(items, locations, category names) is never translated, and log messages stay
+in English. `tests/setup/test_i18n.py` fails when a page shows text that was
+not marked.
+
 ## CI pipeline
 
 Every push and pull request runs `.github/workflows/ci.yml`:

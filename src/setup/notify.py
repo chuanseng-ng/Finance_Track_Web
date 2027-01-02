@@ -8,6 +8,8 @@ import ssl
 from email.message import EmailMessage
 from typing import Any
 
+from flask_babel import gettext, ngettext
+
 from setup.home_currency import home_currency
 from setup.setup_stg import get_smtp_config
 
@@ -76,13 +78,19 @@ def send_budget_alert_email(alerts: list[dict[str, Any]]) -> bool:
 
     lines = "\n".join(_format_alert_line(a) for a in alerts)
     body = (
-        "The following budget categories have crossed their alert threshold "
-        "this month:\n\n"
-        f"{lines}\n"
+        gettext(
+            "The following budget categories have crossed their alert threshold "
+            "this month:"
+        )
+        + f"\n\n{lines}\n"
     )
 
     message = EmailMessage()
-    message["Subject"] = f"Budget alert: {len(alerts)} category over threshold"
+    message["Subject"] = ngettext(
+        "Budget alert: %(num)s category over threshold",
+        "Budget alert: %(num)s categories over threshold",
+        len(alerts),
+    )
     message["From"] = smtp["from_addr"]
     message["To"] = smtp["to_addr"]
     message.set_content(body)

@@ -5,6 +5,8 @@
 (function () {
     'use strict';
 
+    var t = window.FTLocale.t;
+
     var csrfMeta = document.querySelector('meta[name="csrf-token"]');
     var csrfToken = csrfMeta ? csrfMeta.content : '';
 
@@ -72,7 +74,7 @@
             if (window.FTTheme) window.FTTheme.restylePlots();
         }).catch(function () {
             // The add worked; only the refresh failed.
-            toast('Saved, but the totals could not refresh. Reload the page to see them.', true);
+            toast(t('Saved, but the totals could not refresh. Reload the page to see them.'), true);
         }).then(function () {
             document.body.removeAttribute('data-ft-refreshing');
         });
@@ -101,17 +103,17 @@
                     data.ok = response.ok && !data.error;
                     return data;
                 }, function () {
-                    return { error: 'Request failed (HTTP ' + response.status + ').' };
+                    return { error: t('Request failed (HTTP {status}).', {status: response.status}) };
                 });
             }, function () {
-                return { error: 'Network error: could not reach the server.' };
+                return { error: t('Network error: could not reach the server.') };
             }).then(function (data) {
                 if (submit) submit.disabled = false;
                 if (!data.ok) {
-                    window.FTForms.showFormError(form, data.error || 'Request failed.');
+                    window.FTForms.showFormError(form, data.error || t('Request failed.'));
                     return;
                 }
-                toast(data.message || 'Saved.');
+                toast(data.message || t('Saved.'));
                 afterSave(form, sent);
                 refreshSummary();
             });
@@ -182,9 +184,8 @@
 
         function show() {
             var names = alerts.map(function (a) { return a.category; }).join(', ');
-            var plural = alerts.length === 1 ? 'category' : 'categories';
-            new Notification('Budget alert', {
-                body: alerts.length + ' ' + plural + ' over budget this month: ' + names
+            new Notification(t('Budget alert'), {
+                body: t('Over budget this month: {categories}', {categories: names})
             });
             sessionStorage.setItem(key, alerts.length.toString());
         }

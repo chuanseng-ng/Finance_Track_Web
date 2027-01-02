@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% set needs_plotly = true %}
 {% from "_macros.html" import chart_table %}
-{% block title %}Expenditure Plots{% endblock %}
+{% block title %}{{ _("Expenditure Plots") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-5">
         <div class="row mb-4">
             <div class="col-md-12">
                 <div class="card shadow-sm mb-4">
                     <div class="card-body">
-                        <h1 class="h2 card-title text-center mb-4">Expenditure Plots</h1>
-                        <h2 class="h4 mb-3">Current Month's Expenditure</h2>
-                        <p class="text-muted small">Everyday expenses only. Recurring costs count per month, not per day.</p>
+                        <h1 class="h2 card-title text-center mb-4">{{ _("Expenditure Plots") }}</h1>
+                        <h2 class="h4 mb-3">{{ _("Current Month's Expenditure") }}</h2>
+                        <p class="text-muted small">{{ _("Everyday expenses only. Recurring costs count per month, not per day.") }}</p>
                         <div>
                             {{ month_plot_html|safe }}
                             <p class="ft-caption" data-ft-num>{{ month_summary }}</p>
-                            {{ chart_table('Day', month_rows) }}
+                            {{ chart_table(_('Day'), month_rows) }}
                         </div>
                         <hr>
-                        <h2 class="h4 mb-3">Current Year's Expenditure</h2>
-                        <p class="text-muted small">Everyday and recurring expenses, per month.</p>
+                        <h2 class="h4 mb-3">{{ _("Current Year's Expenditure") }}</h2>
+                        <p class="text-muted small">{{ _("Everyday and recurring expenses, per month.") }}</p>
                         <div>
                             {{ year_plot_html|safe }}
                             <p class="ft-caption" data-ft-num>{{ year_summary }}</p>
-                            {{ chart_table('Month', year_rows) }}
+                            {{ chart_table(_('Month'), year_rows) }}
                         </div>
                         <div class="text-center mt-4">
-                            <a href="{{ url_for('index.index') }}" class="btn btn-outline-primary">Back to Main Page</a>
+                            <a href="{{ url_for('index.index') }}" class="btn btn-outline-primary">{{ _("Back to Main Page") }}</a>
                         </div>
                     </div>
                 </div>

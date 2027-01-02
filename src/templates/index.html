@@ -2,24 +2,24 @@
 {#- Always: the first quick add of the month swaps in a chart without a reload. -#}
 {% set needs_plotly = true %}
 {% from "_macros.html" import budget_figures, category_field, currency_field, field, money_field %}
-{% block title %}Expense Tracker{% endblock %}
+{% block title %}{{ _("Expense Tracker") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-4">
         {#- Month switcher: ?month=YYYY-MM; no "next" past this month. -#}
         <div class="ft-month-nav" id="ft-month-nav">
             {% if prev_month %}
-            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=prev_month) }}" aria-label="Previous month" title="Previous month" id="ft-month-prev">&lsaquo;</a>
+            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=prev_month) }}" aria-label="{{ _('Previous month') }}" title="{{ _('Previous month') }}" id="ft-month-prev">&lsaquo;</a>
             {% else %}
             <span class="btn btn-sm ft-icon-btn disabled" aria-hidden="true">&lsaquo;</span>
             {% endif %}
             <h1 class="h2 ft-month-title" id="ft-month-title">{{ month_label }}</h1>
             {% if next_month %}
-            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="Next month" title="Next month" id="ft-month-next">&rsaquo;</a>
+            <a class="btn btn-sm ft-icon-btn" href="{{ url_for('index.index', month=next_month) }}" aria-label="{{ _('Next month') }}" title="{{ _('Next month') }}" id="ft-month-next">&rsaquo;</a>
             {% else %}
             <span class="btn btn-sm ft-icon-btn disabled" aria-hidden="true">&rsaquo;</span>
             {% endif %}
             {% if not is_this_month %}
-            <a class="ft-back" href="{{ url_for('index.index') }}">Back to this month</a>
+            <a class="ft-back" href="{{ url_for('index.index') }}">{{ _("Back to this month") }}</a>
             {% endif %}
         </div>
         {#- Re-rendered in place after a quick add (dashboard.js fetches this
@@ -28,30 +28,35 @@
         <div id="ft-dashboard-live" data-ft-live>
         {% if home_currency_open %}
         <div class="alert alert-info" id="home-currency-hint">
-            Totals are counted in <strong>{{ home_currency() }}</strong>. To use another currency,
-            <a href="{{ url_for('admin.dashboard') }}#home-currency" class="alert-link">choose it in Admin</a>
+            {% trans trimmed currency=home_currency(), url=url_for('admin.dashboard') %}
+            Totals are counted in <strong>{{ currency }}</strong>. To use another currency,
+            <a href="{{ url }}#home-currency" class="alert-link">choose it in Admin</a>
             before you add your first amount. It cannot be changed afterwards.
+            {% endtrans %}
         </div>
         {% endif %}
         {% if budget_alerts %}
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <strong>Budget alert:</strong>
-            {{ budget_alerts | length }} categor{{ 'y' if budget_alerts | length == 1 else 'ies' }}
-            over {{ budget_alert_threshold | round(0, 'floor') | int }}% of budget this month.
+            <strong>{{ _("Budget alert:") }}</strong>
+            {% trans trimmed count=budget_alerts|length, percent=budget_alert_threshold|round(0, 'floor')|int %}
+            {{ count }} category over {{ percent }}% of budget this month.
+            {% pluralize %}
+            {{ count }} categories over {{ percent }}% of budget this month.
+            {% endtrans %}
             <ul class="mb-0 mt-1">
                 {% for a in budget_alerts %}
                 <li>{{ a.category }}: <span data-ft-num>{{ budget_figures(a.spent, a.budget, a.pct) }}</span></li>
                 {% endfor %}
             </ul>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ _('Close') }}"></button>
         </div>
         {% endif %}
         <script type="application/json" id="budget-alerts-data">{{ budget_alerts | tojson }}</script>
         {#- The statement: what went out this month, and what is left of the
             salary. -#}
-        <section class="ft-statement" aria-label="{{ month_label }} summary">
+        <section class="ft-statement" aria-label="{{ _('%(month)s summary', month=month_label) }}">
             <div class="ft-lead">
-                <p class="metric-label mb-0">Spent in {{ viewed_month.strftime('%B') }}</p>
+                <p class="metric-label mb-0">{{ _('Spent in %(month)s', month=viewed_month|month_name) }}</p>
                 <p class="metric-value"><span class="metric-unit">{{ home_currency() }}</span>{{ monthly_spending|money }}</p>
                 {% if spending_breakdown %}
                 <dl class="ft-breakdown small mb-0">
@@ -71,7 +76,7 @@
                 {% endif %}
             </div>
             <div class="ft-side">
-                <p class="metric-label mb-1">Left from salary</p>
+                <p class="metric-label mb-1">{{ _("Left from salary") }}</p>
                 <p class="metric-value {{ 'is-accent' if monthly_balance >= 0 else 'is-negative' }}"><span class="metric-unit">{{ home_currency() }}</span>{{ monthly_balance|money }}</p>
                 {% if monthly_income %}
                 {% set used_pct = (monthly_spending / monthly_income * 100) if monthly_income else 0 %}
@@ -80,15 +85,15 @@
                         <div class="progress-bar {{ 'bg-danger' if used_pct >= 100 else 'bg-success' }}" role="progressbar"
                              data-pct="{{ used_pct }}"
                              aria-valuenow="{{ [used_pct, 100] | min }}" aria-valuemin="0" aria-valuemax="100"
-                             aria-label="{{ '%.0f'|format(used_pct) }}% of salary spent"></div>
+                             aria-label="{{ _('%(percent)s%% of salary spent', percent='%.0f'|format(used_pct)) }}"></div>
                     </div>
                     <div class="ft-meter-figures">
-                        <span>{{ '%.0f'|format(used_pct) }}% of salary spent</span>
-                        <span data-ft-num>Salary {{ home_currency() }} {{ monthly_income|money }}</span>
+                        <span>{{ _('%(percent)s%% of salary spent', percent='%.0f'|format(used_pct)) }}</span>
+                        <span data-ft-num>{{ _('Salary %(currency)s %(amount)s', currency=home_currency(), amount=monthly_income|money) }}</span>
                     </div>
                 </div>
                 {% endif %}
-                <p class="small mb-0"><a href="{{ url_for('salary.income') }}">Salary and income</a></p>
+                <p class="small mb-0"><a href="{{ url_for('salary.income') }}">{{ _("Salary and income") }}</a></p>
             </div>
         </section>
         <div class="row g-4 mb-4">
@@ -97,13 +102,13 @@
                     {% if category_chart_html %}
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h2 class="h3 card-title">Where it went</h2>
-                            <a href="{{ url_for('plot.plot_category_breakdown', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">Category report</a>
+                            <h2 class="h3 card-title">{{ _("Where it went") }}</h2>
+                            <a href="{{ url_for('plot.plot_category_breakdown', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">{{ _("Category report") }}</a>
                         </div>
                         <div class="ft-where">
                             <div>{{ category_chart_html | safe }}</div>
                             {% if category_totals %}
-                            <ul class="ft-legend list-unstyled small" aria-label="Spending by category">
+                            <ul class="ft-legend list-unstyled small" aria-label="{{ _('Spending by category') }}">
                                 {% for c in category_totals %}
                                 <li class="ft-legend-row">
                                     <span class="ft-legend-swatch" data-ft-color="{{ c.colour }}" aria-hidden="true"></span>
@@ -118,9 +123,9 @@
                     </div>
                     {% else %}
                     <div class="card-body ft-empty-state" id="ft-empty-state">
-                        <h2 class="h3 card-title">Nothing spent {{ 'this month yet' if is_this_month else 'in ' ~ month_label }}</h2>
-                        <p class="text-muted mb-0">Add your first expense below and this panel shows where your money goes, by category.
-                        {%- if not budget_progress %} Set a monthly limit per category under <a href="{{ url_for('budget.budgets_list') }}">Budgets</a> to track it here.{% endif %}</p>
+                        <h2 class="h3 card-title">{{ _('Nothing spent this month yet') if is_this_month else _('Nothing spent in %(month)s', month=month_label) }}</h2>
+                        <p class="text-muted mb-0">{{ _('Add your first expense below and this panel shows where your money goes, by category.') }}
+                        {%- if not budget_progress %} {% trans url=url_for('budget.budgets_list') %}Set a monthly limit per category under <a href="{{ url }}">Budgets</a> to track it here.{% endtrans %}{% endif %}</p>
                     </div>
                     {% endif %}
                 </div>
@@ -130,8 +135,8 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h2 class="h3 card-title">Budgets</h2>
-                            <a href="{{ url_for('budget.budgets_list') }}">Manage budgets</a>
+                            <h2 class="h3 card-title">{{ _("Budgets") }}</h2>
+                            <a href="{{ url_for('budget.budgets_list') }}">{{ _("Manage budgets") }}</a>
                         </div>
                         {% for b in budget_progress %}
                         <div class="ft-budget-row">
@@ -143,7 +148,7 @@
                                 <div class="progress-bar {{ b.color }}" role="progressbar"
                                      data-pct="{{ b.pct }}"
                                      aria-valuenow="{{ [b.pct, 100] | min }}" aria-valuemin="0" aria-valuemax="100"
-                                     aria-label="{{ b.category }}: {{ '%.1f'|format(b.pct) }}% of budget"></div>
+                                     aria-label="{{ _('%(category)s: %(percent)s%% of budget', category=b.category, percent='%.1f'|format(b.pct)) }}"></div>
                             </div>
                         </div>
                         {% endfor %}
@@ -158,9 +163,9 @@
                 <div class="card h-100" id="ft-recent-live" data-ft-live>
                     <div class="card-body">
                         <div class="ft-panel-head">
-                            <h2 class="h3 card-title">Recent expenses</h2>
+                            <h2 class="h3 card-title">{{ _("Recent expenses") }}</h2>
                             {% if recent_total %}
-                            <a href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">View all {{ recent_total }}</a>
+                            <a href="{{ url_for('index.expenses_list', year=viewed_month.year, month='%02d'|format(viewed_month.month)) }}">{{ _('View all %(count)s', count=recent_total) }}</a>
                             {% endif %}
                         </div>
                         {% if recent_expenses %}
@@ -180,7 +185,7 @@
                             {% endfor %}
                         </ul>
                         {% else %}
-                        <p class="text-muted mb-0">No expenses {{ 'yet this month' if is_this_month else 'in ' ~ month_label }}.</p>
+                        <p class="text-muted mb-0">{{ _('No expenses yet this month.') if is_this_month else _('No expenses in %(month)s.', month=month_label) }}</p>
                         {% endif %}
                     </div>
                 </div>
@@ -188,19 +193,19 @@
             <div class="col-lg-5" id="add-expense">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h2 class="h3 card-title">Add an expense</h2>
+                        <h2 class="h3 card-title">{{ _("Add an expense") }}</h2>
                         <form id="expense-form">
-                            {{ field('Date', 'date', type='date') }}
-                            {{ category_field('Category', 'category', remember=true) }}
-                            {{ field('Item', 'item', maxlength=max_text_length) }}
-                            {{ field('Location', 'location', maxlength=max_text_length) }}
+                            {{ field(_('Date'), 'date', type='date') }}
+                            {{ category_field(_('Category'), 'category', remember=true) }}
+                            {{ field(_('Item'), 'item', maxlength=max_text_length) }}
+                            {{ field(_('Location'), 'location', maxlength=max_text_length) }}
                             <div class="row g-2">
-                                <div class="col-7">{{ money_field('Cost', 'price') }}</div>
-                                <div class="col-5">{{ currency_field('Currency', 'currency') }}</div>
+                                <div class="col-7">{{ money_field(_('Cost'), 'price') }}</div>
+                                <div class="col-5">{{ currency_field(_('Currency'), 'currency') }}</div>
                             </div>
                             <div class="d-flex gap-2 mt-1">
-                                <button type="submit" class="btn btn-success flex-grow-1">Add Expense</button>
-                                <button type="reset" class="btn btn-outline-secondary">Clear</button>
+                                <button type="submit" class="btn btn-success flex-grow-1">{{ _("Add Expense") }}</button>
+                                <button type="reset" class="btn btn-outline-secondary">{{ _("Clear") }}</button>
                             </div>
                         </form>
                     </div>
@@ -208,7 +213,7 @@
             </div>
         </div>
         {#- Phones: a floating button that jumps to the Add an Expense form. -#}
-        <a href="#add-expense" class="ft-fab d-lg-none" id="ft-fab" aria-label="Add an expense" title="Add an expense">+</a>
+        <a href="#add-expense" class="ft-fab d-lg-none" id="ft-fab" aria-label="{{ _('Add an expense') }}" title="{{ _('Add an expense') }}">+</a>
     </main>
 {% endblock %}
 {% block scripts %}

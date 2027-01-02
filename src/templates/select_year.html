@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Select Year{% endblock %}
+{% block title %}{{ _("Select Year") }}{% endblock %}
 {% block content %}
     <main id="main" tabindex="-1" class="container mt-5">
         <div class="row justify-content-center">
             <div class="col-md-6">
                 <div class="card shadow">
                     <div class="card-body">
-                        <h1 class="h2 card-title text-center mb-4">Select Year</h1>
+                        <h1 class="h2 card-title text-center mb-4">{{ _("Select Year") }}</h1>
                         <form action="{{ url_for('admin.edit_table') }}" method="get">
                             <div class="mb-3">
-                                <label for="year" class="form-label">Enter Year:</label>
+                                <label for="year" class="form-label">{{ _("Enter Year:") }}</label>
                                 <input type="number" id="year" name="year" class="form-control" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100">Submit</button>
+                            <button type="submit" class="btn btn-primary w-100">{{ _("Submit") }}</button>
                         </form>
                         <div class="text-center mt-3">
-                            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link">Back to Dashboard</a>
+                            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-link">{{ _("Back to Dashboard") }}</a>
                         </div>
                     </div>
                 </div>

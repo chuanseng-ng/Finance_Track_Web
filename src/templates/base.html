@@ -1,11 +1,11 @@
 {% from "_macros.html" import flash_messages %}
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="{{ current_language()|replace('_', '-') }}"{% if language_chosen() %} data-ft-lang-chosen{% endif %} data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}Expense Tracker{% endblock %}</title>
+    <title>{% block title %}{{ _("Expense Tracker") }}{% endblock %}</title>
     <link rel="icon" href="{{ url_for('static', filename='icons/icon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ url_for('static', filename='icons/icon-32.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
@@ -71,15 +71,15 @@
     {% block head_extra %}{% endblock %}
 </head>
 <body>
-    <a class="ft-skip-link visually-hidden-focusable" href="#main">Skip to content</a>
+    <a class="ft-skip-link visually-hidden-focusable" href="#main">{{ _("Skip to content") }}</a>
     <nav class="navbar navbar-expand-lg sticky-top">
         <div class="container">
             <a class="navbar-brand" href="{{ url_for('index.index') }}">
-                <img class="brand-icon" src="{{ url_for('static', filename='icons/icon.svg') }}" width="28" height="28" alt="">Expense Tracker
+                <img class="brand-icon" src="{{ url_for('static', filename='icons/icon.svg') }}" width="28" height="28" alt="">{{ _("Expense Tracker") }}
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#navbarNav" aria-controls="navbarNav"
-                    aria-expanded="false" aria-label="Toggle navigation">
+                    aria-expanded="false" aria-label="{{ _('Toggle navigation') }}">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
@@ -90,36 +90,48 @@
                     {% macro nav_item(endpoint, label, active) -%}
                     <li class="nav-item"><a class="nav-link{{ ' active' if active }}"{{ ' aria-current="page"'|safe if active }} href="{{ url_for(endpoint) }}">{{ label }}</a></li>
                     {%- endmacro %}
-                    {{ nav_item('index.index', 'Dashboard', ep == 'index.index') }}
-                    {{ nav_item('index.expenses_list', 'Expenses', ep == 'index.expenses_list') }}
-                    {{ nav_item('recurring.recurring_list', 'Recurring', ep == 'recurring.recurring_list') }}
-                    {{ nav_item('salary.income', 'Income', ep == 'salary.income') }}
-                    {{ nav_item('budget.budgets_list', 'Budgets', ep == 'budget.budgets_list') }}
+                    {{ nav_item('index.index', _('Dashboard'), ep == 'index.index') }}
+                    {{ nav_item('index.expenses_list', _('Expenses'), ep == 'index.expenses_list') }}
+                    {{ nav_item('recurring.recurring_list', _('Recurring'), ep == 'recurring.recurring_list') }}
+                    {{ nav_item('salary.income', _('Income'), ep == 'salary.income') }}
+                    {{ nav_item('budget.budgets_list', _('Budgets'), ep == 'budget.budgets_list') }}
                     {% set on_reports = ep.startswith('plot.') %}
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle{{ ' active' if on_reports }}" href="#" id="nav-reports" role="button" data-bs-toggle="dropdown" aria-expanded="false">Reports</a>
+                        <a class="nav-link dropdown-toggle{{ ' active' if on_reports }}" href="#" id="nav-reports" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _("Reports") }}</a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-reports">
-                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_expenditure') }}">Month and year charts</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_category_breakdown') }}">Spending by category</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_custom_expenditure') }}">Custom date range</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_expenditure') }}">{{ _("Month and year charts") }}</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_category_breakdown') }}">{{ _("Spending by category") }}</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('plot.plot_custom_expenditure') }}">{{ _("Custom date range") }}</a></li>
                         </ul>
                     </li>
                     {% set on_more = ep == 'trash.deleted_list' or ep.startswith('admin.') or ep.startswith('index.upload') %}
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle{{ ' active' if on_more }}" href="#" id="nav-more" role="button" data-bs-toggle="dropdown" aria-expanded="false">More</a>
+                        <a class="nav-link dropdown-toggle{{ ' active' if on_more }}" href="#" id="nav-more" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ _("More") }}</a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-more">
-                            <li><a class="dropdown-item" href="{{ url_for('trash.deleted_list') }}">Recently deleted</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('admin.login') }}">Admin</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('trash.deleted_list') }}">{{ _("Recently deleted") }}</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin.login') }}">{{ _("Admin") }}</a></li>
                         </ul>
                     </li>
-                    <li class="nav-item"><a class="nav-link" id="nav-logout" href="{{ url_for('auth.logout') }}">Logout</a></li>
+                    <li class="nav-item"><a class="nav-link" id="nav-logout" href="{{ url_for('auth.logout') }}">{{ _("Logout") }}</a></li>
+                    {% endif %}
+                    {#- Shown once there is a second language (setup/i18n.py);
+                        locale.js stores the choice and reloads. -#}
+                    {% if languages|length > 1 %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="nav-language" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ _("Language") }}">{{ languages[current_language()] }}</a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-language">
+                            {% for code, name in languages.items() %}
+                            <li><button type="button" class="dropdown-item{{ ' active' if code == current_language() }}"{% if code == current_language() %} aria-current="true"{% endif %} data-ft-language="{{ code }}" lang="{{ code|replace('_', '-') }}">{{ name }}</button></li>
+                            {% endfor %}
+                        </ul>
+                    </li>
                     {% endif %}
                     <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
                         {#- CSS shows the moon in light mode and the sun in dark
                             mode; theme.js keeps aria-pressed in step. -#}
                         <button id="theme-toggle" type="button"
                                 class="ft-theme-toggle" aria-pressed="false"
-                                aria-label="Dark mode" title="Dark mode">
+                                aria-label="{{ _('Dark mode') }}" title="{{ _('Dark mode') }}">
                             <span id="theme-toggle-icon" aria-hidden="true">
                                 <svg class="ft-icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M6.2 1.1a.6.6 0 0 1 .1.7A5.6 5.6 0 0 0 13.5 9.5a.6.6 0 0 1 .8.8A6.9 6.9 0 1 1 5.5 1a.6.6 0 0 1 .7.1z"/></svg>
                                 <svg class="ft-icon-sun" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="3.2"/><path d="M8 .5a.7.7 0 0 1 .7.7v1.3a.7.7 0 0 1-1.4 0V1.2A.7.7 0 0 1 8 .5zm0 12.3a.7.7 0 0 1 .7.7v1.3a.7.7 0 0 1-1.4 0v-1.3a.7.7 0 0 1 .7-.7zM15.5 8a.7.7 0 0 1-.7.7h-1.3a.7.7 0 0 1 0-1.4h1.3a.7.7 0 0 1 .7.7zM3.2 8a.7.7 0 0 1-.7.7H1.2a.7.7 0 0 1 0-1.4h1.3a.7.7 0 0 1 .7.7zm9.1-5.3a.7.7 0 0 1 0 1l-.9.9a.7.7 0 1 1-1-1l.9-.9a.7.7 0 0 1 1 0zM5.6 10.4a.7.7 0 0 1 0 1l-.9.9a.7.7 0 0 1-1-1l.9-.9a.7.7 0 0 1 1 0zm6.7 2.9a.7.7 0 0 1-1 0l-.9-.9a.7.7 0 0 1 1-1l.9.9a.7.7 0 0 1 0 1zM5.6 5.6a.7.7 0 0 1-1 0l-.9-.9a.7.7 0 0 1 1-1l.9.9a.7.7 0 0 1 0 1z"/></svg>
@@ -140,6 +152,8 @@
     <script src="{{ url_for('static', filename='plots.js') }}" defer></script>
     {% endif %}
     <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
+    {#- The scripts' own text in the page's language, for FTLocale.t(). -#}
+    <script type="application/json" id="ft-messages">{{ js_messages()|tojson }}</script>
     <script src="{{ url_for('static', filename='locale.js') }}"></script>
     <script src="{{ url_for('static', filename='undo.js') }}"></script>
     <script src="{{ url_for('static', filename='forms.js') }}"></script>

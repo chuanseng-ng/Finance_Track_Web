@@ -92,7 +92,7 @@ def test_quick_add_validation_error_shows_server_message(
     form.locator("#recurring_price").fill("30")
     form.get_by_role("button", name="Add Recurring Expense").click()
     expect(form.get_by_role("alert")).to_have_text(
-        "end_date must not be before start_date."
+        "The end date must not be before the start date."
     )
 
     open_expenses(page)

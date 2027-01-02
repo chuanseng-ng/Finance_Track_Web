@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from flask import abort, jsonify, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
+from flask_babel import lazy_gettext
 from werkzeug.security import check_password_hash
 
 from setup.login_security import current_path
@@ -110,7 +111,7 @@ def make_localhost_guard(
     return _guard
 
 
-SESSION_ENDED = (
+SESSION_ENDED = lazy_gettext(
     "Your session ended, so nothing was saved. Reload the page to log in again."
 )
 
@@ -127,7 +128,7 @@ def require_login() -> ResponseReturnValue | None:
         return None
     if not session.get("logged_in"):
         if wants_json():
-            return jsonify({"success": False, "error": SESSION_ENDED}), 401
+            return jsonify({"success": False, "error": str(SESSION_ENDED)}), 401
         # Return to the same view after login; a POST-only URL can't be reopened.
         target = current_path() if request.method in ("GET", "HEAD") else "/"
         return redirect(url_for("auth.login", next=target))

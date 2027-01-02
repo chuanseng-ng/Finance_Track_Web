@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from flask_babel import gettext
+
 from repository.common import LIVE, deleted_stamp
 from repository.errors import InvalidEdit
 from setup.home_currency import HOME_CURRENCY_KEY
@@ -112,7 +114,9 @@ def set_home_currency(code: str) -> None:
         conn.execute("BEGIN IMMEDIATE")
         if _has_amounts(conn):
             raise InvalidEdit(
-                "The home currency is locked because amounts are already saved."
+                gettext(
+                    "The home currency is locked because amounts are already saved."
+                )
             )
         conn.execute(
             "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",

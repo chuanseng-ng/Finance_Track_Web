@@ -4,19 +4,35 @@ from __future__ import annotations
 
 from flask import Flask, jsonify, render_template
 from flask.typing import ResponseReturnValue
+from flask_babel import lazy_gettext
+from flask_babel.speaklater import LazyString
 from werkzeug.exceptions import HTTPException
 
 from setup.auth import wants_json
 
-_MESSAGES: dict[int, tuple[str, str]] = {
-    400: ("That request didn't work", "Check what you entered and try again."),
-    403: ("You can't open this page", "This page isn't available to you."),
-    404: ("Page not found", "The address may be wrong, or the page has moved."),
-    405: ("That page can't be opened directly", "Use the menu to get there instead."),
+_MESSAGES: dict[int, tuple[LazyString, LazyString]] = {
+    400: (
+        lazy_gettext("That request didn't work"),
+        lazy_gettext("Check what you entered and try again."),
+    ),
+    403: (
+        lazy_gettext("You can't open this page"),
+        lazy_gettext("This page isn't available to you."),
+    ),
+    404: (
+        lazy_gettext("Page not found"),
+        lazy_gettext("The address may be wrong, or the page has moved."),
+    ),
+    405: (
+        lazy_gettext("That page can't be opened directly"),
+        lazy_gettext("Use the menu to get there instead."),
+    ),
     500: (
-        "Something went wrong",
-        "The page could not be shown. Try again in a moment; "
-        "the server log has the details.",
+        lazy_gettext("Something went wrong"),
+        lazy_gettext(
+            "The page could not be shown. Try again in a moment; "
+            "the server log has the details."
+        ),
     ),
 }
 
