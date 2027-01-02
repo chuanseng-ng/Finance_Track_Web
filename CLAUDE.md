@@ -216,7 +216,8 @@ dev`). After changing dependencies run `uv lock`: the Docker build uses
   (`lazy_gettext` for module constants; `str()` it before `jsonify`), and
   `t('... {name}')` (`FTLocale.t`) in `static/*.js`, listed word for word in
   `JS_MESSAGES`. Never build a sentence from pieces or add a plural `s`; use
-  placeholders and plural forms. A literal `%` is `%%` inside `_()`. Log messages,
+  placeholders and plural forms. Never call `gettext` inside an f-string
+  (Babel cannot see it on Python 3.11). A literal `%` is `%%` inside `_()`. Log messages,
   CLI output and API field names stay English. The language is the menu's choice
   (`ft_lang` cookie), else the browser's, among `LANGUAGES`; text without a
   translation shows in English. `LANGUAGES` is `en` and `zh_Hans`. After changing a

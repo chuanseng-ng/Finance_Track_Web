@@ -119,7 +119,8 @@ person reads, so that it can be translated:
 | `static/*.js` | `t('Saved.')`, `t('{item} deleted.', {item: name})`, plus the same text in `JS_MESSAGES` in `setup/i18n.py` |
 
 Write whole sentences with placeholders, because other languages order words
-differently. Write a percent sign as `%%` in templates. What the user typed
+differently. Write a percent sign as `%%` in templates. Do not call `gettext`
+inside an f-string: on Python 3.11 Babel does not find the text there. What the user typed
 (items, locations, category names) is never translated, and log messages stay
 in English. `tests/setup/test_i18n.py` fails when a page shows text that was
 not marked.
