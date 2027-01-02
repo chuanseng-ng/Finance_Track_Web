@@ -27,6 +27,7 @@ from setup.auth import (
     warn_on_untrusted_proxy,
 )
 from setup.config import log_startup_warnings
+from setup.home_currency import home_currency
 from setup.money import format_money
 from setup.security_headers import init_security_headers
 from setup.setup_db import ensure_database
@@ -97,7 +98,8 @@ def create_app() -> Flask:
     # The listed categories, for the category drop-downs (called only by the
     # templates that render one).
     app.jinja_env.globals["category_names"] = categories.names
-    app.jinja_env.globals["common_currencies"] = setup_stg.COMMON_CURRENCIES
+    app.jinja_env.globals["currency_choices"] = setup_stg.currency_choices
+    app.jinja_env.globals["home_currency"] = home_currency
     app.jinja_env.globals["max_text_length"] = MAX_TEXT_LENGTH
     app.jinja_env.globals["timezone_info"] = clock.timezone_info
     app.jinja_env.filters["money"] = format_money

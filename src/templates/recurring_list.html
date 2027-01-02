@@ -67,10 +67,10 @@
                         <td class="cell-item cell-wide">{{ row[4] }}</td>
                         <td class="cell-location">{{ row[5] }}</td>
                         <td class="cell-amount cell-num">
-                            {% if row[7] != 'SGD' %}
+                            {% if row[7] != home_currency() %}
                             <span class="cell-original cell-sub"><span class="cell-price" data-ft-num>{{ row[6]|money }}</span> <span class="cell-currency">{{ row[7] }}</span></span>
                             {% endif %}
-                            <span class="cell-sgd">SGD <span class="cell-price_sgd" data-ft-num>{{ row[8]|money }}</span>/mo</span>
+                            <span class="cell-sgd">{{ home_currency() }} <span class="cell-price_sgd" data-ft-num>{{ row[8]|money }}</span>/mo</span>
                         </td>
                         <td class="cell-actions">
                             {{ edit_icon_button('Edit recurring expense') }}

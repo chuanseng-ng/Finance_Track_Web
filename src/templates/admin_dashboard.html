@@ -59,6 +59,25 @@
                         </div>
                     </div>
                 </div>
+                <div class="card mb-4" id="home-currency">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Home currency</h2>
+                        {% if home_currency_open %}
+                        <p class="small mb-2">Totals, budgets and charts are counted in this currency. Choose it before adding any amounts: it is locked from the first one.</p>
+                        <form method="POST" action="{{ url_for('admin.set_home_currency') }}" class="d-flex gap-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select name="currency" class="form-select" aria-label="Home currency" required>
+                                {%- for code in all_currencies %}
+                                <option value="{{ code }}"{% if code == home_currency() %} selected{% endif %}>{{ code }}</option>
+                                {%- endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-success">Save</button>
+                        </form>
+                        {% elif stats %}
+                        <p class="mb-0"><strong>{{ home_currency() }}</strong> <span class="text-muted small">(locked, because amounts are already saved)</span></p>
+                        {% endif %}
+                    </div>
+                </div>
                 <div class="card" id="backup-hint">
                     <div class="card-body">
                         <h2 class="h5 card-title">Backups</h2>

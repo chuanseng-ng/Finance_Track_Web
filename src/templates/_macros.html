@@ -33,17 +33,17 @@
 {{ field(label, id, type='number', step='0.01', min='0.01', required=required, inputmode='decimal') }}
 {%- endmacro %}
 
-{#- Currency drop-down of the common codes (setup_stg.COMMON_CURRENCIES).
+{#- Currency drop-down of the common codes (setup_stg.currency_choices).
     data-ft-remember-currency makes forms.js preselect the last one used. -#}
-{% macro currency_select(id, selected='SGD', remember=true) -%}
+{% macro currency_select(id, selected=home_currency(), remember=true) -%}
 <select id="{{ id }}" class="form-select" required{% if remember %} data-ft-remember-currency{% endif %}>
-    {%- for code in common_currencies %}
+    {%- for code in currency_choices() %}
     <option value="{{ code }}"{% if code == selected %} selected{% endif %}>{{ code }}</option>
     {%- endfor %}
 </select>
 {%- endmacro %}
 
-{% macro currency_field(label, id, selected='SGD', remember=true) -%}
+{% macro currency_field(label, id, selected=home_currency(), remember=true) -%}
 <div class="mb-3">
     <label for="{{ id }}" class="form-label">{{ label }}</label>
     {{ currency_select(id, selected, remember) }}
@@ -52,7 +52,7 @@
 
 {#- "SGD 155.57 of 150.00 (103.7%)": one style for budget figures everywhere. -#}
 {% macro budget_figures(spent, budget, pct) -%}
-SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct or 0) }}%)
+{{ home_currency() }} {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct or 0) }}%)
 {%- endmacro %}
 
 {% macro quick_add_card(title, form_id, submit_label, col='col-md-4') -%}
@@ -137,7 +137,7 @@ SGD {{ (spent or 0)|money }} of {{ (budget or 0)|money }} ({{ "%.1f"|format(pct 
 <details class="mt-3">
     <summary>Show as a table</summary>
     <table class="table table-sm ft-table mt-2">
-        <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="text-end">SGD</th></tr></thead>
+        <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="text-end">{{ home_currency() }}</th></tr></thead>
         <tbody>
             {% for name, amount in rows %}
             <tr><td>{{ name }}</td><td class="cell-num">{{ amount|money }}</td></tr>

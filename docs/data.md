@@ -60,7 +60,7 @@ All data lives in one SQLite file, `finance.db`, in `data/` by default
 
 - `Template` and `Summary` sheets are skipped. The daily-total table beside the
   expense table is ignored.
-- Prices are SGD, with spending entered as negative numbers. A remark such as
+- Prices are in the [home currency](configuration.md#home-currency), with spending entered as negative numbers. A remark such as
   `316.97 RMB` records the original amount and currency.
 - A recurring payment repeated month after month (2020-2023), or listed again in the
   next year's workbook, is stored once with its start and end month. When a later

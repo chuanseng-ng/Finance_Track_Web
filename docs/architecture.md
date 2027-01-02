@@ -86,12 +86,12 @@ sequenceDiagram
     G->>G: localhost? logged in? CSRF valid?
     G->>R: pass
     R->>C: convert_to_sgd(price, currency)
-    alt rate cached (6h) or currency is SGD
-        C-->>R: SGD amount
+    alt rate cached (6h) or currency is the home currency
+        C-->>R: home-currency amount
     else
         C->>X: GET latest rates
         X-->>C: rates
-        C-->>R: SGD amount
+        C-->>R: home-currency amount
     end
     R->>P: add(expense in dollars)
     P->>D: INSERT … (integer cents)
@@ -100,7 +100,7 @@ sequenceDiagram
 ```
 
 Without an API key and with `error_bypass: true`, the conversion step returns
-the amount unchanged and it is stored as SGD.
+the amount unchanged and it is stored as the home currency.
 
 ## Data model
 
@@ -133,7 +133,7 @@ erDiagram
         int id PK
         text start_date
         text end_date
-        int amount "cents, SGD"
+        int amount "cents, home currency"
         int ori_amount "cents"
         text currency
     }
@@ -184,7 +184,7 @@ flowchart LR
 ```
 
 A recurring cost is always an amount **per month**: as entered (`ori_price`) and in
-SGD (`price_sgd`), with or without an end date. When a salary starts, ends or
+the home currency (`price_sgd`), with or without an end date. When a salary starts, ends or
 changes mid-month, each salary counts for the days it applies.
 
 ## Schema migrations

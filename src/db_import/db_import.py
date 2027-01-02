@@ -31,12 +31,13 @@ import pandas as pd
 from repository.common import LIVE
 from repository.salary import day_before, end_before_next
 from repository.system import record_import
+from setup.home_currency import home_currency
 from setup.migrations import sync_categories
 from setup.money import to_cents
 from setup.setup_db import get_db
 
 # A Remarks cell such as "316.97 RMB" or "-20 USD" records the original
-# foreign-currency amount of a row whose Price is in SGD.
+# foreign-currency amount of a row whose Price is in the home currency.
 _FX_REMARK = re.compile(r"^\s*-?(\d+(?:\.\d+)?)\s+([A-Za-z]{3})\b")
 # Non-ISO codes used in the workbooks, mapped to the ISO code the
 # exchange-rate API and the currency subtotals use.
@@ -130,7 +131,7 @@ def parse_fx_remark(remark: Any) -> tuple[float, str] | None:
 
 
 ExcelSource = str | os.PathLike[str] | IO[bytes]
-# (sheet name, Excel row number) -> SGD price entered by the user.
+# (sheet name, Excel row number) -> home-currency price entered by the user.
 PriceOverrides = Mapping[tuple[str, int], float | int | str]
 
 
@@ -144,7 +145,7 @@ class ExpenseRecord:
     category: Any
     item: Any
     location: Any
-    price: float | None  # SGD, as entered (sign kept); None when blank
+    price: float | None  # home currency, as entered (sign kept); None when blank
     raw_price: Any
     remarks: Any
 
@@ -158,7 +159,7 @@ class RecurringRecord:
     category: Any
     item: Any
     location: Any
-    price: float | None  # monthly SGD amount; None when blank
+    price: float | None  # monthly home-currency amount; None when blank
     raw_price: Any
     start_date: str | None
     end_date: str | None  # '' = open-ended
@@ -249,17 +250,17 @@ def update_database_from_excel(
     Update the database with data from an Excel workbook; return rows added.
 
     Rows with a blank or non-numeric Price raise ``BlankPriceError`` before
-    anything is written, unless *price_overrides* supplies an SGD price for
+    anything is written, unless *price_overrides* supplies a home-currency price for
     each of them, keyed by (sheet name, Excel row number).
 
     The whole import runs in one transaction: any error rolls back every row
     inserted so far and is re-raised.
 
     Dedupe rules (only live rows count, so a deleted row is imported again):
-    - expenses: date, category, item, location and SGD price. A workbook that
+    - expenses: date, category, item, location and home-currency price. A workbook that
       lists the same purchase n times imports it n times; importing the
       workbook again adds nothing.
-    - recurring: category, item, location, monthly SGD price and currency.
+    - recurring: category, item, location, monthly home-currency price and currency.
       A row whose months an existing row already covers is skipped; an
       existing bounded row that ends on or after the month before the new row
       starts is extended instead of adding a second row. This merges the
@@ -271,7 +272,7 @@ def update_database_from_excel(
 
     Args:
         source: An uploaded file object (preferred) or a path to the workbook.
-        price_overrides: SGD prices for rows whose Price cell is blank.
+        price_overrides: home-currency prices for rows whose Price cell is blank.
     """
     book = _apply_overrides(parse_workbook(source), price_overrides or {})
     if blanks := book.blank_prices:
@@ -455,7 +456,7 @@ def _parse_recurring_sheet(
     if header_idx is None:
         return []
     columns = _first_columns(frame.iloc[header_idx])
-    # "Price" (2024-2025) or "Price (Month)" (2026+): the monthly SGD amount.
+    # "Price" (2024-2025) or "Price (Month)" (2026+): the monthly home-currency amount.
     price_col = next(col for name, col in columns.items() if name.startswith("Price"))
 
     records = []
@@ -578,9 +579,9 @@ def _apply_overrides(book: ParsedWorkbook, overrides: PriceOverrides) -> ParsedW
 
 
 def _ori_amount(sgd_cents: int, remarks: Any) -> tuple[int, str]:
-    """(original amount in cents, currency): from an FX remark, else SGD."""
+    """(original amount in cents, currency): from an FX remark, else home."""
     fx = parse_fx_remark(remarks)
-    return (to_cents(fx[0]), fx[1]) if fx else (sgd_cents, "SGD")
+    return (to_cents(fx[0]), fx[1]) if fx else (sgd_cents, home_currency())
 
 
 def _import_expenses(cursor: Any, expenses: list[ExpenseRecord]) -> None:
@@ -660,7 +661,7 @@ def _import_recurring_expense(
 ) -> None:
     """Insert, extend or skip one recurring expense (see the dedupe rules).
 
-    ``price_sgd`` is the monthly SGD amount and ``ori_price`` the monthly
+    ``price_sgd`` is the monthly home-currency amount and ``ori_price`` the monthly
     amount in its own currency, the same as rows added in the app. *touched*
     collects the ids this import wrote, so a price change only ever ends a row
     an earlier import stored.

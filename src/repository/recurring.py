@@ -1,7 +1,7 @@
 """Recurring expenses. A row's year (for edit/delete URLs) is its start_date's.
 
 Both amounts are per month: ``ori_price`` in the currency entered, ``price_sgd``
-in SGD. They are dollars at this module's boundary.
+in the home currency. They are dollars at this module's boundary.
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ class ActiveTotals:
     """Recurring spend active in a date range (dollars)."""
 
     total_sgd: float = 0.0
-    # (currency, original-currency amount per month, SGD per month), in
+    # (currency, original-currency amount per month, home-currency per month), in
     # first-seen order.
     by_currency: list[tuple[str, float, float]] = field(default_factory=list)
-    # (category, SGD per month), largest first.
+    # (category, home-currency per month), largest first.
     by_category: list[tuple[str, float]] = field(default_factory=list)
 
 

@@ -1,4 +1,4 @@
-"""Module to setup user configuration and convert other currencies to SGD"""
+"""User configuration, and conversion of other currencies to the home currency."""
 
 from __future__ import annotations
 
@@ -12,15 +12,16 @@ from typing import Any
 import requests
 
 from setup.config import config_file_key, load_yaml_config
+from setup.home_currency import home_currency
 
 logger = logging.getLogger(__name__)
 
 # (connect, read) timeouts for the exchange-rate API, in seconds.
 _HTTP_TIMEOUT = (3, 7)
 
-# Per-currency SGD rate cache: currency -> (rate, monotonic expiry).
+# Rate cache: (currency, home currency) -> (rate, monotonic expiry).
 RATE_CACHE_TTL_SECONDS = 6 * 60 * 60
-_RATE_CACHE: dict[str, tuple[float, float]] = {}
+_RATE_CACHE: dict[tuple[str, str], tuple[float, float]] = {}
 _RATE_CACHE_LOCK = threading.Lock()
 
 # Memoized get_api_url(): (config file key, url). Recomputed when the file's
@@ -224,6 +225,12 @@ COMMON_CURRENCIES: tuple[str, ...] = (
 )
 
 
+def currency_choices() -> list[str]:
+    """The codes the currency drop-downs offer: the home currency, then the rest."""
+    home = home_currency()
+    return [home, *(code for code in COMMON_CURRENCIES if code != home)]
+
+
 def is_supported_currency(code: str) -> bool:
     """Return True if code is a recognised ISO 4217 currency code."""
     return bool(code) and code.upper() in ISO_4217_CODES
@@ -242,7 +249,7 @@ def cfg_setup() -> tuple[str | None, bool]:
     config = _load_config()
     if not config:
         logger.info(
-            "user_config.yaml not found: defaulting to SGD (no currency conversion)"
+            "user_config.yaml not found: amounts are stored without currency conversion"
         )
         return None, True
 
@@ -256,7 +263,7 @@ def cfg_setup() -> tuple[str | None, bool]:
         logger.warning(
             "No exchange-rate API key in user_config.yaml (create one at "
             "exchangerate-api.com; never commit it). error_bypass is enabled: "
-            "amounts are stored as SGD without conversion."
+            "amounts are stored without conversion."
         )
         return None, error_bypass
     raise ValueError("API Key is empty in user_config.yaml!")
@@ -319,15 +326,15 @@ def get_smtp_config() -> dict[str, Any] | None:
 
 
 # Use exchangerate-api.com for exchange rate data
-def _get_sgd_rate(api_url: str, currency: str) -> float | None:
-    """Return the cached or freshly fetched ``currency`` -> SGD rate, or None.
+def _get_home_rate(api_url: str, currency: str, home: str) -> float | None:
+    """Return the cached or freshly fetched ``currency`` -> ``home`` rate, or None.
 
     Network failures are logged by exception class only: the API key is part
     of the URL path, so the URL (and any traceback quoting it) is never logged.
     """
     now = time.monotonic()
     with _RATE_CACHE_LOCK:
-        cached = _RATE_CACHE.get(currency)
+        cached = _RATE_CACHE.get((currency, home))
         if cached is not None and cached[1] > now:
             return cached[0]
 
@@ -345,17 +352,20 @@ def _get_sgd_rate(api_url: str, currency: str) -> float | None:
         return None
     try:
         rates = response.json().get("conversion_rates", {})
-        sgd_rate = float(rates["SGD"])
+        rate = float(rates[home])
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         logger.warning("Currency conversion response unusable: %s", type(exc).__name__)
         return None
-    if not math.isfinite(sgd_rate) or sgd_rate <= 0:
-        logger.warning("Currency conversion returned an invalid SGD rate")
+    if not math.isfinite(rate) or rate <= 0:
+        logger.warning("Currency conversion returned an invalid %s rate", home)
         return None
 
     with _RATE_CACHE_LOCK:
-        _RATE_CACHE[currency] = (sgd_rate, time.monotonic() + RATE_CACHE_TTL_SECONDS)
-    return sgd_rate
+        _RATE_CACHE[(currency, home)] = (
+            rate,
+            time.monotonic() + RATE_CACHE_TTL_SECONDS,
+        )
+    return rate
 
 
 def clear_rate_cache() -> None:
@@ -367,24 +377,26 @@ def clear_rate_cache() -> None:
 def convert_to_sgd(
     api_url: str, cost: float | int | str, currency: str
 ) -> float | None:
-    """Convert ``cost`` in ``currency`` to SGD, or return None if conversion fails.
+    """Convert ``cost`` to the home currency, or return None if conversion fails.
 
     Rates are cached per currency for ``RATE_CACHE_TTL_SECONDS``.
     """
     currency = currency.upper()
-    if currency == "SGD":
+    home = home_currency()
+    if currency == home:
         return float(cost)
-    sgd_rate = _get_sgd_rate(api_url, currency)
-    if sgd_rate is None:
+    rate = _get_home_rate(api_url, currency, home)
+    if rate is None:
         return None
-    return float(cost) * sgd_rate
+    return float(cost) * rate
 
 
 def to_sgd(cost: float | int | str, currency: str) -> float | None:
-    """Convert ``cost`` to SGD using the configured API, or pass it through.
+    """Convert ``cost`` to the home currency, or pass it through without an API key.
 
-    The single conversion path for every write route. Without an API key the
-    amount is treated as SGD (``error_bypass``). Returns None when a configured
+    The single conversion path for every write route. Like the ``*_sgd`` columns,
+    it is named after the default home currency. Without an API key the
+    amount is taken as home currency (``error_bypass``). Returns None when a configured
     conversion fails; routes map that to a 502.
     """
     api_url = get_api_url()

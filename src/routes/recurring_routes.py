@@ -124,7 +124,7 @@ def recurring_list() -> ResponseReturnValue:
 
 @recurring_bp.route("/recurring/<int:rec_id>/edit", methods=["POST"])
 def edit_recurring(rec_id: int) -> ResponseReturnValue:
-    """Edit a recurring expense, re-running the SGD conversion."""
+    """Edit a recurring expense, re-running the home-currency conversion."""
     data: Any = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Request body must be JSON"}), 400

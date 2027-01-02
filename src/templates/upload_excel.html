@@ -20,7 +20,7 @@
                             <div class="mb-3">
                                 <label for="excel_file" class="form-label">Excel workbook (.xlsx):</label>
                                 <input type="file" id="excel_file" name="excel_file" class="form-control" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-                                <div class="form-text">Maximum size: {{ max_mb|default(10) }} MB.</div>
+                                <div class="form-text">Maximum size: {{ max_mb|default(10) }} MB. Prices are read as {{ home_currency() }}, the home currency.</div>
                             </div>
                             <button type="submit" class="btn btn-primary w-100">Submit</button>
                         </form>

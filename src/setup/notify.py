@@ -8,6 +8,7 @@ import ssl
 from email.message import EmailMessage
 from typing import Any
 
+from setup.home_currency import home_currency
 from setup.setup_stg import get_smtp_config
 
 logger = logging.getLogger(__name__)
@@ -52,10 +53,10 @@ def _open_secure_connection(host: str, port: int) -> smtplib.SMTP:
 
 
 def _format_alert_line(alert: dict[str, Any]) -> str:
-    """Render a single alert as 'Category: spent / budget SGD (pct%)'."""
+    """Render a single alert as 'Category: spent / budget CUR (pct%)'."""
     return (
         f"{alert['category']}: {alert['spent']:.2f} / {alert['budget']:.2f} "
-        f"SGD ({alert['pct']:.1f}%)"
+        f"{home_currency()} ({alert['pct']:.1f}%)"
     )
 
 

@@ -12,7 +12,7 @@ class InvalidEdit(ValueError):
 
 
 class ConversionFailed(RuntimeError):
-    """Currency conversion to SGD failed (502)."""
+    """Currency conversion to the home currency failed (502)."""
 
     def __init__(self, currency: str) -> None:
         super().__init__(

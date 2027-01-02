@@ -25,7 +25,7 @@
                     {{ category_select('b-category') }}
                 </div>
                 <div class="mb-2">
-                    <label class="form-label" for="b-amount">Monthly Amount (SGD)</label>
+                    <label class="form-label" for="b-amount">Monthly Amount ({{ home_currency() }})</label>
                     <input type="number" id="b-amount" class="form-control" step="0.01" min="0" inputmode="decimal" placeholder="500.00">
                 </div>
                 <div id="b-error" class="text-danger small mb-2 d-none" role="alert"></div>
@@ -41,7 +41,7 @@
                 <thead class="table-success">
                     <tr>
                         <th>Category</th>
-                        <th class="text-end">Monthly Budget (SGD)</th>
+                        <th class="text-end">Monthly Budget ({{ home_currency() }})</th>
                         <th class="ft-budget-progress-col">Spent in {{ month_label }}</th>
                         <th class="text-end"><span class="visually-hidden">Actions</span></th>
                     </tr>

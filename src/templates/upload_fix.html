@@ -8,7 +8,7 @@
                 <div class="alert alert-danger" role="alert">
                     {{ rows|length }} row{{ "s" if rows|length != 1 }} in this workbook
                     {{ "have" if rows|length != 1 else "has" }} no price, so nothing has been
-                    imported yet. Enter the SGD price for each row below and import, or fix
+                    imported yet. Enter the {{ home_currency() }} price for each row below and import, or fix
                     the workbook and upload it again.
                 </div>
                 <form method="POST" action="{{ url_for('index.upload_excel_fix') }}">
@@ -23,7 +23,7 @@
                                     <th scope="col">Category</th>
                                     <th scope="col">Item</th>
                                     <th scope="col">Location</th>
-                                    <th scope="col" class="text-end">Price (SGD)</th>
+                                    <th scope="col" class="text-end">Price ({{ home_currency() }})</th>
                                 </tr>
                             </thead>
                             <tbody>
